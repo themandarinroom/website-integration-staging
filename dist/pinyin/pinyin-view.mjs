@@ -30,11 +30,18 @@ export function initialsFinalsPage({chartAvailable}) {
   </div></section>`;
 }
 
+// Example labels never wrap. On narrow cards each label shrinks only as far as its length needs:
+// the class picks a width factor (in em, measured for Avenir Next with about 5% margin) used by pinyin.css.
+export function labelFit(pinyin) {
+  const length = String(pinyin).length;
+  return length >= 11 ? 'fit-l' : length >= 9 ? 'fit-m' : length >= 7 ? 'fit-s' : 'fit-xs';
+}
+
 export function chartCard(entry) {
   const {initial, emoji, hanzi, pinyin, row, column, colour, slots} = entry;
   return `<div class="pinyin-card ${colour} pinyin-r${row} pinyin-c${column}" data-initial="${esc(initial)}">
     <div class="pinyin-target pinyin-target-initial" data-slot="${esc(slots.initial)}"><span class="pinyin-letter" lang="zh-Latn-pinyin">${esc(initial)}</span></div>
-    <div class="pinyin-target pinyin-target-example" data-slot="${esc(slots.example)}"><span class="pinyin-emoji" aria-hidden="true">${emoji}</span><span class="pinyin-word"><span class="pinyin-hanzi" lang="zh-Hans">${esc(hanzi)}</span><span class="pinyin-example" lang="zh-Latn-pinyin">${esc(pinyin)}</span></span></div>
+    <div class="pinyin-target pinyin-target-example" data-slot="${esc(slots.example)}"><span class="pinyin-emoji" aria-hidden="true">${emoji}</span><span class="pinyin-word"><span class="pinyin-hanzi" lang="zh-Hans">${esc(hanzi)}</span><span class="pinyin-example ${labelFit(pinyin)}" lang="zh-Latn-pinyin">${esc(pinyin)}</span></span></div>
   </div>`;
 }
 
@@ -52,8 +59,10 @@ export function initialsChartPage({chartAvailable, showHanzi = false}) {
   const parents = trail([[PINYIN_ROUTES.pinyin, 'Pinyin'], [PINYIN_ROUTES.initialsFinals, 'Initials &amp; Finals']]);
   if (!chartAvailable) return `<section class="pinyin-page">${parents}<header class="pinyin-heading"><h1>Initials <span lang="zh-Hans">声母</span></h1></header>
     <p class="empty-state">The Initials chart is coming soon.</p></section>`;
-  return `<section class="pinyin-page">${parents}
+  // Compact heading (breadcrumb + note on one line, title + display toggle on the next) so that the whole
+  // chart fits one landscape iPad screen below the unchanged site header.
+  return `<section class="pinyin-page pinyin-chart-page"><div class="pinyin-topline">${parents}
+  <p class="pinyin-preview-note" role="note">Preview: audio is not available yet. Teacher recordings will be added before release.</p></div>
   <header class="pinyin-heading pinyin-chart-heading"><h1>Initials <span lang="zh-Hans">声母</span></h1>${displayToggle(showHanzi)}</header>
-  <p class="pinyin-preview-note" role="note">Preview: audio is not available yet. Teacher recordings will be added before release.</p>
   ${initialsChart({showHanzi})}</section>`;
 }

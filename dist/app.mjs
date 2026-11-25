@@ -203,9 +203,18 @@ const learning={
 };
 // Learning cards that open a page (one full-card link, no arrow) instead of an introduction dialog.
 const LEARNING_LINKS={'pinyin:initials':'#/pinyin/initials-finals'};
+// Pinyin learning cards follow the site card-navigation style: the whole card is one native link or
+// button (no arrow, no Introduction badge). Hanzi cards are outside this change and keep their arrow.
+function learningAction(page,id,title,ready) {
+  const key=`${page}:${id}`;
+  if(LEARNING_LINKS[key])return `<a class="catalog-resource-open" href="${LEARNING_LINKS[key]}" aria-label="Open ${title}"></a>`;
+  if(ready&&page==='pinyin')return `<button type="button" class="catalog-resource-open learning-card-open" data-learning="${key}" aria-label="Open ${title}"></button>`;
+  if(ready)return `<button class="circle" data-learning="${key}" aria-label="Explore ${title}">${arrow}</button><span class="badge">Introduction</span>`;
+  return '<span class="badge">Coming soon</span>';
+}
 function learningPage(page) {
   const config=learning[page];
-  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid">${config.items.map(([id,title,description,x,y,w,h,colour,ready])=>`<article class="learning-card ${colour}">${art(page,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${LEARNING_LINKS[`${page}:${id}`]?`<a class="catalog-resource-open" href="${LEARNING_LINKS[`${page}:${id}`]}" aria-label="Open ${title}"></a>`:ready?`<button class="circle" data-learning="${page}:${id}" aria-label="Explore ${title}">${arrow}</button><span class="badge">Introduction</span>`:'<span class="badge">Coming soon</span>'}</article>`).join('')}</div>`;
+  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid">${config.items.map(([id,title,description,x,y,w,h,colour,ready])=>`<article class="learning-card ${colour}">${art(page,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${learningAction(page,id,title,ready)}</article>`).join('')}</div>`;
 }
 function about() {
   return `<section class="about-intro"><div><h1>About</h1><h2>The Mandarin Room</h2><p>The Mandarin Room is a free educational platform created by a primary school Mandarin teacher in Australia. It brings together vocabulary, structured lessons, interactive activities, Pinyin and Chinese character learning resources to make Mandarin learning engaging, accessible and enjoyable.</p></div><div class="about-chinese" lang="zh-Hans"><h2>关于我们</h2><p>The Mandarin Room 是一个由澳大利亚小学中文教师创建的免费中文学习平台，汇集中文词汇、教学单元、互动活动、汉语拼音及汉字学习资源，致力于让中文学习变得有趣、轻松且富有意义。</p></div>${art('about',980,109,519,261)}</section>

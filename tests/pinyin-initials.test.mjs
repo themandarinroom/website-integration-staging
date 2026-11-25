@@ -201,3 +201,82 @@ test('static-only boundary: no microphone, audio, speech, Firebase, network, sto
   assert(!/fetch|firebase|Audio|getUserMedia|localStorage/.test(pinyinApp));
   for (const file of ['dist/app.mjs', 'dist/index.html']) assert(!/getUserMedia|MediaRecorder/.test(read(file)), file);
 });
+
+// ---- Phase B refinement (owner decisions, 25 Nov 2026) ----
+import vm from 'node:vm';
+import {labelFit} from '../dist/pinyin/pinyin-view.mjs';
+
+test('example labels never wrap: one line, spaces kept, a length class on every label', () => {
+  const css = read('dist/pinyin/pinyin.css');
+  assert.match(css, /\.pinyin-example\{font-size:var\(--label-size\);font-weight:500;line-height:1\.25;white-space:nowrap\}/);
+  assert(!/\.pinyin-example[^{]*\{[^}]*(text-overflow|overflow:hidden|-webkit-line-clamp)/.test(css), 'no clipping or ellipsis');
+  const html = initialsChart();
+  const labels = [...html.matchAll(/<span class="pinyin-example (fit-(?:xs|s|m|l))" lang="zh-Latn-pinyin">([^<]+)<\/span>/g)];
+  assert.equal(labels.length, 23);
+  for (const [, cls, text] of labels) { assert.equal(cls, labelFit(text)); assert(!text.includes('&nbsp;') && !text.includes('<br')); }
+  const fit = Object.fromEntries(labels.map(([, cls, text]) => [text, cls]));
+  assert.equal(fit['han bao bao'], 'fit-l'); assert.equal(fit['san ming zhi'], 'fit-l');
+  assert.equal(fit['jia na da'], 'fit-m'); assert.equal(fit['zhong guo'], 'fit-m');
+  assert.equal(fit['ping guo'], 'fit-s'); assert.equal(fit['ba ba'], 'fit-xs'); assert.equal(fit.qi, 'fit-xs');
+});
+
+test('responsive label typography: shrink only narrow cards, per length class, with a fallback size', () => {
+  const css = read('dist/pinyin/pinyin.css');
+  assert.match(css, /\.pinyin-card\{container-type:inline-size;/);
+  const factors = Object.fromEntries([...css.matchAll(/\.pinyin-example\.(fit-\w+)\{font-size:min\(var\(--label-size\),calc\(100cqi \/ ([\d.]+)\)\)\}/g)].map(m => [m[1], Number(m[2])]));
+  assert.deepEqual(Object.keys(factors), ['fit-xs', 'fit-s', 'fit-m', 'fit-l']);
+  assert(factors['fit-xs'] < factors['fit-s'] && factors['fit-s'] < factors['fit-m'] && factors['fit-m'] < factors['fit-l']);
+  // Widest measured labels (em, Avenir Next): ni hao 2.83, ping guo 4.18, zhong guo 4.94, han bao bao 5.78.
+  for (const [cls, widest] of [['fit-xs', 2.83], ['fit-s', 4.18], ['fit-m', 4.94], ['fit-l', 5.78]]) assert(factors[cls] >= widest * 1.04, cls);
+  assert.match(css, /\.pinyin-chart\{--label-size:clamp\(14px,1\.3vw,22px\)\}/);          // larger screens unchanged
+  assert.match(css, /@media\(max-width:999px\)\{[\s\S]*?\.pinyin-chart\{--label-size:18px\}/);
+  assert.match(css, /@media\(max-width:520px\)\{[\s\S]*?\.pinyin-chart\{--label-size:13px\}/);
+});
+
+test('landscape compaction is page-scoped: the site header and global styles are untouched', () => {
+  const css = read('dist/pinyin/pinyin.css');
+  assert.match(css, /main:has\(\.pinyin-chart-page\)\{padding-top:12px\}/);
+  assert.match(css, /@media\(min-width:1000px\) and \(max-height:920px\)\{\s*\.pinyin-chart\{--pinyin-gap:8px\}/);
+  assert(!/\.site-header|(^|\})\s*main\{|\bnav\b\s*\{/m.test(css), 'no global header, nav or main rules');
+  const page = initialsChartPage({chartAvailable: true});
+  assert.match(page, /<section class="pinyin-page pinyin-chart-page"><div class="pinyin-topline"><nav class="pinyin-trail"[\s\S]*<p class="pinyin-preview-note" role="note">Preview: audio is not available yet\./);
+});
+
+function learningCards(page) {
+  const app = read('dist/app.mjs');
+  const source = app.slice(app.indexOf('const learning={'), app.indexOf('function about()'));
+  const context = vm.createContext({art: () => '<svg class="clip-art" aria-hidden="true"></svg>', arrow: '<span aria-hidden="true">→</span>'});
+  return vm.runInContext(`${source};learningPage(${JSON.stringify(page)})`, context);
+}
+
+test('Pinyin learning cards: whole-card navigation, no arrows or Introduction badges, destinations kept', () => {
+  const html = learningCards('pinyin');
+  const cards = html.split('<article class="learning-card ').slice(1);
+  assert.equal(cards.length, 6);
+  assert(!html.includes('class="circle"') && !html.includes('→') && !html.includes('Introduction'));
+  assert.match(cards[0], /<h2>Initials & Finals<\/h2>.*<a class="catalog-resource-open" href="#\/pinyin\/initials-finals" aria-label="Open Initials & Finals"><\/a>/s);
+  assert.match(cards[1], /<h2>Tones<\/h2>.*<button type="button" class="catalog-resource-open learning-card-open" data-learning="pinyin:tones" aria-label="Open Tones"><\/button>/s);
+  for (const card of cards.slice(2)) { assert.match(card, /<span class="badge">Coming soon<\/span>/); assert(!/<a |<button/.test(card)); }
+  for (const card of cards) assert.match(card, /<svg class="clip-art"/);           // illustrations kept
+  const app = read('dist/app.mjs');
+  assert.match(app, /if\(key==='pinyin:tones'\)showModal\('Four Tones & Neutral Tone'/);  // Tones dialog unchanged
+  assert.match(app, /const learningButton=event\.target\.closest\('\[data-learning\]'\);if\(learningButton\)openLearning/);
+  const css = read('dist/pinyin/pinyin.css');
+  assert.match(css, /\.learning-card-open\{background:transparent;border:0;/);
+  assert.match(read('dist/styles.css'), /\.catalog-resource-open:focus-visible\{outline:3px solid/);   // visible focus
+});
+
+test('cards outside the Pinyin section are unchanged (Hanzi keeps its arrow and Introduction badge)', () => {
+  const html = learningCards('hanzi');
+  assert.match(html, /<button class="circle" data-learning="hanzi:basic" aria-label="Explore Basic Characters"><span aria-hidden="true">→<\/span><\/button><span class="badge">Introduction<\/span>/);
+  assert(!html.includes('catalog-resource-open'));
+});
+
+test('approved content is preserved, including t, l, ch and z', () => {
+  const pick = id => INITIALS.find(e => e.initial === id);
+  assert.deepEqual([pick('t').emoji, pick('t').hanzi, pick('t').pinyin], ['\u{1F9D1}', '头', 'tou']);
+  assert.deepEqual([pick('l').emoji, pick('l').hanzi, pick('l').pinyin], ['\u{1F535}', '蓝色', 'lan se']);
+  assert.deepEqual([pick('ch').emoji, pick('ch').hanzi, pick('ch').pinyin], ['\u{1F7E0}', '橙色', 'cheng se']);
+  assert.deepEqual([pick('z').emoji, pick('z').hanzi, pick('z').pinyin], ['\u{1F7E3}', '紫色', 'zi se']);
+  assert.deepEqual(GROUPS.map(g => g.colour), ['pink', 'peach', 'yellow', 'blue', 'mint', 'lavender', 'aqua']);
+});

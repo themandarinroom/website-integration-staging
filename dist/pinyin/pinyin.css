@@ -24,28 +24,42 @@ a.pinyin-nav-card:focus-visible{outline:3px solid #216daf;outline-offset:4px}
 .pinyin-nav-card.pink{background:var(--pink)}.pinyin-nav-card.blue{background:var(--blue)}
 
 /* Pinyin page: the Initials & Finals card is a full-card link (catalog-resource-open overlay). */
+.learning-card-open{background:transparent;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
 .learning-card:has(>.catalog-resource-open):hover{box-shadow:0 3px 12px #14223918}
 .learning-card:has(>.catalog-resource-open:focus-visible){outline:3px solid #216daf;outline-offset:4px}
 
 /* Display mode toggle (Pinyin | Pinyin + Hanzi). */
 .pinyin-modes{display:inline-flex;background:#f3f6f8;border-radius:999px;padding:4px;gap:4px}
-.pinyin-mode{border:0;background:transparent;color:var(--muted);font:inherit;font-size:15px;font-weight:600;border-radius:999px;padding:9px 16px;min-height:40px;cursor:pointer}
+.pinyin-mode{border:0;background:transparent;color:var(--muted);font:inherit;font-size:15px;font-weight:600;border-radius:999px;padding:7px 16px;min-height:36px;cursor:pointer}
 .pinyin-mode[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #1422391f}
 .pinyin-mode:focus-visible{outline:3px solid #216daf;outline-offset:2px}
-.pinyin-preview-note{font-size:14px;color:var(--muted);margin:-6px 0 14px}
+.pinyin-preview-note{font-size:14px;color:var(--muted);margin:0}
+/* Chart page: compact top area (page-scoped; the site header is unchanged). */
+main:has(.pinyin-chart-page){padding-top:12px}
+.pinyin-topline{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;margin:0 0 4px}
+.pinyin-topline .pinyin-trail{margin:0}
+.pinyin-chart-page .pinyin-chart-heading{margin:0 0 10px}
+.pinyin-chart-page .pinyin-heading h1{font-size:28px}
 
 /* Chart cards. The initial is the primary element; emoji and example word sit below it. */
 .pinyin-chart{--pinyin-gap:12px}
-.pinyin-card{border-radius:14px;padding:10px 6px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;color:var(--ink)}
+.pinyin-card{container-type:inline-size;border-radius:14px;padding:10px 6px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;color:var(--ink)}
 .pinyin-card.pink{background:var(--pink)}.pinyin-card.peach{background:var(--peach)}.pinyin-card.yellow{background:var(--yellow)}
 .pinyin-card.mint{background:var(--mint)}.pinyin-card.aqua{background:var(--aqua)}.pinyin-card.blue{background:var(--blue)}.pinyin-card.lavender{background:var(--lavender)}
 .pinyin-target{display:flex;flex-direction:column;align-items:center;width:100%;border-radius:10px}
 .pinyin-target-initial{padding:2px 0 4px}
 .pinyin-target-example{gap:4px;flex:1;justify-content:flex-start}
-.pinyin-letter{font-size:clamp(34px,min(3.7vw,5.6vh),64px);font-weight:600;line-height:1.05}
-.pinyin-emoji{font-size:clamp(28px,min(3vw,4.6vh),54px);line-height:1.15;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.pinyin-letter{font-size:clamp(34px,min(3.7vw,5.2vh),64px);font-weight:600;line-height:1.05}
+.pinyin-emoji{font-size:clamp(28px,min(3vw,4.3vh),54px);line-height:1.15;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .pinyin-word{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}
-.pinyin-example{font-size:clamp(14px,1.3vw,22px);font-weight:500;line-height:1.25;overflow-wrap:normal;word-break:normal}
+.pinyin-chart{--label-size:clamp(14px,1.3vw,22px)}
+.pinyin-example{font-size:var(--label-size);font-weight:500;line-height:1.25;white-space:nowrap}
+/* Single-line labels: shrink a label only when its card is too narrow for it (container query units; older
+   browsers keep the size above). Factors: label width in em for the longest label of each class, plus margin. */
+.pinyin-example.fit-xs{font-size:min(var(--label-size),calc(100cqi / 3.2))}
+.pinyin-example.fit-s{font-size:min(var(--label-size),calc(100cqi / 4.4))}
+.pinyin-example.fit-m{font-size:min(var(--label-size),calc(100cqi / 5.2))}
+.pinyin-example.fit-l{font-size:min(var(--label-size),calc(100cqi / 6.1))}
 .pinyin-hanzi{display:none;font-size:clamp(17px,1.5vw,26px);line-height:1.2;font-family:var(--tmr-font-chinese,"Kaiti SC","Songti SC",serif)}
 .pinyin-chart.show-hanzi .pinyin-hanzi{display:block}
 
@@ -59,19 +73,32 @@ a.pinyin-nav-card:focus-visible{outline:3px solid #216daf;outline-offset:4px}
   .pinyin-c6{grid-column:6}.pinyin-c7{grid-column:7}.pinyin-c8{grid-column:8}.pinyin-c9{grid-column:9}
 }
 @media(min-width:1600px){.pinyin-chart{--pinyin-gap:16px}}
+/* Hanzi mode adds a line to every card: letters and emoji follow the viewport height a little more closely. */
+@media(min-width:1000px){
+  .pinyin-chart.show-hanzi .pinyin-letter{font-size:clamp(28px,min(3.7vw,4.1vh),64px)}
+  .pinyin-chart.show-hanzi .pinyin-emoji{font-size:clamp(20px,min(3vw,3vh),54px)}
+}
+/* Short landscape screens (iPad 1024 × 768, 1080 × 810; 1440 × 900): tighter rows and card padding. */
+@media(min-width:1000px) and (max-height:920px){
+  .pinyin-chart{--pinyin-gap:8px}
+  .pinyin-card{padding:6px 5px 8px}
+  .pinyin-target-initial{padding:0 0 2px}
+  .pinyin-target-example{gap:2px}
+}
 
 /* iPad portrait and narrower: one row per sound group, four equal columns, no horizontal scrolling. */
 @media(max-width:999px){
   .pinyin-chart{display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto}
   .pinyin-group{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .pinyin-card{min-height:150px}
-  .pinyin-letter{font-size:46px}.pinyin-emoji{font-size:40px}.pinyin-example{font-size:18px}.pinyin-hanzi{font-size:22px}
+  .pinyin-letter{font-size:46px}.pinyin-emoji{font-size:40px}.pinyin-chart{--label-size:18px}.pinyin-hanzi{font-size:22px}
 }
 @media(max-width:700px){.pinyin-nav-grid{grid-template-columns:1fr}.pinyin-heading h1{font-size:26px}}
 @media(max-width:520px){
   .pinyin-group{gap:7px}.pinyin-chart{gap:10px}
   .pinyin-card{min-height:118px;padding:8px 3px 10px;border-radius:12px}
-  .pinyin-letter{font-size:32px}.pinyin-emoji{font-size:28px}.pinyin-example{font-size:13px}.pinyin-hanzi{font-size:16px}
+  .pinyin-letter{font-size:32px}.pinyin-emoji{font-size:28px}.pinyin-chart{--label-size:13px}.pinyin-hanzi{font-size:16px}
   .pinyin-mode{font-size:14px;padding:8px 12px}
 }
+@media(max-width:360px){.pinyin-group{gap:5px}.pinyin-card{padding:8px 1px 10px}}
 @media print{.pinyin-modes,.pinyin-preview-note{display:none}.pinyin-card{break-inside:avoid}}
