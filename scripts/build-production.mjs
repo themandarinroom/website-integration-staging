@@ -55,6 +55,8 @@ const REWRITES = [
   ['app.mjs', LIVE_PREVIEW, '', 1],
   ['catalog.mjs', `  // Staging Tarsia (temporary GitHub Pages repo, D3); build-production.mjs rewrites it to the Vocabulary Library path.\n`, '', 1],
   ['catalog.mjs', 'https://themandarinroom.github.io/tarsia-staging/tools/tarsia-puzzle/', 'https://themandarinroom.github.io/vocabularylibrary/tools/tarsia-puzzle/', 1],
+  // Pinyin release gate: Initials stays Coming soon on Production until all 46 recordings are published and tested.
+  ['pinyin/availability.mjs', 'export const INITIALS_CHART_AVAILABLE = true; // Staging preview build only.', 'export const INITIALS_CHART_AVAILABLE = false; // Production: Coming soon until the audio release gate is met.', 1],
 ];
 
 function count(text, from) { return from instanceof RegExp ? (text.match(new RegExp(from.source, 'g')) || []).length : text.split(from).length - 1; }
