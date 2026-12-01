@@ -4,6 +4,12 @@
 
 **Decision-log principle:** the latest explicitly approved decision takes precedence over older references, mockups and labels. §1 is the current standard. §2 onwards is the decision log, oldest first, kept for history. Do not introduce a new visual system. Extend these conventions and report any ambiguity before implementing.
 
+**Status labels used in §1:**
+- **Released:** live in the current Production source (`production`, Hosting `58afa37fe2931016`).
+- **Standard (forward):** an approved rule for new and changed work, which may not yet be true everywhere.
+- **Approved, unreleased:** on a feature branch or Staging only.
+- **Legacy exception:** a released screen that does not yet follow the forward standard. Do not "fix" it as a side effect of other work; changing it is a separate approved UI task.
+
 ## 1. Current standard (28 Nov 2026)
 
 **Design tokens**
@@ -25,10 +31,16 @@
   - Vocabulary shows pinyin (lowercase, no tones, with `ü`) directly above the Chinese.
   - Students can switch to "Chinese only".
   - Text content standards are in the Vocabulary Library's `docs/VOCABULARY_SET_CREATION.md` §8–§9.
-  - Minimum game text sizes: 18 px Hanzi and 14 px pinyin and English (Tarsia).
+  - **Tarsia Puzzle text sizes (released, Vocabulary Library `e589848`):**
+    - The normal floors are 18 px Hanzi and 14 px pinyin and English on desktop and iPad.
+    - **Phone-only fitting exception (approved):** when a piece's labels cannot fit at those floors on a smartphone, they step down through `SCREEN_FLOORS` to a last readable floor of 12 px Hanzi and 11 px pinyin and English (Vocabulary Library `tools/tarsia-puzzle/label-layout.mjs`, `SCREEN_FLOORS` / `fitPiece`). Labels are never cut or abbreviated.
+    - Pieces that already fit, which means every desktop and iPad size, keep their layout exactly.
+    - Print and record typography is separate: `PRINT_FLOORS` in `tools/tarsia-puzzle/record-board.mjs`.
 
 **Headers and navigation**
-- **Website navigation:** Home | Vocabulary | Units | Activities | Topics | Pinyin | Hanzi | About, with search and **Teacher Login** on the right.
+- **Website navigation (released):** seven top-level entries, **Home | Vocabulary | Activities | Topics | Pinyin | Hanzi | About**, with search and **Teacher Login** on the right (`dist/index.html`).
+  - Units is **not** a top-level entry. The `#/units` route still exists but redirects to Home (`dist/routing.mjs`). Unit content is reached through Home's year levels, Journey and the Unit viewer.
+  - Do not add a Units navigation entry without an approved decision.
 - **Brand:** the Yin-Yang emblem in the header, footer and favicon.
 - **Vocabulary Library apps and tools** follow the unified tool header in the Vocabulary Library's `HEADER-STANDARD-v1.0.txt`:
   - 56 px logo (44 px at ≤ 700 px), 22 px navy title, 14 px muted subtitle;
@@ -37,8 +49,12 @@
 - **Listening Games headers** read "Listening Games · <game>" and link to `https://themandarinroom.au/#/activities/listening-games`. This supersedes the header standard's original `#/activities` subtitle link for Bingo.
 
 **Cards and links**
-- **Whole-card click targets.** A navigation card is one `<a>` (or button) covering the whole card.
-- No right-arrow icons, no arrow circles and no "Introduction" badges on navigation cards. This was approved 23 Nov for Home, Vocabulary and Topics, and 27–28 Nov for Activities, Listening Games, Vocabulary Games and Pinyin.
+- **Standard (forward):** a navigation card is one whole-card `<a>` (or button), with no right-arrow icon, no arrow circle and no "Introduction" badge.
+- **Released:** whole-card links without arrows on Home, Vocabulary and Topics vocabulary cards (23 Nov), and on Activities, Listening Games and Vocabulary Games (27–28 Nov).
+- **Legacy exceptions (released, unchanged):**
+  - **Unit cards** in the Vocabulary and Topics catalogues still show an arrow circle (`dist/app.mjs`, `resource.type==='unit'`).
+  - **Pinyin and Hanzi learning pages** still use the original learning-card renderer: a small arrow button plus an "Introduction" badge on ready cards, and "Coming soon" badges.
+- **Approved, unreleased:** the Pinyin learning cards as whole-card links with no arrows or badges, and single-line labels. This is on branch `claude/pinyin-initials-on-topics-v1.1`, a Staging preview only. Hanzi cards have no approved redesign.
 - Cards use the card radius (`--tmr-radius-card`, 16 px) and pastel backgrounds.
 
 **Vocabulary covers and images**
@@ -112,6 +128,6 @@ The staircase is now the homepage, headed “Welcome to The Mandarin Room”. Th
 
 - **2026-11-22:** unified tool header v1.0 (Vocabulary Library `HEADER-STANDARD-v1.0.txt`). The Listening Games headers link to the Listening Games page.
 - **2026-11-23:** navigation arrows removed; whole-card links on Home, Vocabulary and Topics.
-- **2026-11-25:** Topics v1.1 (13 topics) with fixed topic illustrations (`docs/TOPICS.md`). Pinyin learning cards are whole-card with no arrows or badges and single-line labels (Staging; unreleased).
+- **2026-11-25:** Topics v1.1 (13 topics) with fixed topic illustrations (`docs/TOPICS.md`). Approved but **unreleased:** whole-card Pinyin learning cards with no arrows or badges and single-line labels (branch `claude/pinyin-initials-on-topics-v1.1`, Staging only).
 - **2026-11-27:** Activities and Listening Games card arrows removed; Topics index heading simplified.
 - **2026-11-28:** Activities gains a fourth card, Vocabulary Games, a whole-card pink `activity-card` with no arrow.

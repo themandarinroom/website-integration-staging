@@ -11,18 +11,24 @@ The Mandarin Room's shared standards live in the Vocabulary Library repository, 
 - reporting and evidence, the workspace map and operational knowledge;
 - the index of owner documents.
 
+**Until vocabularylibrary PR #10 is merged,** the links to the hub (`…/vocabularylibrary/blob/main/docs/…`) return 404. That is temporary, so do not retarget them to a feature branch. The coordinated merge order is #10 first, then this repository's PR #1 (shared standards §11).
+
 Vocabulary data, IDs, pinyin, English, assets and audio are owned there (`docs/VOCABULARY_SET_CREATION.md`, `docs/ASSETS.md`, `docs/TOPICS.md`). This repository owns the website's architecture (`docs/ARCHITECTURE.md`), build and deployment (this file, §1–§7) and the **UI and design standard** (`docs/design-references/README.md`).
 
 ## 1. What this repository deploys
 
 | Environment | Where | Deployed from | How |
 |---|---|---|---|
-| **Production** | themandarinroom.au (+ the-mandarin-room.web.app). Firebase Hosting site `the-mandarin-room`, project `the-mandarin-room` | a commit on **`production`** | `firebase deploy --only hosting --config firebase.hosting-default.json --project the-mandarin-room`, after explicit owner approval |
+| **Production** | themandarinroom.au (+ the-mandarin-room.web.app). Firebase Hosting site `the-mandarin-room`, project `the-mandarin-room` | a **merged, released** commit on `production` (§6) | `firebase deploy --only hosting --config firebase.hosting-default.json --project the-mandarin-room`, after explicit owner approval |
 | Shared staging (GitHub Pages) | themandarinroom.github.io/website-integration-staging | `codex/unified-website-v1` | **automatically on any push to that branch** (`.github/workflows/staging.yml`) |
 | Isolated staging previews | `the-mandarin-room-staging--<channel>.web.app` | any feature branch | `firebase hosting:channel:deploy <name> --expires 14d --project the-mandarin-room-staging` |
 
 - **Payload:** `dist/` is the reviewed payload and is pinned to staging. `scripts/build-production.mjs` turns it into `build/production/`, rewriting staging references with exact match counts. **Never hand-edit `build/production/`.**
 - **Public vocabulary data:** read anonymously and read-only from the **Production** Firestore by design, even in staging.
+- **Latest source vs last deployed revision:**
+  - The tip of `origin/production` is the latest *reviewed source*. It can be ahead of what is live: for example, documentation-only merges, or a merged PR awaiting its deploy approval.
+  - The *last deployed revision* is the commit named in the newest §7 row and its `production/<date>-<hosting-release>` tag. Live Hosting must equal a build of **that** revision.
+  - Documentation-only commits that do not change the `dist/` payload need no Hosting deploy.
 
 ## 2. Production protection (non-negotiable)
 
@@ -33,14 +39,14 @@ Vocabulary data, IDs, pinyin, English, assets and audio are owned there (`docs/V
 3. **Keep the local push guard.** `remote.origin.pushurl` stays `PUSH-DISABLED-<date>`. After approval, push only by explicit URL: `git push https://github.com/themandarinroom/website-integration-staging.git <sha>:refs/heads/<branch>`. Never run `git config` to re-enable pushing.
 4. **Never force-push, reset, rebase or delete** a shared branch, and never push to `codex/unified-website-v1` (that redeploys shared staging) without approval.
 5. **Never weaken a safety check to make it pass.** That includes the `build-production.mjs` staging-reference guard, the `verify-payload.mjs` allowlist, the deploy guards and the tests. A failing guard is a finding to report, not an obstacle.
-6. **Do not deploy Production from a dirty tree, an unpushed-only branch or a local-only commit** unless the release procedure below is followed in full.
+6. **Deploy Production only from the exact merged `production` SHA** recorded in §6 step 5. Never deploy from a feature branch, a dirty tree, an unpushed or local-only commit, or before the PR is merged.
 
 ## 3. Branching
 
 - **Start all work from `origin/production`:** `git fetch origin && git switch -c <agent>/<topic> origin/production`. Use the prefix `claude/` for Claude Code and `codex/` for Codex.
 - **One topic per branch.** Do not merge an old development branch wholesale. Bring in only specific reviewed commits (cherry-pick), then resolve each conflict individually.
 - **Before starting,** check whether another agent's branch already contains related work: `git branch -r` and `git log origin/production..origin/<branch>`.
-- **Before deploying anything,** confirm that live Production still equals a build of `origin/production`. If live contains changes that are not on `production`, stop and report.
+- **Before a release,** identify the last deployed revision (newest §7 row and its tag) and confirm that live Production equals a build of it. Do not compare live with the current `origin/production` tip, which may legitimately be ahead (§1). If live matches neither, stop and report.
 
 ## 4. Testing (required before any deploy, staging or Production)
 
@@ -56,6 +62,14 @@ node scripts/build-production.mjs <tmpdir> # must succeed before any Production 
 - **Browser checks:** verify in a browser (desktop and phone width), and confirm there are no console errors.
 - **Stay read-only on Production data:** never write to Production Firestore or Storage while testing. Staging test data must be clearly labelled (e.g. a `ZZ` prefix) and removed afterwards.
 - **Cache-busting:** bump the `?v=` query on `app.mjs` / `styles.css` in `dist/index.html` when those files change.
+- **External test dependencies (siblings of this checkout):**
+  - `tests/topics-restructure.test.mjs` needs a `vocabularylibrary` checkout. Set `VOCABULARY_LIBRARY_DIR`, or it uses `../vocabularylibrary-topics`, then `../vocabularylibrary`. `build-production.mjs` reads `../vocabularylibrary/js/firebase-config.js`.
+  - `tests/unit-library-integration.test.mjs` reads `../units-repository/library-order.mjs`, a checkout of `themandarinroom/units`. The path is hard-coded with no override. The file is tracked on `units` `main` (commit `58874fc`).
+  - **Results with and without the siblings** (1 Dec 2026):
+    - A clean archive of this repository with only the vocabularylibrary sibling passes **120/121**.
+    - Adding a clean `units` `origin/main` archive as `../units-repository` gives **121/121**.
+  - Use clean checkouts of `origin/main` for both siblings. The historical workspace copy at `Documents/ChatGPT/The Mandarin Room/units-repository` holds an *untracked* copy of the same file, so don't rely on it.
+  - Making these dependencies explicit and reproducible (an override variable or a pinned fixture) is a separate future task.
 
 ## 5. Approval gates
 
@@ -70,15 +84,31 @@ Isolated staging preview channels and local testing need no extra approval when 
 
 ## 6. Production release procedure
 
-1. The reviewed feature branch is based on `origin/production`, its tests pass, and the owner has approved the release.
-2. Verify live == a build of `origin/production` (all files byte-identical). If not, stop.
-3. Build: `node scripts/build-production.mjs`. Confirm that only the expected files differ from live.
-4. Deploy Hosting only, with the command in §1 and a release message naming the commit. The predeploy guard rebuilds and verifies.
-5. Verify every live file is byte-identical to `build/production/` on themandarinroom.au **and** the-mandarin-room.web.app, then smoke-test Home, Vocabulary, Topics, Activities, About, Units Management, Journey and Unit publication.
-6. Record the release. Fast-forward `production` to the released commit (explicit-URL push, no force) and push an annotated tag `production/<YYYY-MM-DD>-<hosting-release-hash>`. Update the release history below.
-7. **Rollback:** Firebase console → Hosting → `the-mandarin-room` → Release history → roll back. Alternatively, rebuild and deploy the previous `production/*` tag.
+Releases are **PR-first**: the merged `production` commit is what gets deployed. This replaces the earlier deploy-then-fast-forward sequence (see "Historical practice" below).
+
+1. **Baseline:** identify the previous released Production SHA and tag (newest §7 row, `production/<date>-<hosting-release>`). Build it and verify live Hosting is byte-identical on both domains. If it is not, stop and report.
+2. **Feature branch:** branch from `origin/production` (§3) and complete §4 testing. Verify on an isolated Staging preview channel where applicable.
+3. **Approval:** with approval to publish the branch, push it by explicit URL and open a PR into `production`. Obtain the owner's explicit approval of the reviewed PR.
+4. **Merge:** merge the PR into `production` with a linear-history-compatible method (squash merge, or rebase if commits must stay separate). Never merge locally and push.
+5. **Record the SHA:** record the exact merged `production` SHA. Everything below uses this SHA, never the feature-branch commit.
+6. **Build:** check out that SHA in a clean worktree and run `node scripts/build-production.mjs`. Use the canonical dependencies: a sibling `vocabularylibrary` checkout of `origin/main` for the public Firebase config.
+7. **Compare:** compare the new `build/production/` with the step 1 baseline. Only the intended payload files may differ. If anything else differs, stop.
+8. **Deploy:** Hosting only, and only when the owner explicitly authorises the deploy. Use the command in §1, with a release message naming the merged SHA. The predeploy guard rebuilds and verifies. If the payload did not change (documentation-only), there is nothing to deploy.
+9. **Verify:** every live file must be byte-identical to `build/production/` on themandarinroom.au **and** the-mandarin-room.web.app. Then smoke-test Home, Vocabulary, Topics, Activities (both game pages), About, Units Management, Journey and Unit publication.
+10. **Record the release:**
+    - With approval, push an annotated tag `production/<YYYY-MM-DD>-<hosting-release-hash>` on the deployed merged SHA (explicit-URL push).
+    - Add the §7 row (Hosting release, deployed SHA, change, previous release) through a documentation-only PR. That PR needs no Hosting deploy.
+
+**Rollback:**
+- **Hosting:** with explicit approval, Firebase console → Hosting → `the-mandarin-room` → Release history → roll back to the previous release, or rebuild and deploy the previous `production/*` tag.
+- **Source:** reconcile it afterwards through an approved revert PR into `production`.
+- No force-push or deletion, ever.
+
+**Historical practice (not current procedure):** up to the 28 Nov 2026 release, the reviewed feature branch was built and deployed first, and `production` was then fast-forwarded by an explicit-URL push and tagged. That is why some §7 source commits sit behind later documentation-only commits on `production`. Do not follow that sequence for new releases.
 
 ## 7. Release history
+
+The **Source commit** column is the deployed revision. Later documentation-only commits on `production` were not deployed and do not need to be.
 
 | Date | Hosting release | Source commit | Change |
 |---|---|---|---|
@@ -98,7 +128,7 @@ Isolated staging preview channels and local testing need no extra approval when 
 
 ## 8. Related repositories (same rules apply)
 
-- `themandarinroom/vocabularylibrary`: GitHub Pages from `main`. Production = live Pages build. Same push guard. Code releases go through squash-merged Pull Requests after approval; see its `AGENTS.md` §6–§7 (release history).
+- `themandarinroom/vocabularylibrary`: GitHub Pages from `main`. Production = live Pages build. Same push guard. Every repository change goes through an approved, squash-merged Pull Request, with no direct pushes; merging into `main` publishes it. See its `AGENTS.md` §6–§7 (release history).
 - `themandarinroom/units`, `themandarinroom/speaking`: GitHub Pages apps linked from this site. Do not change their base paths.
 - Firebase Rules are owned by the Vocabulary Library repository root (shared standards §6; its `storage.rules` is known to be behind Production). For where the Functions source lives, see the shared standards' workspace map, §8. The staging project is `the-mandarin-room-staging`, the Production project is `the-mandarin-room`. Staging deploys must go through the staging guard (`guard-staging-deploy.cjs`), which refuses the Production project.
 

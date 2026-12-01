@@ -8,10 +8,10 @@
 - **Public pages:**
   - Home `#/`, with `?year=0–6` year cards linking to the Journey routes;
   - Vocabulary;
-  - Units;
   - Activities `#/activities`, with `#/activities/listening-games` and `#/activities/vocabulary-games`;
   - Topics `#/topics?topic=<id>`;
   - Pinyin; Hanzi; About.
+  - These are the seven top-level navigation entries. `#/units` is a legacy route that redirects to Home.
 - **Teacher pages** (Google sign-in, active `authorizedTeachers` only):
   - `unit-management.html`, with `teacher-units/` and `unit-management*.{mjs,css}`;
   - `unit-publication.html`;
@@ -59,4 +59,4 @@ The games and tools (Word Randomiser, Bingo, Build the Great Wall, Tarsia Puzzle
   - Rebuild it on the latest `origin/production` before any release.
   - Production requirements are in that branch's `docs/FEEDBACK-RELEASE-STATUS.md`.
   - Its backend source is not yet committed (shared standards §8).
-- **Pinyin initials chart:** branch `claude/pinyin-initials-on-topics-v1.1`. `build-production.mjs` keeps `INITIALS_CHART_AVAILABLE = false` until it is released.
+- **Pinyin initials chart:** branch `claude/pinyin-initials-on-topics-v1.1` (Staging preview only). Its availability guard, which rewrites `INITIALS_CHART_AVAILABLE` to `false` in that branch's `build-production.mjs`, exists **only on that unreleased branch**. The current Production-source build has no such flag, because the feature is not in it.

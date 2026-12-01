@@ -1,7 +1,7 @@
 # The Mandarin Room: website
 
 The public website at **themandarinroom.au** (also the-mandarin-room.web.app).
-- **Public pages:** Home, Vocabulary, Units, Activities (Listening Games, Vocabulary Games), Topics, Pinyin, Hanzi and About.
+- **Public pages:** seven top-level navigation entries: Home, Vocabulary, Activities (Listening Games, Vocabulary Games), Topics, Pinyin, Hanzi and About. Public Units content is reached from Home's year levels and Journey (`#/units` redirects to Home).
 - **Teacher pages:** Units Management, Unit publication and Journey admin.
 
 It is static: hash-routed pages built from `dist/`, deployed to Firebase Hosting.
@@ -27,6 +27,8 @@ npm run preview                            # serves dist/ (Staging-pinned) at ht
 ```
 
 `dist/` is pinned to Staging. `build-production.mjs` produces the Production payload. See [AGENTS.md](AGENTS.md) §1.
+
+**Test dependencies:** the full suite needs two sibling checkouts, `vocabularylibrary` and `units-repository` (a checkout of `themandarinroom/units`). Without the Units sibling, one test fails (120/121). Details are in [AGENTS.md](AGENTS.md) §4.
 
 ## History
 
