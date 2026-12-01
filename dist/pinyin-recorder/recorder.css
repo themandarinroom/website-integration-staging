@@ -1,0 +1,49 @@
+/* Pinyin Management (teacher recording page). Site tokens and the approved Pinyin group pastels. */
+.pinyin-recorder{max-width:1100px}
+.pinyin-recorder h1{font-size:30px;margin:4px 0 6px}
+.pinyin-recorder h1 span{font-weight:500;color:var(--muted)}
+.pinyin-recorder .button{margin:0;flex:none}
+.pinyin-recorder button:focus-visible,.pinyin-recorder select:focus-visible{outline:3px solid #216daf;outline-offset:2px}
+.recorder-auth{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;color:var(--muted);margin:0 0 14px}
+.recorder-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.recorder-tab{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 16px;min-height:40px;font-weight:600;background:#f3f6f8;color:var(--muted)}
+.recorder-tab.is-current{background:var(--pink);color:var(--ink)}
+.recorder-tab .badge{font-size:10px}
+.recorder-local-note{background:#fff9e1;border-radius:12px;padding:10px 14px;margin:0 0 14px;color:#5b4a12;font-size:14px;line-height:1.45}
+.recorder-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 14px}
+.recorder-toolbar label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.recorder-toolbar select{font:inherit;font-weight:400;padding:8px 10px;border:1px solid #cbd8d2;border-radius:9px;background:white;min-height:44px;max-width:100%}
+.recorder-jump select{max-width:320px}
+.recorder-progress{display:flex;flex-direction:column;gap:5px;margin-left:auto;min-width:220px;font-size:14px;color:var(--muted)}
+.recorder-progress-bar{display:block;height:8px;border-radius:999px;background:#edf1f4;overflow:hidden}
+.recorder-progress-bar span{display:block;height:100%;width:0;background:var(--green);border-radius:inherit}
+.recorder-card{border-radius:var(--tmr-radius-card,16px);padding:18px 22px;margin:0 0 14px;text-align:center;background:#f6f8fa}
+.recorder-card.pink{background:var(--pink)}.recorder-card.peach{background:var(--peach)}.recorder-card.yellow{background:var(--yellow)}
+.recorder-card.blue{background:var(--blue)}.recorder-card.mint{background:var(--mint)}.recorder-card.lavender{background:var(--lavender)}.recorder-card.aqua{background:var(--aqua)}
+.recorder-position{margin:0;color:var(--muted);font-size:14px}
+.recorder-role{display:inline-block;font-weight:700;color:var(--ink)}
+.recorder-prompt{margin:6px 0 2px;font-size:64px;line-height:1.1;font-weight:600}
+.recorder-card.role-example .recorder-prompt{font-size:44px}
+.recorder-context{display:flex;justify-content:center;align-items:center;gap:14px;margin:0 0 6px;font-size:20px}
+#recorder-emoji{font-size:36px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+#recorder-hanzi{font-family:var(--tmr-font-chinese,"Kaiti SC",serif);font-size:26px}
+.recorder-status{margin:4px 0 0;font-weight:600;font-size:15px}
+.recorder-status.is-recording{color:#b42318}.recorder-status.is-unsaved{color:#8a5a00}.recorder-status.is-saved{color:#1f704d}.recorder-status.is-missing{color:var(--muted)}
+.recorder-controls,.recorder-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
+.recorder-controls .button,.recorder-nav .button{min-width:96px}
+.recorder-primary{min-width:150px}
+.pinyin-recorder .button:disabled{opacity:.42;cursor:not-allowed}
+.recorder-delete{margin-left:auto;color:#8a2a1a;min-height:44px}
+.recorder-delete:disabled{opacity:.4;text-decoration:none;cursor:not-allowed}
+.recorder-message{min-height:24px;margin:0 0 14px;font-size:15px}
+.recorder-message.is-error{color:#b42318;font-weight:600}.recorder-message.is-warning{color:#8a5a00;font-weight:600}.recorder-message.is-success{color:#1f704d}
+.recorder-overview>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.recorder-overview-row{display:flex;gap:4px;border-radius:12px;padding:4px}
+.recorder-overview-row.pink{background:var(--pink)}.recorder-overview-row.peach{background:var(--peach)}.recorder-overview-row.yellow{background:var(--yellow)}
+.recorder-overview-row.blue{background:var(--blue)}.recorder-overview-row.mint{background:var(--mint)}.recorder-overview-row.lavender{background:var(--lavender)}.recorder-overview-row.aqua{background:var(--aqua)}
+.recorder-chip{flex:1;min-height:44px;border:2px solid transparent;border-radius:9px;background:#ffffffb3;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;position:relative;white-space:nowrap}
+.recorder-chip.is-saved{background:#ffffff}
+.recorder-chip.is-saved::after{content:"✓";position:absolute;top:1px;right:5px;font-size:11px;color:#1f704d;font-weight:700}
+.recorder-chip.is-current{border-color:var(--ink)}
+.recorder-chip:disabled{cursor:not-allowed;opacity:.7}
+@media(max-width:700px){.recorder-prompt{font-size:52px}.recorder-progress{margin-left:0;width:100%}.recorder-delete{margin-left:0}}

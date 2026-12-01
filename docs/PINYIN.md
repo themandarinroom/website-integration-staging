@@ -1,0 +1,129 @@
+# Pinyin Interactive Learning Module (v0.1)
+
+**Owner document** for the website's Pinyin module: the student Initials chart, the teacher recording page (Pinyin Management), their release gates and the planned Firebase integration. It is part of the Shared Development Standards v1.0 (hub: Vocabulary Library `docs/PROJECT_STANDARDS.md`).
+
+## 1. Milestones and acceptance record
+
+| Date | Milestone | Commit / environment | Result |
+|---|---|---|---|
+| 25 Nov 2026 | Phase A: architecture and preflight | report only | Accepted by the owner |
+| 25–26 Nov 2026 | Phase B: student Initials chart and navigation | `e9389ad` (branch `claude/pinyin-initials-on-topics-v1.1`, base `9bb4034`) | Staging preview channel `pinyin-initials` (the-mandarin-room-staging), deployed 26 Nov 2026 |
+| **28 Nov 2026** | **Phase B: Staging Accepted** | accepted preview commit **`e9389ad`**, channel **`pinyin-initials`** | **Owner acceptance: PASS** (owner's confirmation; no device measurements are recorded here) |
+| 1 Dec 2026 | Phase C: teacher recording, local drafts | branch `claude/pinyin-phase-c` (Phase B replayed onto `4de9778` as `9a5c30a` and `fe9d60a`, then Phase C) | Local only: not pushed, not deployed |
+
+The accepted student chart is the visual and functional baseline. Its files (`dist/pinyin/*`) are pinned by SHA-256 in `tests/pinyin-recorder.test.mjs`. Any change to them needs an explicit owner decision.
+
+Nothing Pinyin-related has been released to Production. The Production build keeps both gates closed (§4).
+
+## 2. Student chart (Phase B, accepted)
+
+**Routes**
+- `#/pinyin` (whole-card Pinyin learning cards)
+- `#/pinyin/initials-finals`
+- `#/pinyin/initials` (add `?hanzi=1` for Pinyin + Hanzi)
+
+**Content registry:** `dist/pinyin/initials-content.mjs`. It is the only list of the 23 initials, their emoji, Hanzi and Pinyin, and the 46 stable recording-slot IDs `initials--<initial>--<initial|example>`. The recording order is b, 爸爸, p, 苹果, … w, 五.
+
+**Rendering and layout**
+- Renderer: `dist/pinyin/pinyin-view.mjs`.
+- Styles: `dist/pinyin/pinyin.css`. Single-line labels use container-query sizing. The wide screen layout is the PDF's 9-column grid. Narrower screens use grouped rows.
+- The two future audio regions per card are inert `<div>`s carrying `data-slot`.
+
+Student modules never touch the microphone; a test scans every file outside `dist/pinyin-recorder/`.
+
+## 3. Teacher recording: Pinyin Management (Phase C)
+
+**Entry point:** the authorised **Admin Dashboard** (Teacher Login) shows "Pinyin Management →" (`admin-session.mjs`, gated). It opens the physical page **`/pinyin-recorder.html`** (Option A). It is never a hash route, because HTTP headers cannot target a fragment.
+
+**Files:** `dist/pinyin-recorder/`
+
+| Module | Role |
+|---|---|
+| `availability.mjs` | release gate `PINYIN_RECORDER_AVAILABLE` (false in the Production build) |
+| `recording-tasks.mjs` | builds the 46 recording tasks **from the accepted registry**; chart registry (Initials now; Finals and Tones register later); filters, progress, navigation |
+| `browser-recorder.mjs` | `getUserMedia` + `MediaRecorder` adapter, adapted from the Vocabulary Library's `js/recorder.js` (left unchanged). Prefers WebM/Opus, then MP4/AAC, then the browser default. 10 s auto-stop; error codes; take validation (≥ 0.3 s, ≤ 1 MiB); track release |
+| `draft-store.mjs` | `DraftStore` interface, local IndexedDB implementation, in-memory backend for tests |
+| `recorder-session.mjs` | batch workflow state machine (Record → Stop → Preview → Save & Next); single preview player |
+| `recorder-ui.mjs` | page UI (built once, updated in place) |
+| `recorder-app.mjs` | entry point: existing Google sign-in + `assertAuthorisedTeacher` (no new auth or role) |
+| `recorder.css` | site tokens and the approved Pinyin group pastels |
+
+**Microphone rules**
+- The page requests the microphone **only** from Record and Re-record, which exist only after authorised-teacher verification.
+- Recording stops and the microphone tracks are released on Stop, failure, sign-out, page hide and page close.
+- One recording or preview is active at a time. Moving to another slot never plays audio.
+
+**Unsaved recordings**
+- Leaving or replacing an unsaved take warns once; repeating the same action confirms it. There are no modal dialogs for routine actions.
+- Leaving the page with unsaved work triggers the browser's "Leave site?" prompt.
+
+### 3.1 Local drafts (Phase C only)
+
+- **Storage:** IndexedDB database `tmr-pinyin-local-drafts` (store `drafts`, key `slotId`), holding one record per slot: metadata plus the audio `Blob` in its real MIME type.
+- **Persistence:** drafts survive a page reload and a browser restart in the same browser profile. Both were verified in headless Chrome, which is browser simulation, not a physical-device test.
+- **Limitations:**
+  - **This browser, this profile and this exact origin (scheme + host + port) only.** Drafts made at `http://localhost:8852` are not visible at another port, in another browser or on another computer.
+  - Private or incognito windows discard them, and clearing site data deletes them. The browser may also evict them under storage pressure (no persistent-storage request is made).
+  - They are not tied to the signed-in teacher: anyone using the same browser profile sees them once signed in.
+  - They are never uploaded, published or shown to students. The UI labels them "Local drafts only … saved locally".
+- The review harness (`dev/`) uses a separate database (`…-review`).
+
+## 4. Release gates (Production build)
+
+`scripts/build-production.mjs` rewrites two lines, each with an exact-count check:
+
+| Gate | Staging payload | Production build |
+|---|---|---|
+| `pinyin/availability.mjs` `INITIALS_CHART_AVAILABLE` | `true` | `false`: Initials Coming soon until all 46 recordings are published and tested |
+| `pinyin-recorder/availability.mjs` `PINYIN_RECORDER_AVAILABLE` | `true` | `false`: no dashboard link; the page says recording is not available yet |
+
+The gates hide unfinished features. They are **not** security controls: Firestore and Storage rules will protect drafts (Phase D).
+
+## 5. Microphone headers: Option A (approved architecture, NOT deployed)
+
+**Today**
+- Live Hosting sends `Permissions-Policy: camera=(), microphone=(), …` on documents and assets.
+- So `/pinyin-recorder.html` cannot record on themandarinroom.au. That is intended until the header change is approved.
+
+**Proposal:** `docs/proposals/firebase.hosting-default.pinyin-recorder.proposed.json`, checked by `tests/pinyin-hosting-proposal.test.mjs`. It is not referenced by any deploy command.
+- Hosting `regex` is RE2 (no lookahead), and Firebase does not document how two matching rules with the same header key combine. So **every served path must match exactly one rule per header key**.
+- `html` is removed from the broad asset glob. HTML documents are listed explicitly. `/pinyin-recorder.html` has its own rule with `microphone=(self)`.
+- **Fail-closed guard:** a test requires every HTML file in the payload, plus `/`, `/units` and `/units/`, to match exactly one Permissions-Policy rule.
+- **Pre-existing gaps it also covers:** `/units`, `/units/` and the Learning Reference PDF currently receive no security headers (live check, 1 Dec 2026).
+- **Safari:** support for the Permissions-Policy header is partial. Student modules contain no microphone code (tested), and physical iPad checks are required.
+
+**Deviation from the shared standards.** `PROJECT_STANDARDS.md` §9 says recording happens in the Vocabulary Library editor, not on themandarinroom.au. Option A (a recording page on the website origin) was **approved by the owner on 25 Nov 2026**. Once the header change is released, that sentence needs an approved update.
+
+## 6. Phase D: Firebase draft store (planned, not implemented)
+
+The Firebase implementation must provide the same `DraftStore` methods (`draft-store.mjs`), so the session and UI do not change.
+
+| Method | Firebase behaviour (Phase A design) |
+|---|---|
+| `saveDraft(slotId, blob, meta)` | upload a **new immutable** object `pinyin/{chart}/{initial}/{role}-{revision}` (create-only; long cache), then write `pinyinRecordings/{slotId}` (teacher-only) pointing to it. If the metadata write fails, keep the object (orphan cleanup later) and report failure; the take stays in the browser for retry |
+| `listDrafts(chartId)` | read `pinyinRecordings` for the chart (teacher-only) |
+| `getDraftAudio(slotId)` | fetch the draft's download URL (teacher-only document). Needs a Storage CORS policy for the website origin, or `<audio src>` playback instead of `fetch` |
+| `deleteDraft(slotId)` | delete or clear the **draft reference only**. Objects are never deleted from the browser |
+| *(new)* `listPublication(chartId)` / `publish(chartId)` | publish copies the current draft references into an immutable history document and the public manifest `pinyinPublished/{chart}` in one batch (Phase A §H) |
+
+**Invariants**
+- Replacing a draft never changes or deletes a published recording. Students read only the published manifest.
+- Rollback republishes an earlier history revision.
+- Rules changes (based on the live rulesets) and the Hosting header change need separate approval.
+
+## 7. Testing and local review
+
+**Automated tests**
+- `npm test`: all suites.
+- `tests/pinyin-initials.test.mjs`: Phase B.
+- `tests/pinyin-recorder.test.mjs`: Phase C.
+- `tests/pinyin-hosting-proposal.test.mjs`: header proposal.
+
+**Browser check** (simulated microphone: Chrome's fake device):
+- `node dev/serve.mjs 8852`, then `node tests/browser/pinyin-recorder.browser.mjs <outputDir> http://localhost:8852`.
+- Uses headless Google Chrome.
+
+**Local review**
+- `http://localhost:8852/dev/pinyin-recorder-review.html`: simulated sign-in; real microphone, recording and local drafts.
+- `http://localhost:8852/dist/pinyin-recorder.html`: the real page with Staging Google sign-in.
+- Use your own Chrome for both. Agent browser panes block the microphone and Google sign-in pop-ups.

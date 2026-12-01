@@ -1,0 +1,160 @@
+// Pinyin Management page UI. Builds the DOM once and updates it in place (keeps keyboard focus stable).
+// The microphone is reachable only from the Record buttons, which exist only after the gate reports an authorised
+// teacher. Nothing here requests the microphone on load.
+import {CHARTS, FILTERS, tasksFor} from './recording-tasks.mjs';
+import {createRecorderSession} from './recorder-session.mjs';
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
+const kb = bytes => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const time = iso => { try { return new Date(iso).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); } catch { return ''; } };
+
+function skeleton() {
+  return `
+  <p class="recorder-auth"><span id="recorder-auth-status" role="status">Checking sign-in…</span>
+    <button class="button" type="button" id="recorder-sign-in" hidden>Sign in with Google</button>
+    <button class="button secondary" type="button" id="recorder-sign-out" hidden>Sign out</button></p>
+  <section id="recorder-workspace" hidden aria-labelledby="recorder-slot-heading">
+    <nav class="recorder-tabs" aria-label="Pinyin charts">${CHARTS.map(chart => chart.available
+      ? `<span class="recorder-tab is-current" aria-current="page">${chart.title} <span lang="zh-Hans">${chart.chinese}</span></span>`
+      : `<span class="recorder-tab is-unavailable">${chart.title} <span lang="zh-Hans">${chart.chinese}</span> <span class="badge">Coming soon</span></span>`).join('')}</nav>
+    <p class="recorder-local-note" id="recorder-local-note"><strong>Local drafts only.</strong> Recordings are saved in this browser on this computer. They are not uploaded, not published and not available to students.</p>
+    <div class="recorder-toolbar">
+      <label>Show <select id="recorder-filter">${FILTERS.map(filter => `<option value="${filter.id}">${filter.label}</option>`).join('')}</select></label>
+      <label class="recorder-jump">Go to <select id="recorder-slot-select"></select></label>
+      <div class="recorder-progress"><span id="recorder-progress-text"></span><span class="recorder-progress-bar" aria-hidden="true"><span id="recorder-progress-fill"></span></span></div>
+    </div>
+    <article class="recorder-card" id="recorder-card">
+      <p class="recorder-position"><span id="recorder-position"></span> · <span class="recorder-role" id="recorder-role"></span></p>
+      <h2 id="recorder-slot-heading" class="recorder-prompt"><span id="recorder-prompt" lang="zh-Latn-pinyin"></span></h2>
+      <p class="recorder-context"><span id="recorder-emoji" aria-hidden="true"></span><span id="recorder-hanzi" lang="zh-Hans"></span><span id="recorder-pinyin" lang="zh-Latn-pinyin"></span></p>
+      <p class="recorder-status" id="recorder-status"></p>
+    </article>
+    <div class="recorder-controls" role="group" aria-label="Recording">
+      <button class="button" type="button" data-act="record">● Record</button>
+      <button class="button secondary" type="button" data-act="stop">■ Stop</button>
+      <button class="button secondary" type="button" data-act="preview">▶ Preview</button>
+      <button class="button secondary" type="button" data-act="rerecord">Re-record</button>
+      <button class="button secondary" type="button" data-act="save">Save</button>
+      <button class="button recorder-primary" type="button" data-act="save-next">Save &amp; Next</button>
+    </div>
+    <div class="recorder-nav" role="group" aria-label="Move between recordings">
+      <button class="button secondary" type="button" data-act="previous">Previous</button>
+      <button class="button secondary" type="button" data-act="skip">Skip</button>
+      <button class="button secondary" type="button" data-act="next">Next</button>
+      <button class="text-button recorder-delete" type="button" data-act="delete">Delete local draft</button>
+    </div>
+    <p class="recorder-message" id="recorder-message" role="status" aria-live="polite"></p>
+    <section class="recorder-overview" aria-label="All recording slots"><h2 class="sr-only">All recording slots</h2><div id="recorder-overview"></div></section>
+  </section>`;
+}
+
+export function mountRecorder(root, {gate, recorderFactory, store, player, chartId = 'initials', win = globalThis.window}) {
+  root.insertAdjacentHTML('beforeend', skeleton());
+  const q = selector => root.querySelector(selector);
+  const tasks = tasksFor(chartId);
+  let session = null, authorised = false, gateState = {phase: 'checking'};
+
+  // Slot list (direct selection) and overview chips are built once.
+  q('#recorder-overview').innerHTML = tasks.filter(task => task.role === 'initial').map(task => {
+    const example = tasks.find(item => item.initial === task.initial && item.role === 'example');
+    return `<div class="recorder-overview-row ${esc(task.colour)}"><button type="button" class="recorder-chip" data-slot="${esc(task.id)}" aria-label="${esc(task.prompt)}, initial sound"><span lang="zh-Latn-pinyin">${esc(task.prompt)}</span></button><button type="button" class="recorder-chip" data-slot="${esc(example.id)}" aria-label="${esc(example.hanzi)} ${esc(example.pinyin)}, example word"><span aria-hidden="true">${example.emoji}</span> <span lang="zh-Hans">${esc(example.hanzi)}</span></button></div>`;
+  }).join('');
+
+  function update(view) {
+    const {task, draft, take, phase, progress: p} = view;
+    q('#recorder-filter').value = view.filter;
+    q('#recorder-slot-select').innerHTML = view.list.map(item => `<option value="${esc(item.id)}"${item.id === task?.id ? ' selected' : ''}>${item.position}/${item.total} · ${esc(item.prompt)} · ${esc(item.roleLabel)}${view.drafts.has(item.id) ? ' · saved locally' : ''}</option>`).join('');
+    q('#recorder-progress-text').textContent = `${p.saved} of ${p.total} saved locally · ${p.remaining} remaining`;
+    q('#recorder-progress-fill').style.width = `${p.percent}%`;
+    if (task) {
+      q('#recorder-card').className = `recorder-card ${task.colour} role-${task.role}`;
+      q('#recorder-position').textContent = `Recording ${task.position} of ${task.total}${view.filter !== 'all' && view.listIndex >= 0 ? ` (${view.listIndex + 1} of ${view.list.length} shown)` : ''}`;
+      q('#recorder-role').textContent = task.roleLabel;
+      q('#recorder-prompt').textContent = task.prompt;
+      q('#recorder-emoji').textContent = task.emoji;
+      q('#recorder-hanzi').textContent = task.hanzi;
+      q('#recorder-pinyin').textContent = task.role === 'initial' ? task.pinyin : `initial ${task.initial}`;
+    }
+    const status = phase === 'requesting' ? 'Waiting for the microphone…'
+      : phase === 'recording' ? 'Recording…'
+      : phase === 'stopping' ? 'Finishing the recording…'
+      : phase === 'saving' ? 'Saving locally…'
+      : take ? `Unsaved recording · ${seconds(take.durationMs)} · ${kb(take.size)} · ${take.mimeType || 'browser default format'}`
+      : draft ? `Saved locally · ${seconds(draft.durationMs)} · ${kb(draft.sizeBytes)} · ${draft.mimeType} · ${time(draft.recordedAt)}`
+      : 'Not recorded yet';
+    const statusEl = q('#recorder-status');
+    statusEl.textContent = status;
+    statusEl.className = `recorder-status ${phase === 'recording' ? 'is-recording' : take ? 'is-unsaved' : draft ? 'is-saved' : 'is-missing'}`;
+    const can = view.can;
+    const set = (act, enabled) => { q(`[data-act="${act}"]`).disabled = !enabled; };
+    set('record', can.record && !take && !draft);
+    set('rerecord', can.record && Boolean(take || draft));
+    set('stop', can.stop); set('preview', can.preview); set('save', can.save); set('save-next', can.save);
+    set('previous', can.previous); set('next', can.next); set('skip', can.skip); set('delete', can.deleteDraft);
+    q('[data-act="preview"]').textContent = view.playing ? '▶ Playing…' : '▶ Preview';
+    const message = q('#recorder-message');
+    message.textContent = view.message?.text || '';
+    message.className = `recorder-message ${view.message ? `is-${view.message.kind}` : ''}`;
+    root.querySelectorAll('.recorder-chip').forEach(chip => {
+      const id = chip.dataset.slot;
+      chip.classList.toggle('is-saved', view.drafts.has(id));
+      chip.classList.toggle('is-current', id === task?.id);
+      chip.toggleAttribute('aria-current', id === task?.id);
+      chip.disabled = phase !== 'idle';
+    });
+  }
+
+  function startSession() {
+    if (session) return;
+    const recorder = recorderFactory({
+      onAutoStop: () => session?.stop('limit'),
+      onInterrupted: () => session?.stop('interrupted')
+    });
+    session = createRecorderSession({tasks, store, recorder, player, onChange: update});
+    update(session.view());
+    session.load();
+  }
+
+  root.addEventListener('click', event => {
+    const chip = event.target.closest('.recorder-chip');
+    if (chip && session) { session.select(chip.dataset.slot); return; }
+    const button = event.target.closest('[data-act]');
+    if (!button || button.disabled || !session || !authorised) return;
+    const act = button.dataset.act;
+    if (act === 'record' || act === 'rerecord') session.record();
+    else if (act === 'stop') session.stop();
+    else if (act === 'preview') session.preview();
+    else if (act === 'save') session.save();
+    else if (act === 'save-next') session.save({advance: true});
+    else if (act === 'previous') session.previous();
+    else if (act === 'next') session.next();
+    else if (act === 'skip') session.skip();
+    else if (act === 'delete') session.deleteDraft();
+  });
+  q('#recorder-filter').addEventListener('change', event => { session?.setFilter(event.target.value); if (session) update(session.view()); });
+  q('#recorder-slot-select').addEventListener('change', event => { session?.select(event.target.value); if (session) update(session.view()); });
+  q('#recorder-sign-in').addEventListener('click', () => gate.signIn());
+  q('#recorder-sign-out').addEventListener('click', async () => { await session?.suspend('signed-out'); gate.signOut(); });
+
+  // Leaving or hiding the page: stop recording, release the microphone, stop playback. Warn before losing a take.
+  win.addEventListener('beforeunload', event => { if (session?.hasUnsavedWork()) { event.preventDefault(); event.returnValue = ''; } });
+  win.addEventListener('pagehide', () => session?.dispose());
+  win.document.addEventListener('visibilitychange', () => { if (win.document.visibilityState === 'hidden') session?.suspend('hidden'); });
+
+  gate.start(next => {
+    gateState = next;
+    authorised = next.phase === 'authorised';
+    q('#recorder-auth-status').textContent = next.phase === 'authorised' ? `Signed in as ${next.name || 'an authorised teacher'}.`
+      : next.phase === 'checking' ? 'Checking teacher access…'
+      : next.phase === 'denied' ? (next.message || 'This account is not authorised to manage Pinyin recordings.')
+      : next.phase === 'error' ? (next.message || 'Sign-in is unavailable.')
+      : 'Sign in with an authorised teacher account to record Pinyin.';
+    q('#recorder-sign-in').hidden = !(next.phase === 'signed-out' || next.phase === 'error');
+    q('#recorder-sign-out').hidden = !(next.phase === 'authorised' || next.phase === 'denied');
+    q('#recorder-workspace').hidden = !authorised;
+    if (authorised) startSession();
+    else if (session) session.suspend('signed-out');
+  });
+  return {get session() { return session; }, get gateState() { return gateState; }};
+}
