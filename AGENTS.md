@@ -11,7 +11,7 @@ The Mandarin Room's shared standards live in the Vocabulary Library repository, 
 - reporting and evidence, the workspace map and operational knowledge;
 - the index of owner documents.
 
-**Until vocabularylibrary PR #10 is merged,** the links to the hub (`…/vocabularylibrary/blob/main/docs/…`) return 404. That is temporary, so do not retarget them to a feature branch. The coordinated merge order is #10 first, then this repository's PR #1 (shared standards §11).
+**Shared Development Standards v1.0 was Owner Accepted on 2 Dec 2026.** It was merged as vocabularylibrary `34b5aaa` (#10), then this repository's `cd1c2ee` (#1). The hub links above resolve on `main`.
 
 Vocabulary data, IDs, pinyin, English, assets and audio are owned there (`docs/VOCABULARY_SET_CREATION.md`, `docs/ASSETS.md`, `docs/TOPICS.md`). This repository owns the website's architecture (`docs/ARCHITECTURE.md`), build and deployment (this file, §1–§7) and the **UI and design standard** (`docs/design-references/README.md`).
 
