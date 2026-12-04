@@ -61,7 +61,7 @@ try {
   const harness = `${base}/dev/pinyin-recorder-review.html`;
   await b.goto(harness);
   await until(b, 'Boolean(window.__pinyinReview?.session)');
-  await b.evaluate(`new Promise(r => { const req = indexedDB.deleteDatabase('tmr-pinyin-local-drafts-review'); req.onsuccess = req.onerror = req.onblocked = () => r(); })`);
+  await b.evaluate(`(async () => { for (const d of await indexedDB.databases()) if (d.name.startsWith('tmr-pinyin-local-drafts-review')) await new Promise(r => { const req = indexedDB.deleteDatabase(d.name); req.onsuccess = req.onerror = req.onblocked = () => r(); }); })()`);
   await b.goto(harness); await until(b, 'Boolean(window.__pinyinReview?.session?.view().loaded)');
   check('no microphone request on page load', (await b.evaluate('__mic.calls')) === 0);
   await b.shot('01-review-1440-initial');
@@ -89,7 +89,7 @@ try {
   await b.shot('04-review-saved-next');
 
   // Inspect the stored audio: container, codec decodability and decoded duration.
-  const stored = await b.evaluate(`new Promise(r => { const q = indexedDB.open('tmr-pinyin-local-drafts-review'); q.onsuccess = () => { const g = q.result.transaction('drafts').objectStore('drafts').get('initials--b--initial'); g.onsuccess = async () => { const rec = g.result; const buf = await rec.blob.arrayBuffer(); const head = [...new Uint8Array(buf.slice(0, 4))].map(x => x.toString(16).padStart(2,'0')).join(''); let decodedMs = null, decodeError = null; try { const ctx = new OfflineAudioContext(1, 1, 48000); const audio = await ctx.decodeAudioData(buf.slice(0)); decodedMs = Math.round(audio.duration * 1000); } catch (e) { decodeError = String(e); } const {blob, ...meta} = rec; r({meta, blobType: rec.blob.type, blobSize: rec.blob.size, magic: head, decodedMs, decodeError}); }; }; })`);
+  const stored = await b.evaluate(`(async () => { const {localDbNameFor} = await import('/dist/pinyin-recorder/draft-store.mjs'); return localDbNameFor('review-teacher-a', {prefix: 'tmr-pinyin-local-drafts-review'}); })().then(name => new Promise(r => { const q = indexedDB.open(name); q.onsuccess = () => { const g = q.result.transaction('drafts').objectStore('drafts').get('initials--b--initial'); g.onsuccess = async () => { const rec = g.result; const buf = await rec.blob.arrayBuffer(); const head = [...new Uint8Array(buf.slice(0, 4))].map(x => x.toString(16).padStart(2,'0')).join(''); let decodedMs = null, decodeError = null; try { const ctx = new OfflineAudioContext(1, 1, 48000); const audio = await ctx.decodeAudioData(buf.slice(0)); decodedMs = Math.round(audio.duration * 1000); } catch (e) { decodeError = String(e); } const {blob, ...meta} = rec; r({meta, blobType: rec.blob.type, blobSize: rec.blob.size, magic: head, decodedMs, decodeError}); }; }; }))`);
   check('local draft stored in IndexedDB with its real MIME type', stored.meta.storage === 'local' && stored.blobType === stored.meta.mimeType, {stored});
   check('stored audio decodes in the browser', stored.decodedMs > 0, {decodedMs: stored.decodedMs, magic: stored.magic});
 
@@ -181,26 +181,46 @@ try {
   await d.shot('12-review-permission-denied');
 } finally { d.close(); }
 
-// Sign-out during recording and during preview (harness: simulated sign-in/sign-out through the same gate callbacks).
+// Sign-out during recording/preview and per-teacher isolation (harness: simulated teachers A and B through the gate).
 const so = await launch(['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], 9337);
+const signedIn = 'Boolean(window.__pinyinReview?.session?.view().loaded) && !document.querySelector("#recorder-workspace").hidden';
 try {
-  await so.goto(`${base}/dev/pinyin-recorder-review.html`); await until(so, 'Boolean(window.__pinyinReview?.session?.view().loaded)');
+  await so.goto(`${base}/dev/pinyin-recorder-review.html`); await until(so, signedIn);
   await so.evaluate(click('record')); await until(so, `${view}.phase === 'recording'`); await sleep(800);
   await so.evaluate(`document.querySelector('#review-sign-out').click()`);
-  await until(so, `${view}.phase === 'idle'`);
-  const afterRec = await so.evaluate(`({hidden: document.querySelector('#recorder-workspace').hidden, live: __liveTracks(), phase: __pinyinReview.session.view().phase})`);
-  check('sign-out during recording: workspace hidden, recording stopped, microphone released', afterRec.hidden && afterRec.live === 0 && afterRec.phase === 'idle', afterRec);
-  await so.evaluate(`document.querySelector('#recorder-sign-in').click()`); await until(so, `!document.querySelector('#recorder-workspace').hidden`);
+  await until(so, 'window.__pinyinReview.session === null');
+  const afterRec = await so.evaluate(`({hidden: document.querySelector('#recorder-workspace').hidden, live: __liveTracks(), session: __pinyinReview.session})`);
+  check('sign-out during recording: session ended, workspace hidden, microphone released', afterRec.hidden && afterRec.live === 0 && afterRec.session === null, afterRec);
+
+  // Teacher A saves one draft.
+  await so.evaluate(`document.querySelector('#review-teacher-a').click()`); await until(so, signedIn);
+  check('the unsaved take from before sign-out is not carried into the new session', (await so.evaluate(view)).take === null);
+  await so.evaluate(click('record')); await until(so, `${view}.phase === 'recording'`); await sleep(800);
+  await so.evaluate(click('stop')); await until(so, `${view}.take !== null`);
+  // Sign out with an unsaved take: the first press only warns.
+  await so.evaluate(`document.querySelector('#recorder-sign-out').click()`); await sleep(200);
+  const warned = await so.evaluate(`({message: document.querySelector('#recorder-message').textContent, hidden: document.querySelector('#recorder-workspace').hidden})`);
+  check('Sign out with an unsaved recording warns first and keeps the teacher signed in', /unsaved recording/.test(warned.message) && !warned.hidden, warned);
   await so.evaluate(click('save')); await until(so, `${view}.progress.saved === 1`);
   await so.evaluate(click('preview')); await until(so, `${view}.playing === true`, 3000);
-  await so.evaluate(`document.querySelector('#review-sign-out').click()`); await sleep(300);
-  const afterPrev = await so.evaluate(`({playing: __pinyinReview.session.view().playing, created: __mic.urlsCreated, revoked: __mic.urlsRevoked, hidden: document.querySelector('#recorder-workspace').hidden})`);
-  check('sign-out during preview: playback stopped and its URL revoked', !afterPrev.playing && afterPrev.created === afterPrev.revoked && afterPrev.hidden, afterPrev);
-  // Draft isolation FINDING: after signing out and back in, the same browser shows the same local drafts.
-  await so.evaluate(`document.querySelector('#recorder-sign-in').click()`); await until(so, `!document.querySelector('#recorder-workspace').hidden`);
-  const visible = await so.evaluate(`__pinyinReview.session.view().progress.saved`);
-  results.push({name: 'FINDING: local drafts are not separated by teacher account (same browser profile)', ok: true, finding: true, draftsVisibleAfterSignOutAndIn: visible});
-  console.log(`ℹ FINDING: ${visible} local draft(s) still visible after sign-out and sign-in (drafts are per browser profile, not per account)`);
+  await so.evaluate(`document.querySelector('#review-sign-out').click()`); await until(so, 'window.__pinyinReview.session === null');
+  const afterPrev = await so.evaluate(`({created: __mic.urlsCreated, revoked: __mic.urlsRevoked, hidden: document.querySelector('#recorder-workspace').hidden})`);
+  check('sign-out during preview: playback stopped and its URL revoked', afterPrev.created === afterPrev.revoked && afterPrev.hidden, afterPrev);
+
+  // Teacher B on the same browser profile sees none of A's drafts; B's own draft is not visible to A.
+  await so.evaluate(`document.querySelector('#review-teacher-b').click()`); await until(so, signedIn);
+  await until(so, `${view}.progress !== undefined`);
+  const bView = await so.evaluate(view);
+  check('teacher B does not see teacher A’s local drafts (same browser profile)', bView.progress.saved === 0 && !bView.draft, {progress: bView.progress});
+  await so.evaluate(click('record')); await until(so, `${view}.phase === 'recording'`); await sleep(700);
+  await so.evaluate(click('stop')); await until(so, `${view}.take !== null`);
+  await so.evaluate(click('save-next')); await until(so, `${view}.progress.saved === 1`);
+  await so.evaluate(`document.querySelector('#review-teacher-a').click()`); await until(so, signedIn);
+  await until(so, `${view}.progress.saved === 1`);
+  const aDrafts = await so.evaluate(`[...__pinyinReview.session.view().drafts.values()].map(d => d.revision)`);
+  check('switching back to teacher A shows only A’s own draft', aDrafts.length === 1, {aDrafts});
+  const dbs = await so.evaluate(`indexedDB.databases().then(list => list.map(d => d.name).filter(n => n.startsWith('tmr-pinyin-local-drafts')))`);
+  check('one local database per teacher, named by a hash (no uid in the name)', dbs.length === 2 && dbs.every(n => /--[0-9a-f]{32}$/.test(n) && !/review-teacher/.test(n)), {dbs});
 } finally { so.close(); }
 
 // Browser restart: same Chrome profile, closed and reopened.

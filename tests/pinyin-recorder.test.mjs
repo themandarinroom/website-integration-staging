@@ -11,7 +11,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {RECORDING_SLOTS, INITIALS} from '../dist/pinyin/initials-content.mjs';
 import {tasksFor, filterTasks, progress, adjacentId, nextMissingId, CHARTS, FILTERS, ROLE_LABELS} from '../dist/pinyin-recorder/recording-tasks.mjs';
 import {chooseMimeType, audioExtension, mapGetUserMediaError, validateTake, createBrowserRecorder, MAX_TAKE_MS} from '../dist/pinyin-recorder/browser-recorder.mjs';
-import {createDraftStore, memoryKv, LOCAL_DB_NAME} from '../dist/pinyin-recorder/draft-store.mjs';
+import {createDraftStore, createLocalDraftStore, memoryKv, localDbNameFor, LOCAL_DB_NAME} from '../dist/pinyin-recorder/draft-store.mjs';
 import {createRecorderSession, createPreviewPlayer} from '../dist/pinyin-recorder/recorder-session.mjs';
 import {PINYIN_RECORDER_AVAILABLE} from '../dist/pinyin-recorder/availability.mjs';
 import {adminPanel} from '../dist/admin-session.mjs';
@@ -309,7 +309,8 @@ test('authentication boundary: the microphone is reachable only after authorised
   const ui = read('dist/pinyin-recorder/recorder-ui.mjs'), app = read('dist/pinyin-recorder/recorder-app.mjs');
   assert.match(ui, /if \(!button \|\| button\.disabled \|\| !session \|\| !authorised\) return;/);
   assert.match(ui, /q\('#recorder-workspace'\)\.hidden = !authorised;/);
-  assert.match(ui, /if \(authorised\) startSession\(\);/);
+  assert.match(ui, /if \(authorised\) startSession\(next\.uid\);/);
+  assert.match(ui, /else endSession\(\);/);
   assert.match(app, /import\('\.\.\/admin-session\.mjs'\)/);
   assert.match(app, /await assertAuthorisedTeacher\(services\);/);
   const withMic = recorderFiles.filter(f => /getUserMedia/.test(code(`dist/pinyin-recorder/${f}`)));
@@ -366,4 +367,40 @@ test('release gates: Staging payload shows the recorder; the Production build hi
     const html = fs.readFileSync(path.join(out, 'pinyin-recorder.html'), 'utf8');
     assert(html.includes('https://the-mandarin-room.firebaseapp.com') && !/staging/i.test(html));
   } finally { fs.rmSync(out, {recursive: true, force: true}); }
+});
+
+// ---------- per-teacher local drafts (isolation fix, 4 Dec 2026) ----------
+test('local drafts: one database per teacher account, named by a hash of the uid', async () => {
+  const a = await localDbNameFor('uid-teacher-a'), a2 = await localDbNameFor('uid-teacher-a'), b = await localDbNameFor('uid-teacher-b');
+  assert.equal(a, a2, 'stable for the same account');
+  assert.notEqual(a, b, 'different accounts get different databases');
+  assert.match(a, /^tmr-pinyin-local-drafts--[0-9a-f]{32}$/);
+  assert(!a.includes('uid-teacher-a'), 'the uid itself is not in the name');
+  assert.notEqual(a, LOCAL_DB_NAME, 'never the old shared database');
+  await assert.rejects(localDbNameFor(''), e => e.code === 'no-account');
+  await assert.rejects(localDbNameFor(undefined), e => e.code === 'no-account');
+  assert.throws(() => createLocalDraftStore({}), e => e.code === 'no-account');
+});
+
+test('two teachers’ stores never see each other’s drafts; closing a store closes its backend', async () => {
+  const kvA = memoryKv(), kvB = memoryKv();
+  let closed = 0; kvA.close = () => { closed++; };
+  const A = createDraftStore(kvA), B = createDraftStore(kvB);
+  await A.saveDraft('initials--b--initial', blob(1000), {chartId: 'initials', initial: 'b', role: 'initial', durationMs: 900});
+  assert.equal((await A.listDrafts('initials')).length, 1);
+  assert.equal((await B.listDrafts('initials')).length, 0);
+  assert.equal(await B.getDraftAudio('initials--b--initial'), null);
+  A.close(); assert.equal(closed, 1);
+  B.close();   // a backend without close() is fine
+});
+
+test('the page wires a per-teacher store and ends the session on sign-out or account change', () => {
+  const ui = read('dist/pinyin-recorder/recorder-ui.mjs'), app = read('dist/pinyin-recorder/recorder-app.mjs');
+  assert.match(app, /storeFor: async uid => createLocalDraftStore\(\{name: await localDbNameFor\(uid\)\}\)/);
+  assert.match(app, /onState\(\{phase: 'authorised', name: user\.email \|\| user\.displayName, uid: user\.uid\}\)/);
+  assert.match(ui, /if \(session && sessionUid === uid\) return;\n    endSession\(\);/, 'a different account always gets a fresh session');
+  assert.match(ui, /session\?\.dispose\(\);\n    sessionStore\?\.close\?\.\(\);/, 'ending a session releases recorder, playback and store');
+  assert.match(ui, /if \(authorised && !next\.uid\)/, 'no account id, no workspace');
+  assert.match(ui, /if \(owned === session\) update\(view\);/, 'a previous teacher’s session can never update the screen');
+  assert.match(ui, /press Sign out again to discard it/);
 });

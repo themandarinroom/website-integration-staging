@@ -10,6 +10,9 @@
 // DraftMeta: {slotId, chartId, initial, role, mimeType, sizeBytes, durationMs, revision, recordedAt, storage}
 //
 // Local drafts are not uploaded, not published and never visible to students.
+// Local drafts are kept PER TEACHER ACCOUNT: each Firebase user gets its own IndexedDB database, named from a hash of
+// the uid (the uid itself is not stored in the name). The original unkeyed database `tmr-pinyin-local-drafts` (Phase C
+// local testing, before 4 Dec 2026) is left untouched and is not shown to anyone.
 
 export const LOCAL_DB_NAME = 'tmr-pinyin-local-drafts';
 export const LOCAL_DB_VERSION = 1;
@@ -21,7 +24,14 @@ function metaOf(record) {
   return meta;
 }
 
-// Pure store logic over a small key-value backend {get(key), put(record), delete(key), all()}.
+// Database name for one teacher's local drafts: prefix + first 32 hex chars of SHA-256(uid).
+export async function localDbNameFor(uid, {prefix = LOCAL_DB_NAME, subtle = globalThis.crypto?.subtle} = {}) {
+  if (typeof uid !== 'string' || !uid) throw Object.assign(new Error('A signed-in teacher is required for local drafts.'), {code: 'no-account'});
+  const digest = new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(uid)));
+  return `${prefix}--${[...digest].map(byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32)}`;
+}
+
+// Pure store logic over a small key-value backend {get(key), put(record), delete(key), all(), close?()}.
 export function createDraftStore(kv, {kind = 'local', now = () => Date.now()} = {}) {
   return {
     kind,
@@ -45,7 +55,8 @@ export function createDraftStore(kv, {kind = 'local', now = () => Date.now()} = 
     },
     async deleteDraft(slotId) {
       await kv.delete(slotId);
-    }
+    },
+    close() { kv.close?.(); }
   };
 }
 
@@ -86,10 +97,13 @@ export function indexedDbKv(indexedDB = globalThis.indexedDB, name = LOCAL_DB_NA
     get: key => run('readonly', store => store.get(key)).then(value => value ?? null),
     put: record => run('readwrite', store => store.put(record)),
     delete: key => run('readwrite', store => store.delete(key)),
-    all: () => run('readonly', store => store.getAll())
+    all: () => run('readonly', store => store.getAll()),
+    close() { const pending = dbPromise; dbPromise = null; pending?.then(db => db.close(), () => {}); }
   };
 }
 
+// One teacher's local draft store. `options.name` comes from localDbNameFor(uid).
 export function createLocalDraftStore(options = {}) {
+  if (!options.name) throw Object.assign(new Error('Local drafts need a per-teacher database name.'), {code: 'no-account'});
   return createDraftStore(indexedDbKv(options.indexedDB, options.name), {kind: 'local'});
 }

@@ -1,6 +1,8 @@
 // Pinyin Management page UI. Builds the DOM once and updates it in place (keeps keyboard focus stable).
 // The microphone is reachable only from the Record buttons, which exist only after the gate reports an authorised
 // teacher. Nothing here requests the microphone on load.
+// Local drafts are per teacher: every sign-in starts a fresh session on that teacher's own store, and signing out
+// (or a different account signing in) ends the session completely: microphone, playback and store are released.
 import {CHARTS, FILTERS, tasksFor} from './recording-tasks.mjs';
 import {createRecorderSession} from './recorder-session.mjs';
 
@@ -49,11 +51,11 @@ function skeleton() {
   </section>`;
 }
 
-export function mountRecorder(root, {gate, recorderFactory, store, player, chartId = 'initials', win = globalThis.window}) {
+export function mountRecorder(root, {gate, recorderFactory, storeFor, player, chartId = 'initials', win = globalThis.window}) {
   root.insertAdjacentHTML('beforeend', skeleton());
   const q = selector => root.querySelector(selector);
   const tasks = tasksFor(chartId);
-  let session = null, authorised = false, gateState = {phase: 'checking'};
+  let session = null, sessionUid = null, sessionStore = null, generation = 0, authorised = false, gateState = {phase: 'checking'}, signOutArmed = false;
 
   // Slot list (direct selection) and overview chips are built once.
   q('#recorder-overview').innerHTML = tasks.filter(task => task.role === 'initial').map(task => {
@@ -105,15 +107,34 @@ export function mountRecorder(root, {gate, recorderFactory, store, player, chart
     });
   }
 
-  function startSession() {
-    if (session) return;
+  // End the current teacher's session: stop recording and playback, release the microphone, close that store and
+  // clear anything on screen that came from it.
+  function endSession() {
+    generation++;
+    session?.dispose();
+    sessionStore?.close?.();
+    session = null; sessionUid = null; sessionStore = null; signOutArmed = false;
+    q('#recorder-message').textContent = '';
+    q('#recorder-slot-select').innerHTML = '';
+    root.querySelectorAll('.recorder-chip').forEach(chip => chip.classList.remove('is-saved', 'is-current'));
+  }
+
+  async function startSession(uid) {
+    if (session && sessionUid === uid) return;
+    endSession();
+    const mine = generation;
+    let store;
+    try { store = await storeFor(uid); }
+    catch (error) { q('#recorder-workspace').hidden = true; q('#recorder-auth-status').textContent = 'Local drafts could not be opened for this account.'; return; }
+    if (mine !== generation) { store.close?.(); return; }   // signed out or switched account while opening
     const recorder = recorderFactory({
-      onAutoStop: () => session?.stop('limit'),
-      onInterrupted: () => session?.stop('interrupted')
+      onAutoStop: () => owned?.stop('limit'),
+      onInterrupted: () => owned?.stop('interrupted')
     });
-    session = createRecorderSession({tasks, store, recorder, player, onChange: update});
-    update(session.view());
-    session.load();
+    const owned = createRecorderSession({tasks, store, recorder, player, onChange: view => { if (owned === session) update(view); }});
+    session = owned; sessionUid = uid; sessionStore = store;
+    update(owned.view());
+    owned.load();
   }
 
   root.addEventListener('click', event => {
@@ -135,7 +156,19 @@ export function mountRecorder(root, {gate, recorderFactory, store, player, chart
   q('#recorder-filter').addEventListener('change', event => { session?.setFilter(event.target.value); if (session) update(session.view()); });
   q('#recorder-slot-select').addEventListener('change', event => { session?.select(event.target.value); if (session) update(session.view()); });
   q('#recorder-sign-in').addEventListener('click', () => gate.signIn());
-  q('#recorder-sign-out').addEventListener('click', async () => { await session?.suspend('signed-out'); gate.signOut(); });
+  // Signing out discards this teacher's unsaved take, so the first press warns when there is one.
+  q('#recorder-sign-out').addEventListener('click', async () => {
+    if (session?.hasUnsavedWork() && !signOutArmed) {
+      signOutArmed = true;
+      const message = q('#recorder-message');
+      message.textContent = 'You have an unsaved recording. Save it, or press Sign out again to discard it.';
+      message.className = 'recorder-message is-warning';
+      return;
+    }
+    await session?.suspend('signed-out');
+    endSession();
+    gate.signOut();
+  });
 
   // Leaving or hiding the page: stop recording, release the microphone, stop playback. Warn before losing a take.
   win.addEventListener('beforeunload', event => { if (session?.hasUnsavedWork()) { event.preventDefault(); event.returnValue = ''; } });
@@ -152,9 +185,10 @@ export function mountRecorder(root, {gate, recorderFactory, store, player, chart
       : 'Sign in with an authorised teacher account to record Pinyin.';
     q('#recorder-sign-in').hidden = !(next.phase === 'signed-out' || next.phase === 'error');
     q('#recorder-sign-out').hidden = !(next.phase === 'authorised' || next.phase === 'denied');
+    if (authorised && !next.uid) { authorised = false; q('#recorder-auth-status').textContent = 'Teacher account could not be identified.'; }
     q('#recorder-workspace').hidden = !authorised;
-    if (authorised) startSession();
-    else if (session) session.suspend('signed-out');
+    if (authorised) startSession(next.uid);
+    else endSession();
   });
-  return {get session() { return session; }, get gateState() { return gateState; }};
+  return {get session() { return session; }, get sessionUid() { return sessionUid; }, get gateState() { return gateState; }};
 }
