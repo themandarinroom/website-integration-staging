@@ -12,7 +12,7 @@
 | 1 Dec 2026 | Phase C: teacher recording, local drafts | branch `claude/pinyin-phase-c` (Phase B replayed onto `4de9778` as `9a5c30a` and `fe9d60a`, then Phase C) | Local only: not pushed, not deployed |
 | **4 Dec 2026** | **Phase C: Local Recording Accepted** | `b0c7646`, local review (`dev/serve.mjs`, owner's own browser with a real microphone) | **Owner acceptance: PASS on all 12 checks** (§1.1). Not pushed, not deployed |
 | 4 Dec 2026 | Phase C: isolated Staging preview | branch `claude/pinyin-phase-c-staging` (rebased onto `cd1c2ee`; deployed payload = `dist/` of `1da82ce` + temporary `/__audio-test/`), channel **`pinyin-recorder`**, expires 18 Dec 2026 | Deployed; owner verification pending. The preview sends no Permissions-Policy (permissive): recording there does **not** verify the Option A headers |
-| 4 Dec 2026 | Phase C: local drafts separated per teacher account | branch `claude/pinyin-phase-c-staging` | Implemented and tested locally (owner-approved fix); not yet on the `pinyin-recorder` preview |
+| 4 Dec 2026 | Phase C: local drafts separated per teacher account | branch `claude/pinyin-phase-c-staging`, `2f6c34c` | Owner-approved fix; **redeployed to `pinyin-recorder`** (version `50417b8e58c2f58d`, expires 18 Dec 2026); owner verification pending |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
