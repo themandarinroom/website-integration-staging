@@ -160,7 +160,8 @@ service cloud.firestore {
     }
     // Immutable registry of every uploaded audio version: created by the uploader, never changed or deleted by clients.
     match /pinyinAudioVersions/{versionId} {
-      allow get: if isAuthorisedTeacher() && resource.data.ownerUid == request.auth.uid;
+      // `resource == null`: a teacher may learn that a version does NOT exist yet (needed for safe upload retries).
+      allow get: if isAuthorisedTeacher() && (resource == null || resource.data.ownerUid == request.auth.uid);
       allow list: if isAuthorisedTeacher() && resource.data.ownerUid == request.auth.uid;   // queries must filter ownerUid == uid
       allow create: if isAuthorisedTeacher() && validPinyinVersion(request.resource.data, versionId);
       allow update, delete: if false;

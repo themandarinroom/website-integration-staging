@@ -45,5 +45,6 @@
 .recorder-chip.is-saved{background:#ffffff}
 .recorder-chip.is-saved::after{content:"✓";position:absolute;top:1px;right:5px;font-size:11px;color:#1f704d;font-weight:700}
 .recorder-chip.is-current{border-color:var(--ink)}
+.recorder-chip.is-published::before{content:"";position:absolute;top:5px;left:6px;width:7px;height:7px;border-radius:50%;background:#216daf}
 .recorder-chip:disabled{cursor:not-allowed;opacity:.7}
 @media(max-width:700px){.recorder-prompt{font-size:52px}.recorder-progress{margin-left:0;width:100%}.recorder-delete{margin-left:0}}

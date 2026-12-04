@@ -9,8 +9,9 @@ export const PHASES = Object.freeze(['idle', 'requesting', 'recording', 'stoppin
 export function createRecorderSession({tasks, store, recorder, player, onChange = () => {}, validate = validateTake}) {
   const state = {
     filter: 'all', currentId: tasks[0]?.id ?? null, drafts: new Map(), loaded: false,
-    phase: 'idle', take: null, message: null, pending: null, playing: false, saveFailed: false
+    phase: 'idle', take: null, message: null, pending: null, playing: false, saveFailed: false, published: null
   };
+  const where = store.kind === 'cloud' ? 'to your cloud drafts' : 'locally';
   const emit = () => onChange(view());
   const hasDraft = id => state.drafts.has(id);
   const list = () => filterTasks(tasks, state.filter, hasDraft);
@@ -21,10 +22,13 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
     const visible = list();
     const task = current();
     const draft = task ? state.drafts.get(task.id) ?? null : null;
+    const publishedEntry = task && state.published?.recordings ? state.published.recordings[task.id] ?? null : null;
     const busy = state.phase !== 'idle';
     return {
       filter: state.filter, phase: state.phase, loaded: state.loaded, message: state.message, playing: state.playing,
       pending: state.pending, saveFailed: state.saveFailed, storeKind: store.kind,
+      published: state.published ? {revision: state.published.revision, entry: publishedEntry, differs: Boolean(draft && publishedEntry && draft.versionId !== publishedEntry.versionId)} : null,
+      publishedSlots: new Set(Object.keys(state.published?.recordings || {})),
       task, draft, take: state.take ? {durationMs: state.take.durationMs, size: state.take.size, mimeType: state.take.mimeType} : null,
       list: visible, listIndex: task ? visible.findIndex(item => item.id === task.id) : -1,
       progress: progress(tasks, hasDraft), drafts: state.drafts,
@@ -70,9 +74,11 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
       try {
         const drafts = await store.listDrafts(tasks[0]?.chartId);
         state.drafts = new Map(drafts.map(meta => [meta.slotId, meta]));
+        state.published = store.loadPublished ? await store.loadPublished(tasks[0]?.chartId) : null;
         state.loaded = true; say(null);
       } catch (error) {
-        state.loaded = true; say('error', 'Local drafts could not be loaded. New recordings can still be made, but saving may fail.');
+        state.loaded = true;
+        say('error', store.kind === 'cloud' ? 'Your cloud drafts could not be loaded. Check the connection and reload the page.' : 'Local drafts could not be loaded. New recordings can still be made, but saving may fail.');
       }
       emit();
     },
@@ -133,15 +139,17 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
       if (!task || !state.take || state.phase !== 'idle') return;
       stopPreview();
       const nextId = advance ? adjacentId(list(), task.id, 1) : null;
-      state.phase = 'saving'; say('info', 'Saving locally…'); emit();
+      state.phase = 'saving'; say('info', store.kind === 'cloud' ? 'Saving to your cloud drafts…' : 'Saving locally…'); emit();
       try {
-        const meta = await store.saveDraft(task.id, state.take.blob, {chartId: task.chartId, initial: task.initial, role: task.role, durationMs: state.take.durationMs, mimeType: state.take.mimeType});
+        const onProgress = percent => { if (state.phase === 'saving') { say('info', `Uploading… ${percent}%`); emit(); } };
+        const meta = await store.saveDraft(task.id, state.take.blob, {chartId: task.chartId, initial: task.initial, role: task.role, durationMs: state.take.durationMs, mimeType: state.take.mimeType}, {onProgress});
         state.drafts.set(task.id, meta); discardTake(); state.pending = null; state.phase = 'idle';
-        if (advance && nextId) { state.currentId = nextId; say('success', `Saved ${task.prompt} locally. Next: ${current().prompt}.`); }
-        else say('success', advance ? `Saved ${task.prompt} locally. That was the last slot in this list.` : `Saved ${task.prompt} locally.`);
+        if (advance && nextId) { state.currentId = nextId; say('success', `Saved ${task.prompt} ${where}. Next: ${current().prompt}.`); }
+        else say('success', advance ? `Saved ${task.prompt} ${where}. That was the last slot in this list.` : `Saved ${task.prompt} ${where}.`);
       } catch (error) {
         state.phase = 'idle'; state.saveFailed = true;  // stay on this slot and keep the recording for a retry
-        say('error', 'The recording could not be saved locally. It is still here: press Save to try again.');
+        say('error', store.kind === 'cloud' && error?.message && /still here|not saved|too large/.test(error.message) ? error.message
+          : `The recording could not be saved ${where}. It is still here: press Save to try again.`);
       }
       emit();
     },
@@ -167,11 +175,11 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
       if (!task || !state.drafts.has(task.id) || state.take || state.phase !== 'idle') return;
       if (!(state.pending?.action === 'delete' && state.pending.target === task.id)) {
         state.pending = {action: 'delete', target: task.id};
-        say('warning', 'Press Delete local draft again to remove this local recording.'); emit(); return;
+        say('warning', store.kind === 'cloud' ? 'Press Remove draft again to remove this cloud draft. Published recordings are not affected.' : 'Press Delete local draft again to remove this local recording.'); emit(); return;
       }
       state.pending = null; stopPreview();
-      try { await store.deleteDraft(task.id); state.drafts.delete(task.id); say('success', 'Local draft deleted.'); }
-      catch { say('error', 'The local draft could not be deleted.'); }
+      try { await store.deleteDraft(task.id); state.drafts.delete(task.id); say('success', store.kind === 'cloud' ? 'Cloud draft removed. Published recordings are not affected.' : 'Local draft deleted.'); }
+      catch { say('error', store.kind === 'cloud' ? 'The cloud draft could not be removed.' : 'The local draft could not be deleted.'); }
       emit();
     },
 

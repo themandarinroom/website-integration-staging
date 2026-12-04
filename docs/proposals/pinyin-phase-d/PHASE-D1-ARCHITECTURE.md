@@ -1,6 +1,6 @@
 # Pinyin v0.1 — Phase D1: Architecture, Data Model & Security Design
 
-**Status: PROPOSAL** (4 Dec 2026). D1 is design only.
+**Status: PROPOSAL** (4 Dec 2026). D1 is design only. **Updated in D2 (local):** draft cache `private, no-store`; teachers may read *not-found* for their own new version or object (needed for retries; non-teachers are still denied); offline timeouts. The rules files in this folder include these changes.
 - Nothing here is deployed.
 - No Firestore documents were written, no Storage objects uploaded, no rules, Functions, Auth or Hosting headers changed.
 - **D2 (cloud drafts) and D3 (publication, history, rollback) need separate owner approval.**
@@ -106,7 +106,7 @@ pinyinPublications/{chartId}--r{n}       immutable publication history (teachers
 - **Path:** `pinyin/{chartId}/{slotId}/{versionId}.webm`. Staging and Production are separate buckets (`the-mandarin-room-staging…`, `the-mandarin-room…`), so there is no environment prefix and no cross-environment references.
 - **Metadata set at upload:**
   - `contentType`: the **recorder's actual type**, validated as `audio/webm` or `audio/webm;codecs=opus`;
-  - `cacheControl: private, max-age=31536000, immutable`;
+  - `cacheControl: private, no-store`. **D2 change:** the emulator check showed that a long-lived `private` cache let a second teacher on the same browser get the first teacher's draft from the HTTP cache without reaching the rules;
   - `customMetadata {ownerUid, slotId, versionId, durationMs, container:'webm', codec:'opus', recorder:'pinyin-recorder/1'}`.
 - **At publication** (Function, Admin SDK): `cacheControl` becomes `public, max-age=31536000, immutable`, and the download token is replaced with a fresh one (§7.3).
 - **Immutable:**
@@ -233,7 +233,7 @@ The full matrix for D2 and D3 is in §11.
 
 ### 7.3 Download-token URLs: assessment
 - **Firebase download-token URLs bypass Storage rules.** Anyone with the URL can fetch the object, permanently, until the token is revoked.
-- Objects uploaded through the Firebase Web SDK **receive a token at upload**. The token is returned to the uploading client and stored in object metadata (readable only by the owner, under these rules).
+- Objects uploaded through the Firebase Web SDK **receive a token at upload** (confirmed in the D2 emulator probe: the upload response contains `downloadTokens`). The token is returned to the uploading client and stored in object metadata (readable only by the owner, under these rules).
 - **Proposed protections:**
   1. drafts never store or expose a URL (draft docs hold only `storagePath`);
   2. teachers preview drafts with the rules-enforced SDK (`getBlob`), not `getDownloadURL`;
@@ -359,6 +359,7 @@ The full matrix for D2 and D3 is in §11.
 | Failure | Behaviour |
 |---|---|
 | Upload interrupted | resumable upload; on error stay on the slot, keep the take, Retry |
+| Offline (no response) | **D2:** Storage SDK retry windows are shortened (upload 30 s, other operations 20 s); the existence check and commit have explicit 20 s timeouts, so the teacher gets a clear error instead of an endless "Saving…" |
 | Upload OK, Firestore batch fails | the object exists; Retry runs only the batch (same `versionId`). If abandoned, it becomes an orphan (type 1) |
 | Version created, draft pointer not set | impossible: one batch |
 | Publication transaction fails | no change for students; the Function removes new tokens (best effort); the audit flags leftovers (type 3) |

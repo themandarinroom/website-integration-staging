@@ -1,14 +1,15 @@
 // Entry point of /pinyin-recorder.html (Pinyin Management).
 // Teacher sign-in reuses the website's existing Google sign-in and authorised-teacher check (admin-session.mjs);
-// there is no new authentication system or role. Recordings stay in this browser (local drafts) in Phase C,
-// in a separate local database for each teacher account.
+// there is no new authentication system or role. Phase D2: recordings are saved as private CLOUD drafts of the signed-in
+// teacher (cloud-draft-store.mjs). Phase C local drafts in this browser are left untouched and are not migrated.
 import {PINYIN_RECORDER_AVAILABLE} from './availability.mjs';
 
 const root = document.querySelector('#pinyin-recorder');
 
 function teacherGate() {
   let services = null, listener = () => {};
-  return {
+  const gate = {get services() { return services; }};
+  return Object.assign(gate, {
     async start(onState) {
       listener = onState;
       onState({phase: 'checking'});
@@ -33,18 +34,24 @@ function teacherGate() {
       catch (error) { listener({phase: 'error', message: error.message}); }
     },
     async signOut() { try { await services?.authSdk.signOut(services.auth); } catch { /* the state listener reports */ } }
-  };
+  });
 }
 
 if (!PINYIN_RECORDER_AVAILABLE) {
   root.insertAdjacentHTML('beforeend', '<p class="empty-state">Pinyin recording is not available on this site yet.</p>');
 } else {
-  const [{mountRecorder}, {createBrowserRecorder}, {createLocalDraftStore, localDbNameFor}, {createPreviewPlayer}] = await Promise.all([
-    import('./recorder-ui.mjs'), import('./browser-recorder.mjs'), import('./draft-store.mjs'), import('./recorder-session.mjs')]);
+  const [{mountRecorder}, {createBrowserRecorder}, {createCloudDraftStore}, {createPreviewPlayer}] = await Promise.all([
+    import('./recorder-ui.mjs'), import('./browser-recorder.mjs'), import('./cloud-draft-store.mjs'), import('./recorder-session.mjs')]);
+  const gate = teacherGate();
   mountRecorder(root, {
-    gate: teacherGate(),
+    gate,
     recorderFactory: callbacks => createBrowserRecorder(callbacks),
-    storeFor: async uid => createLocalDraftStore({name: await localDbNameFor(uid)}),
+    storeFor: async uid => {
+      // Fail an offline save within seconds instead of the SDK defaults (minutes); the take stays for a retry.
+      gate.services.storage.maxUploadRetryTime = 30_000;
+      gate.services.storage.maxOperationRetryTime = 20_000;
+      return createCloudDraftStore({services: gate.services, uid});
+    },
     player: createPreviewPlayer()
   });
 }

@@ -10,7 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {RECORDING_SLOTS, INITIALS} from '../dist/pinyin/initials-content.mjs';
 import {tasksFor, filterTasks, progress, adjacentId, nextMissingId, CHARTS, FILTERS, ROLE_LABELS} from '../dist/pinyin-recorder/recording-tasks.mjs';
-import {chooseMimeType, audioExtension, mapGetUserMediaError, validateTake, createBrowserRecorder, MAX_TAKE_MS} from '../dist/pinyin-recorder/browser-recorder.mjs';
+import {chooseMimeType, audioExtension, mapGetUserMediaError, validateTake, createBrowserRecorder, inspectAudioFormat, MAX_TAKE_MS, REQUIRED_MIME_TYPE} from '../dist/pinyin-recorder/browser-recorder.mjs';
 import {createDraftStore, createLocalDraftStore, memoryKv, localDbNameFor, LOCAL_DB_NAME} from '../dist/pinyin-recorder/draft-store.mjs';
 import {createRecorderSession, createPreviewPlayer} from '../dist/pinyin-recorder/recorder-session.mjs';
 import {PINYIN_RECORDER_AVAILABLE} from '../dist/pinyin-recorder/availability.mjs';
@@ -24,7 +24,8 @@ const tasks = tasksFor('initials');
 
 // ---------- fakes ----------
 const blob = (size = 2048, type = 'audio/webm;codecs=opus') => new Blob([new Uint8Array(size)], {type});
-function fakeRecorder({failStart = null, result = () => ({blob: blob(), mimeType: 'audio/webm;codecs=opus', durationMs: 1400, size: 2048})} = {}) {
+const WEBM = {container: 'webm', codec: 'opus'};
+function fakeRecorder({failStart = null, result = () => ({blob: blob(), mimeType: 'audio/webm;codecs=opus', durationMs: 1400, size: 2048, ...WEBM})} = {}) {
   const calls = {start: 0, stop: 0, cancel: 0};
   let state = 'inactive';
   return {
@@ -105,8 +106,9 @@ function fakeMedia({denied = null, typeSupported = type => type === 'audio/webm;
 }
 
 test('MIME choice, file extensions and error mapping', () => {
+  assert.equal(REQUIRED_MIME_TYPE, 'audio/webm;codecs=opus');
   assert.equal(chooseMimeType(t => true), 'audio/webm;codecs=opus');
-  assert.equal(chooseMimeType(t => t.startsWith('audio/mp4')), 'audio/mp4;codecs=mp4a.40.2');
+  assert.equal(chooseMimeType(t => t.startsWith('audio/mp4')), '', 'no MP4 fallback (WebM/Opus decision)');
   assert.equal(chooseMimeType(() => false), '');
   assert.equal(chooseMimeType(undefined), '');
   assert.equal(audioExtension('audio/webm;codecs=opus'), 'webm');
@@ -118,11 +120,13 @@ test('MIME choice, file extensions and error mapping', () => {
   assert.equal(mapGetUserMediaError({name: 'NotFoundError'}), 'no-microphone');
   assert.equal(mapGetUserMediaError({name: 'NotReadableError'}), 'microphone-busy');
   assert.equal(mapGetUserMediaError({name: 'Weird'}), 'start-failed');
-  assert.equal(validateTake({size: 0, durationMs: 1000}), 'empty');
-  assert.equal(validateTake({size: 900, durationMs: 120}), 'too-short');
-  assert.equal(validateTake({size: 900, durationMs: MAX_TAKE_MS + 5000}), 'too-long');
-  assert.equal(validateTake({size: 2_000_000, durationMs: 2000}), 'too-large');
-  assert.equal(validateTake({size: 900, durationMs: 1200}), null);
+  assert.equal(validateTake({size: 0, durationMs: 1000, ...WEBM}), 'empty');
+  assert.equal(validateTake({size: 900, durationMs: 1200, container: 'mp4', codec: 'aac'}), 'wrong-format');
+  assert.equal(validateTake({size: 900, durationMs: 1200}), 'wrong-format', 'unknown bytes are never kept');
+  assert.equal(validateTake({size: 900, durationMs: 120, ...WEBM}), 'too-short');
+  assert.equal(validateTake({size: 900, durationMs: MAX_TAKE_MS + 5000, ...WEBM}), 'too-long');
+  assert.equal(validateTake({size: 2_000_000, durationMs: 2000, ...WEBM}), 'too-large');
+  assert.equal(validateTake({size: 900, durationMs: 1200, ...WEBM}), null);
 });
 
 test('microphone lifecycle: requested only on start, tracks released on stop, cancel and failure', async () => {
@@ -244,10 +248,10 @@ test('microphone errors, invalid takes and interruptions', async () => {
   let {s} = session({recorder: fakeRecorder({failStart: denied})});
   await s.load(); await s.record();
   assert.equal(s.view().phase, 'idle'); assert.match(s.view().message.text, /not allowed/);
-  ({s} = session({recorder: fakeRecorder({result: () => ({blob: blob(100), mimeType: 'audio/webm', durationMs: 80, size: 100})})}));
+  ({s} = session({recorder: fakeRecorder({result: () => ({blob: blob(100), mimeType: 'audio/webm', durationMs: 80, size: 100, ...WEBM})})}));
   await s.load(); await s.record(); await s.stop();
   assert.equal(s.view().take, null); assert.match(s.view().message.text, /too short/);
-  ({s} = session({recorder: fakeRecorder({result: () => ({blob: blob(0), mimeType: 'audio/webm', durationMs: 900, size: 0})})}));
+  ({s} = session({recorder: fakeRecorder({result: () => ({blob: blob(0), mimeType: 'audio/webm', durationMs: 900, size: 0, ...WEBM})})}));
   await s.load(); await s.record(); await s.stop();
   assert.equal(s.view().take, null); assert.match(s.view().message.text, /Nothing was recorded/);
   ({s} = session());
@@ -318,7 +322,12 @@ test('authentication boundary: the microphone is reachable only after authorised
   const rec = code('dist/pinyin-recorder/browser-recorder.mjs');
   assert.equal((rec.match(/getUserMedia\(/g) || []).length, 1);
   assert(rec.indexOf('getUserMedia(') > rec.indexOf('async function start()'), 'getUserMedia only inside start()');
-  for (const f of recorderFiles.filter(f => f.endsWith('.mjs'))) assert(!/\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction|uploadBytes|uploadBytesResumable|getStorage|deleteObject)\b/.test(code(`dist/pinyin-recorder/${f}`)), `${f}: no Firebase writes or Storage`);
+  // Phase D2: only the cloud draft store talks to Firestore/Storage. No recorder code ever deletes Storage objects, asks for
+  // a download URL (token URLs bypass rules), or writes the published chart or its history (Functions only).
+  for (const f of recorderFiles.filter(f => f.endsWith('.mjs') && f !== 'cloud-draft-store.mjs')) assert(!/\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction|uploadBytes|uploadBytesResumable|getStorage|deleteObject|getDownloadURL)\b/.test(code(`dist/pinyin-recorder/${f}`)), `${f}: no Firebase writes or Storage`);
+  const cloud = code('dist/pinyin-recorder/cloud-draft-store.mjs');
+  assert(!/\b(deleteObject|getDownloadURL|updateDoc|runTransaction)\b/.test(cloud), 'the cloud store never deletes objects or creates download URLs');
+  assert(!/'pinyinPublished'[^)]*\)\s*,\s*\{|batch\.set\(fs\.doc\(db, 'pinyinPublished|pinyinPublications/.test(cloud.replace(/fs\.getDoc\(fs\.doc\(db, 'pinyinPublished', publishedChartId\)\)/, '')), 'the published chart is read-only here');
 });
 
 test('student pages stay microphone-free and unchanged from the accepted Phase B files', () => {
@@ -396,11 +405,47 @@ test('two teachers’ stores never see each other’s drafts; closing a store cl
 
 test('the page wires a per-teacher store and ends the session on sign-out or account change', () => {
   const ui = read('dist/pinyin-recorder/recorder-ui.mjs'), app = read('dist/pinyin-recorder/recorder-app.mjs');
-  assert.match(app, /storeFor: async uid => createLocalDraftStore\(\{name: await localDbNameFor\(uid\)\}\)/);
+  assert.match(app, /return createCloudDraftStore\(\{services: gate\.services, uid\}\);/);
+  assert.match(app, /maxUploadRetryTime = 30_000;/);
   assert.match(app, /onState\(\{phase: 'authorised', name: user\.email \|\| user\.displayName, uid: user\.uid\}\)/);
   assert.match(ui, /if \(session && sessionUid === uid\) return;\n    endSession\(\);/, 'a different account always gets a fresh session');
   assert.match(ui, /session\?\.dispose\(\);\n    sessionStore\?\.close\?\.\(\);/, 'ending a session releases recorder, playback and store');
   assert.match(ui, /if \(authorised && !next\.uid\)/, 'no account id, no workspace');
   assert.match(ui, /if \(owned === session\) update\(view\);/, 'a previous teacher’s session can never update the screen');
   assert.match(ui, /press Sign out again to discard it/);
+});
+
+// ---------- D2.1: WebM/Opus enforcement ----------
+const webmHeader = () => { const head = [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x82, 0x84, ...Buffer.from('webm'), 0x00, 0x00]; const tail = Buffer.from('....A_OPUS....OpusHead'); return Uint8Array.from([...head, ...Array(40).fill(0), ...tail]); };
+
+test('byte inspection: WebM/EBML + Opus recognised; MP4, empty and plain bytes rejected', () => {
+  assert.deepEqual(inspectAudioFormat(webmHeader()), {container: 'webm', codec: 'opus'});
+  const mp4 = Uint8Array.from([0, 0, 0, 0x24, ...Buffer.from('ftypisom'), ...Buffer.from('mp4a')]);
+  assert.deepEqual(inspectAudioFormat(mp4), {container: 'unknown', codec: 'unknown'});
+  assert.deepEqual(inspectAudioFormat(new Uint8Array(0)), {container: 'unknown', codec: 'unknown'});
+  const noOpus = webmHeader().slice(0, 20);
+  assert.deepEqual(inspectAudioFormat(noOpus), {container: 'webm', codec: 'unknown'});
+});
+
+test('a browser without WebM/Opus recording gets the Chrome message and no microphone request', async () => {
+  const media = fakeMedia({typeSupported: type => type.startsWith('audio/mp4')});
+  const rec = createBrowserRecorder({mediaDevices: media.mediaDevices, MediaRecorderImpl: media.FakeMR});
+  await assert.rejects(rec.start(), error => error.code === 'format-unsupported' && /Google Chrome/.test(error.message));
+  assert.equal(media.log.getUserMedia, 0, 'the microphone is never requested');
+  assert.equal(rec.state, 'inactive');
+});
+
+test('a take whose bytes are not WebM/Opus is not kept', async () => {
+  const {s} = session({recorder: fakeRecorder({result: () => ({blob: blob(), mimeType: 'audio/webm;codecs=opus', durationMs: 1400, size: 2048, container: 'unknown', codec: 'unknown'})})});
+  await s.load(); await s.record(); await s.stop();
+  assert.equal(s.view().take, null);
+  assert.match(s.view().message.text, /not WebM\/Opus/);
+});
+
+test('the recorder reports the inspected container and codec of each take', async () => {
+  const media = fakeMedia();
+  const rec = createBrowserRecorder({mediaDevices: media.mediaDevices, MediaRecorderImpl: media.FakeMR, setTimer: () => 1, clearTimer: () => {}});
+  await rec.start();
+  const take = await rec.stop();
+  assert.deepEqual([take.container, take.codec], ['unknown', 'unknown'], 'the fake recorder writes zero bytes, so it is reported as unknown');
 });

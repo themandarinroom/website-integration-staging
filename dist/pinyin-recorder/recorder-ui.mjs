@@ -9,6 +9,14 @@ import {createRecorderSession} from './recorder-session.mjs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
 const kb = bytes => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+// Wording for each kind of draft store. Local drafts (Phase C) stay in this browser; cloud drafts (Phase D2) belong to
+// the teacher's account. Neither is ever shown to students: only a published chart is.
+export const STORE_TEXT = Object.freeze({
+  local: {note: '<strong>Local drafts only.</strong> Recordings are saved in this browser on this computer. They are not uploaded, not published and not available to students.',
+    saved: 'saved locally', status: 'Saved locally', remove: 'Delete local draft'},
+  cloud: {note: '<strong>Cloud drafts.</strong> Recordings are saved privately to your teacher account, so you can continue on another computer. Students cannot hear drafts: only a published chart is available to them.',
+    saved: 'saved as cloud drafts', status: 'Cloud draft', remove: 'Remove draft'}
+});
 const time = iso => { try { return new Date(iso).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); } catch { return ''; } };
 
 function skeleton() {
@@ -67,7 +75,9 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     const {task, draft, take, phase, progress: p} = view;
     q('#recorder-filter').value = view.filter;
     q('#recorder-slot-select').innerHTML = view.list.map(item => `<option value="${esc(item.id)}"${item.id === task?.id ? ' selected' : ''}>${item.position}/${item.total} · ${esc(item.prompt)} · ${esc(item.roleLabel)}${view.drafts.has(item.id) ? ' · saved locally' : ''}</option>`).join('');
-    q('#recorder-progress-text').textContent = `${p.saved} of ${p.total} saved locally · ${p.remaining} remaining`;
+    const text = STORE_TEXT[view.storeKind] || STORE_TEXT.local;
+    q('#recorder-progress-text').textContent = `${p.saved} of ${p.total} ${text.saved} · ${p.remaining} remaining`;
+    q('[data-act="delete"]').textContent = text.remove;
     q('#recorder-progress-fill').style.width = `${p.percent}%`;
     if (task) {
       q('#recorder-card').className = `recorder-card ${task.colour} role-${task.role}`;
@@ -83,7 +93,7 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
       : phase === 'stopping' ? 'Finishing the recording…'
       : phase === 'saving' ? 'Saving locally…'
       : take ? `Unsaved recording · ${seconds(take.durationMs)} · ${kb(take.size)} · ${take.mimeType || 'browser default format'}`
-      : draft ? `Saved locally · ${seconds(draft.durationMs)} · ${kb(draft.sizeBytes)} · ${draft.mimeType} · ${time(draft.recordedAt)}`
+      : draft ? `${text.status} · ${seconds(draft.durationMs)} · ${kb(draft.sizeBytes)} · ${draft.mimeType} · ${time(draft.recordedAt)}${view.published?.entry ? (view.published.differs ? ` · differs from published r${view.published.revision}` : ` · published r${view.published.revision}`) : ''}`
       : 'Not recorded yet';
     const statusEl = q('#recorder-status');
     statusEl.textContent = status;
@@ -101,6 +111,7 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     root.querySelectorAll('.recorder-chip').forEach(chip => {
       const id = chip.dataset.slot;
       chip.classList.toggle('is-saved', view.drafts.has(id));
+      chip.classList.toggle('is-published', view.publishedSlots.has(id));
       chip.classList.toggle('is-current', id === task?.id);
       chip.toggleAttribute('aria-current', id === task?.id);
       chip.disabled = phase !== 'idle';
@@ -116,7 +127,7 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     session = null; sessionUid = null; sessionStore = null; signOutArmed = false;
     q('#recorder-message').textContent = '';
     q('#recorder-slot-select').innerHTML = '';
-    root.querySelectorAll('.recorder-chip').forEach(chip => chip.classList.remove('is-saved', 'is-current'));
+    root.querySelectorAll('.recorder-chip').forEach(chip => chip.classList.remove('is-saved', 'is-current', 'is-published'));
   }
 
   async function startSession(uid) {
@@ -133,6 +144,7 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     });
     const owned = createRecorderSession({tasks, store, recorder, player, onChange: view => { if (owned === session) update(view); }});
     session = owned; sessionUid = uid; sessionStore = store;
+    q('#recorder-local-note').innerHTML = (STORE_TEXT[store.kind] || STORE_TEXT.local).note;
     update(owned.view());
     owned.load();
   }

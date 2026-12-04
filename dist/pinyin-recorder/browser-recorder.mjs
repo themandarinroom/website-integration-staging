@@ -1,6 +1,8 @@
 // Browser microphone recorder for Pinyin Management.
-// Adapted from the Vocabulary Library's LocalRecorder (js/recorder.js, itself adapted from Speaking v0.6.2):
-// prefer WebM/Opus, fall back to MP4 for Safari/iPad, otherwise the browser default. The original file is unchanged.
+// Adapted from the Vocabulary Library's LocalRecorder (js/recorder.js, itself adapted from Speaking v0.6.2); the original
+// file is unchanged. FORMAT (owner decision, 4 Dec 2026): Pinyin recordings are WebM/Opus only. There is no MP4 or
+// browser-default fallback: a browser that cannot record WebM/Opus gets a clear "use Chrome" message and is never asked
+// for the microphone, and every take's actual bytes are checked (WebM/EBML container + Opus codec) before it is kept.
 // Additions: explicit error codes, duration measurement, a maximum length with auto-stop, interruption handling,
 // cancel(), and guaranteed release of microphone tracks. The microphone is requested only inside start(),
 // which the page calls from an explicit Record press after teacher verification. Nothing here runs on import.
@@ -9,11 +11,28 @@ export const MIN_TAKE_MS = 300;
 export const MAX_TAKE_MS = 10_000;
 export const MAX_TAKE_BYTES = 1024 * 1024;
 
-const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm'];
+export const REQUIRED_MIME_TYPE = 'audio/webm;codecs=opus';
 
+// The required type when the browser can record it, otherwise '' (no fallback).
 export function chooseMimeType(isTypeSupported) {
   if (typeof isTypeSupported !== 'function') return '';
-  return PREFERRED_TYPES.find(type => { try { return isTypeSupported(type); } catch { return false; } }) || '';
+  try { return isTypeSupported(REQUIRED_MIME_TYPE) ? REQUIRED_MIME_TYPE : ''; } catch { return ''; }
+}
+
+// Inspect the first bytes of a recording: WebM = EBML magic 1A 45 DF A3 with DocType "webm"; Opus = Matroska CodecID
+// "A_OPUS" or the "OpusHead" codec header. Returns {container, codec} ('unknown' when not found).
+export function inspectAudioFormat(bytes) {
+  const head = bytes instanceof Uint8Array ? bytes.subarray(0, 4096) : new Uint8Array(0);
+  const ascii = String.fromCharCode(...head);
+  const ebml = head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  return {
+    container: ebml && ascii.slice(0, 64).includes('webm') ? 'webm' : 'unknown',
+    codec: ascii.includes('A_OPUS') || ascii.includes('OpusHead') ? 'opus' : 'unknown'
+  };
+}
+export async function inspectBlob(blob) {
+  try { return inspectAudioFormat(new Uint8Array(await blob.slice(0, 4096).arrayBuffer())); }
+  catch { return {container: 'unknown', codec: 'unknown'}; }
 }
 
 // File extension for a future export/backup. The stored object keeps its real content type; never rename WebM to .mp3.
@@ -25,6 +44,8 @@ export function audioExtension(mimeType) {
 export function recorderError(code, cause) {
   const messages = {
     unsupported: 'Recording is not supported in this browser.',
+    'format-unsupported': 'Pinyin recordings must be WebM/Opus, which this browser cannot record. Please record in Google Chrome.',
+    'wrong-format': 'This recording is not WebM/Opus audio, so it was not kept. Please record in Google Chrome.',
     'permission-denied': 'Microphone access was not allowed. Allow the microphone for this site, then press Record again.',
     'blocked-by-policy': 'This page is not allowed to use the microphone on this site.',
     'no-microphone': 'No microphone was found. Connect a microphone, then press Record again.',
@@ -49,8 +70,9 @@ export function mapGetUserMediaError(error) {
   return 'start-failed';
 }
 
-export function validateTake({size, durationMs}, {minMs = MIN_TAKE_MS, maxMs = MAX_TAKE_MS, maxBytes = MAX_TAKE_BYTES} = {}) {
+export function validateTake({size, durationMs, container, codec}, {minMs = MIN_TAKE_MS, maxMs = MAX_TAKE_MS, maxBytes = MAX_TAKE_BYTES} = {}) {
   if (!size) return 'empty';
+  if (container !== 'webm' || codec !== 'opus') return 'wrong-format';
   if (durationMs < minMs) return 'too-short';
   if (durationMs > maxMs + 1500) return 'too-long';
   if (size > maxBytes) return 'too-large';
@@ -77,6 +99,8 @@ export function createBrowserRecorder({
   async function start() {
     if (state !== 'inactive') throw recorderError('start-failed');
     if (!supported()) throw recorderError('unsupported');
+    const mimeType = chooseMimeType(MediaRecorderImpl.isTypeSupported?.bind(MediaRecorderImpl));
+    if (!mimeType) throw recorderError('format-unsupported');   // before any microphone request
     state = 'starting';
     try {
       stream = await mediaDevices.getUserMedia({audio: true});
@@ -85,8 +109,7 @@ export function createBrowserRecorder({
       throw recorderError(mapGetUserMediaError(error), error);
     }
     try {
-      const mimeType = chooseMimeType(MediaRecorderImpl.isTypeSupported?.bind(MediaRecorderImpl));
-      recorder = new MediaRecorderImpl(stream, mimeType ? {mimeType} : {});
+      recorder = new MediaRecorderImpl(stream, {mimeType});
       chunks = [];
       recorder.addEventListener('dataavailable', event => { if (event.data?.size) chunks.push(event.data); });
       // A track that ends by itself (microphone unplugged, permission revoked, OS interruption) ends the take.
@@ -101,7 +124,7 @@ export function createBrowserRecorder({
     }
   }
 
-  // Resolves {blob, mimeType, durationMs, size}. Microphone tracks are released whether it succeeds or fails.
+  // Resolves {blob, mimeType, durationMs, size, container, codec}. Microphone tracks are released whether it succeeds or fails.
   function stop() {
     if (stopping) return stopping;
     if (state !== 'recording' || !recorder) return Promise.reject(recorderError('stop-failed'));
@@ -112,7 +135,7 @@ export function createBrowserRecorder({
         const mimeType = recorder.mimeType || chunks[0]?.type || '';
         const blob = new Blob(chunks, mimeType ? {type: mimeType} : {});
         recorder = null; chunks = []; state = 'inactive'; stopping = null; release();
-        resolve({blob, mimeType: blob.type || mimeType, durationMs, size: blob.size});
+        inspectBlob(blob).then(format => resolve({blob, mimeType: blob.type || mimeType, durationMs, size: blob.size, ...format}));
       };
       recorder.addEventListener('stop', finish, {once: true});
       recorder.addEventListener('error', event => { recorder = null; chunks = []; state = 'inactive'; stopping = null; release(); reject(recorderError('stop-failed', event?.error)); }, {once: true});

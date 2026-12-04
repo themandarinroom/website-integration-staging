@@ -15,6 +15,7 @@
 | 4 Dec 2026 | Phase C: local drafts separated per teacher account | branch `claude/pinyin-phase-c-staging`, `2f6c34c` | Owner-approved fix; **redeployed to `pinyin-recorder`** (version `50417b8e58c2f58d`, expires 18 Dec 2026); owner verification pending |
 | **4 Dec 2026** | **Phase C: OWNER ACCEPTED** (final) | recorder build `2f6c34c`; records `4ad6dc0`, `41e292e` | **Accepted**; iPad 7 audio test deferred to Phase E (§1.3). Phase D started with **D1** (architecture and security design only) |
 | 4 Dec 2026 | Phase D1: architecture, data model and security design | `docs/proposals/pinyin-phase-d/` | Proposal only; emulator rules check 6/6 (demo project); nothing deployed. **D2 needs owner approval** |
+| 4 Dec 2026 | Phase D2 (local): WebM/Opus enforcement + cloud drafts | `dist/pinyin-recorder/cloud-draft-store.mjs`; recorder page uses private cloud drafts | Local only. 190 unit tests; emulator rules 6/6; **end-to-end against local emulators 17/17** (real SDK, proposed rules, demo project); local regression 41/41. Nothing deployed. **Staging (rules, CORS, preview) needs approval** |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -78,7 +79,7 @@ Nothing Pinyin-related has been released to Production. The Production build kee
 - **Chrome is the recommended teacher recording browser.**
 - No transcoding, no dual-format storage, no automatic AI Voice fallback.
 - The recorder must **validate the actual recorded bytes** (WebM/EBML header plus the Opus codec), not just the filename or the requested MediaRecorder type. If WebM/Opus recording is unavailable, it must show a clear compatibility message instead of saving another format.
-  - **Status:** the accepted Phase C recorder (`2f6c34c`) still prefers WebM/Opus but would fall back to MP4 or the browser default. The enforcement is specified as the first task of **D2** and is not implemented in D1.
+  - **Status (D2, local):** implemented. The recorder requires `audio/webm;codecs=opus` before asking for the microphone and shows a "record in Google Chrome" message otherwise. Every take's bytes are checked (EBML `1A45DFA3` + DocType `webm` + `A_OPUS`/`OpusHead`), and the cloud store re-checks them before upload.
 
 ## 2. Student chart (Phase B, accepted)
 

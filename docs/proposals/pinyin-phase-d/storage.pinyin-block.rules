@@ -8,7 +8,8 @@
         return chartId in ['initials'] && slotId.matches(chartId + '--[a-z0-9]{1,6}--(initial|example)')
           && fileName.matches('v[0-9]{13}-[0-9a-f]{8}[.]webm');
       }
-      allow read: if isPinyinAudio() && isAuthorisedTeacher() && resource.metadata.ownerUid == request.auth.uid;
+      // `resource == null`: a retry may see 'object not found' for its own new path (versionIds are random).
+      allow read: if isPinyinAudio() && isAuthorisedTeacher() && (resource == null || resource.metadata.ownerUid == request.auth.uid);
       // `resource == null`: never overwrite an existing object (also verified in the emulator, where a create-only
       // rule alone did not stop a second upload to the same path).
       allow create: if isPinyinAudio() && isAuthorisedTeacher() && resource == null

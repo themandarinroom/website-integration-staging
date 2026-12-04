@@ -63,6 +63,8 @@ test('Firestore: a teacher saves a version + draft atomically; replacement and d
   assert(allowed(await commit(A, saveDraftBatch(A, versionDoc(A, vA), draftDoc(A, vA)))), 'save draft');
   assert(allowed(await fsReq('GET', `/pinyinDrafts/${A}/slots/${slot}`, A)), 'owner reads own draft');
   assert(allowed(await fsReq('GET', `/pinyinAudioVersions/${vA}`, A)), 'owner reads own version');
+  assert.equal((await fsReq('GET', '/pinyinAudioVersions/v1764800009999-0123abcd', A)).status, 404, 'a teacher sees not-found for a missing version (retry check)');
+  assert(denied(await fsReq('GET', '/pinyinAudioVersions/v1764800009999-0123abcd', X)), 'non-teachers get no existence information');
   const vA2 = 'v1764800000002-0123abce';
   assert(allowed(await commit(A, saveDraftBatch(A, versionDoc(A, vA2), draftDoc(A, vA2)))), 'replace draft with a new version');
   assert(denied(await commit(A, [{update: {name: `projects/${project}/databases/(default)/documents/pinyinAudioVersions/${vA}`, fields: fields({...versionDoc(A, vA), createdAt: 'x'})}}])), 'versions are immutable');
@@ -105,5 +107,7 @@ test('Storage: immutable WebM/Opus objects, owner-only reads, no client delete',
   assert(denied(await storageGet(B, path)), 'another teacher cannot read it');
   assert(denied(await storageGet(null, path)), 'anonymous cannot read without a token');
   assert(denied(await storageDelete(A, path)), 'clients never delete');
+  assert.equal((await storageGet(A, `pinyin/initials/${slot}/v1764800000099-0123abcd.webm`)).status, 404, 'a teacher sees not-found for a missing object (retry check)');
+  assert(denied(await storageGet(X, `pinyin/initials/${slot}/v1764800000099-0123abcd.webm`)), 'non-teachers get no existence information');
   assert(denied(await storageGet(null, 'units/u1/l1/worked-example-a.webp')), 'regression: worked examples stay teacher-only');
 });
