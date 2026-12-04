@@ -1,0 +1,76 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function validStableId(value) {
+      return value.matches('[a-z0-9]+(-[a-z0-9]+)*');
+    }
+
+    function isAuthorisedTeacher() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && firestore.get(/databases/(default)/documents/authorizedTeachers/$(request.auth.uid)).data.active == true;
+    }
+
+    match /vocabulary/{setId}/{itemId}/{fileName} {
+      function isTeacherVoice() {
+        return fileName.matches('teacher-voice-[0-9]+');
+      }
+
+      // Vocabulary images (AI-generated, URL-imported or teacher-uploaded).
+      // Mirrors the deployed Production clause: public read, authorised-teacher
+      // write, genuine WebP content type only, under 2 MiB.
+      function isVocabularyImage() {
+        return fileName.matches('image-[0-9]+\\.webp');
+      }
+
+      allow read: if validStableId(setId)
+        && validStableId(itemId)
+        && (isTeacherVoice() || isVocabularyImage());
+
+      allow create, update: if validStableId(setId)
+        && validStableId(itemId)
+        && isTeacherVoice()
+        && isAuthorisedTeacher()
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+
+      allow create, update: if validStableId(setId)
+        && validStableId(itemId)
+        && isVocabularyImage()
+        && isAuthorisedTeacher()
+        && request.resource.size > 0
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType == 'image/webp';
+
+      allow delete: if validStableId(setId)
+        && validStableId(itemId)
+        && (isTeacherVoice() || isVocabularyImage())
+        && isAuthorisedTeacher();
+    }
+
+    // ---- Pinyin v0.1 (Phase D2.5: STAGING, 4 Dec 2026; approved by owner) -----------------------------------------
+    // Append inside `match /b/{bucket}/o`, before the final catch-all deny. Uses the existing isAuthorisedTeacher().
+    // Immutable WebM/Opus objects: pinyin/{chartId}/{slotId}/v{13-digit ms}-{8 hex}.webm, owner uid in custom metadata.
+    // Clients can create but never overwrite or delete. Teachers read only their own objects through the SDK (rules
+    // enforced, no token). Students play PUBLISHED versions through token URLs issued by the publication Function.
+    match /pinyin/{chartId}/{slotId}/{fileName} {
+      function isPinyinAudio() {
+        return chartId in ['initials'] && slotId.matches(chartId + '--[a-z0-9]{1,6}--(initial|example)')
+          && fileName.matches('v[0-9]{13}-[0-9a-f]{8}[.]webm');
+      }
+      // `resource == null`: a retry may see 'object not found' for its own new path (versionIds are random).
+      allow read: if isPinyinAudio() && isAuthorisedTeacher() && (resource == null || resource.metadata.ownerUid == request.auth.uid);
+      // `resource == null`: never overwrite an existing object (also verified in the emulator, where a create-only
+      // rule alone did not stop a second upload to the same path).
+      allow create: if isPinyinAudio() && isAuthorisedTeacher() && resource == null
+        && request.resource.metadata.ownerUid == request.auth.uid
+        && request.resource.size > 0 && request.resource.size <= 1024 * 1024
+        && request.resource.contentType.matches('audio/webm(;codecs=opus)?');
+      allow update, delete: if false;
+    }
+    // ---- end Pinyin v0.1 ----
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

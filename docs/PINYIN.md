@@ -16,6 +16,7 @@
 | **4 Dec 2026** | **Phase C: OWNER ACCEPTED** (final) | recorder build `2f6c34c`; records `4ad6dc0`, `41e292e` | **Accepted**; iPad 7 audio test deferred to Phase E (§1.3). Phase D started with **D1** (architecture and security design only) |
 | 4 Dec 2026 | Phase D1: architecture, data model and security design | `docs/proposals/pinyin-phase-d/` | Proposal only; emulator rules check 6/6 (demo project); nothing deployed. **D2 needs owner approval** |
 | 4 Dec 2026 | Phase D2 (local): WebM/Opus enforcement + cloud drafts | `dist/pinyin-recorder/cloud-draft-store.mjs`; recorder page uses private cloud drafts | Local only. 190 unit tests; emulator rules 6/6; **end-to-end against local emulators 17/17** (real SDK, proposed rules, demo project); local regression 41/41. Nothing deployed. **Staging (rules, CORS, preview) needs approval** |
+| 4 Dec 2026 | Phase D2.5: Pinyin rules + bucket CORS on **Staging** | Firestore `2d2bab3b`, Storage `0de770e6` (appended to the live `461278e1` / `c3f4007d`); CORS GET for the `pinyin-recorder` preview origin | Owner approved. Live sources equal `docs/proposals/pinyin-phase-d/staging-deployed/`. Production rules unchanged. No Pinyin data written. D2.6 preview next (needs approval) |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
