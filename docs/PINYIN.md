@@ -10,6 +10,24 @@
 | 25–26 Nov 2026 | Phase B: student Initials chart and navigation | `e9389ad` (branch `claude/pinyin-initials-on-topics-v1.1`, base `9bb4034`) | Staging preview channel `pinyin-initials` (the-mandarin-room-staging), deployed 26 Nov 2026 |
 | **28 Nov 2026** | **Phase B: Staging Accepted** | accepted preview commit **`e9389ad`**, channel **`pinyin-initials`** | **Owner acceptance: PASS** (owner's confirmation; no device measurements are recorded here) |
 | 1 Dec 2026 | Phase C: teacher recording, local drafts | branch `claude/pinyin-phase-c` (Phase B replayed onto `4de9778` as `9a5c30a` and `fe9d60a`, then Phase C) | Local only: not pushed, not deployed |
+| **4 Dec 2026** | **Phase C: Local Recording Accepted** | `b0c7646`, local review (`dev/serve.mjs`, owner's own browser with a real microphone) | **Owner acceptance: PASS on all 12 checks** (§1.1). Not pushed, not deployed |
+
+### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
+
+All 12 checks reported **PASS** by the owner. This is the owner's own test with a real microphone; the browser, device and page used were not stated, and no measurements are recorded here.
+
+1. Recording interface layout and experience are satisfactory (录音界面布局及操作体验满意).
+2. Recording works after microphone permission is allowed.
+3. Recorded the initial sound **b**.
+4. Recorded the example word **爸爸**.
+5. Preview played back clearly.
+6. Re-record records again.
+7. Save & Next moves to the next slot.
+8. Previous returns to a recorded slot.
+9. The Missing recordings filter works.
+10. Skip moves to the next unrecorded slot.
+11. Recordings remain after refreshing the page.
+12. Recordings remain after closing and reopening the browser.
 
 The accepted student chart is the visual and functional baseline. Its files (`dist/pinyin/*`) are pinned by SHA-256 in `tests/pinyin-recorder.test.mjs`. Any change to them needs an explicit owner decision.
 
