@@ -31,6 +31,25 @@ All 12 checks reported **PASS** by the owner. This is the owner's own test with 
 11. Recordings remain after refreshing the page.
 12. Recordings remain after closing and reopening the browser.
 
+### 1.2 Phase C Staging acceptance (owner, 4 Dec 2026, build `2f6c34c`)
+
+- Teacher recording on the `pinyin-recorder` preview: **A1–A7 PASS**. A8 (a second authorised teacher account) **N/A**, not tested.
+- Audio playback, recorded **per format** (physical devices; test page `/__audio-test/`, synthetic voice recorded by the Pinyin recorder in Chrome):
+
+| Device / browser | WebM/Opus | MP4/AAC |
+|---|---|---|
+| Mac Safari | PASS | FAIL |
+| iPad 9 Safari | PASS | FAIL |
+| Mac Chrome | to be confirmed per format (overall PASS) | to be confirmed per format |
+| iPad 7 Safari | pending | pending |
+
+- **WebM/Opus is the preferred candidate** for the standard recording format, subject to the iPad 7 test.
+- The MP4/AAC failure is **not** treated as evidence that Safari cannot play MP4/AAC. A read-only investigation found:
+  - the file is a fragmented MP4 with AAC-LC audio and is intact;
+  - the Hosting preview never returns 206 byte ranges, while Firebase Storage does;
+  - the cause is unconfirmed (workspace `outputs/pinyin-phase-c-staging/mp4-investigation/REPORT.md`).
+- No transcoding, duplicate formats or recorder changes.
+
 The accepted student chart is the visual and functional baseline. Its files (`dist/pinyin/*`) are pinned by SHA-256 in `tests/pinyin-recorder.test.mjs`. Any change to them needs an explicit owner decision.
 
 Nothing Pinyin-related has been released to Production. The Production build keeps both gates closed (§4).
