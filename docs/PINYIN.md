@@ -11,6 +11,7 @@
 | **28 Nov 2026** | **Phase B: Staging Accepted** | accepted preview commit **`e9389ad`**, channel **`pinyin-initials`** | **Owner acceptance: PASS** (owner's confirmation; no device measurements are recorded here) |
 | 1 Dec 2026 | Phase C: teacher recording, local drafts | branch `claude/pinyin-phase-c` (Phase B replayed onto `4de9778` as `9a5c30a` and `fe9d60a`, then Phase C) | Local only: not pushed, not deployed |
 | **4 Dec 2026** | **Phase C: Local Recording Accepted** | `b0c7646`, local review (`dev/serve.mjs`, owner's own browser with a real microphone) | **Owner acceptance: PASS on all 12 checks** (§1.1). Not pushed, not deployed |
+| 4 Dec 2026 | Phase C: isolated Staging preview | branch `claude/pinyin-phase-c-staging` (rebased onto `cd1c2ee`; deployed payload = `dist/` of `1da82ce` + temporary `/__audio-test/`), channel **`pinyin-recorder`**, expires 18 Dec 2026 | Deployed; owner verification pending. The preview sends no Permissions-Policy (permissive): recording there does **not** verify the Option A headers |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -82,7 +83,7 @@ Student modules never touch the microphone; a test scans every file outside `dis
 - **Limitations:**
   - **This browser, this profile and this exact origin (scheme + host + port) only.** Drafts made at `http://localhost:8852` are not visible at another port, in another browser or on another computer.
   - Private or incognito windows discard them, and clearing site data deletes them. The browser may also evict them under storage pressure (no persistent-storage request is made).
-  - They are not tied to the signed-in teacher: anyone using the same browser profile sees them once signed in.
+  - **They are not tied to the signed-in teacher** (confirmed in the 4 Dec browser check: drafts remain visible after sign-out and sign-in in the same profile). Proposed fix, not implemented: one IndexedDB database per Firebase user, and a fresh session on every sign-in (Phase C Staging report §6).
   - They are never uploaded, published or shown to students. The UI labels them "Local drafts only … saved locally".
 - The review harness (`dev/`) uses a separate database (`…-review`).
 

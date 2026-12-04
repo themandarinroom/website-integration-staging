@@ -181,6 +181,28 @@ try {
   await d.shot('12-review-permission-denied');
 } finally { d.close(); }
 
+// Sign-out during recording and during preview (harness: simulated sign-in/sign-out through the same gate callbacks).
+const so = await launch(['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], 9337);
+try {
+  await so.goto(`${base}/dev/pinyin-recorder-review.html`); await until(so, 'Boolean(window.__pinyinReview?.session?.view().loaded)');
+  await so.evaluate(click('record')); await until(so, `${view}.phase === 'recording'`); await sleep(800);
+  await so.evaluate(`document.querySelector('#review-sign-out').click()`);
+  await until(so, `${view}.phase === 'idle'`);
+  const afterRec = await so.evaluate(`({hidden: document.querySelector('#recorder-workspace').hidden, live: __liveTracks(), phase: __pinyinReview.session.view().phase})`);
+  check('sign-out during recording: workspace hidden, recording stopped, microphone released', afterRec.hidden && afterRec.live === 0 && afterRec.phase === 'idle', afterRec);
+  await so.evaluate(`document.querySelector('#recorder-sign-in').click()`); await until(so, `!document.querySelector('#recorder-workspace').hidden`);
+  await so.evaluate(click('save')); await until(so, `${view}.progress.saved === 1`);
+  await so.evaluate(click('preview')); await until(so, `${view}.playing === true`, 3000);
+  await so.evaluate(`document.querySelector('#review-sign-out').click()`); await sleep(300);
+  const afterPrev = await so.evaluate(`({playing: __pinyinReview.session.view().playing, created: __mic.urlsCreated, revoked: __mic.urlsRevoked, hidden: document.querySelector('#recorder-workspace').hidden})`);
+  check('sign-out during preview: playback stopped and its URL revoked', !afterPrev.playing && afterPrev.created === afterPrev.revoked && afterPrev.hidden, afterPrev);
+  // Draft isolation FINDING: after signing out and back in, the same browser shows the same local drafts.
+  await so.evaluate(`document.querySelector('#recorder-sign-in').click()`); await until(so, `!document.querySelector('#recorder-workspace').hidden`);
+  const visible = await so.evaluate(`__pinyinReview.session.view().progress.saved`);
+  results.push({name: 'FINDING: local drafts are not separated by teacher account (same browser profile)', ok: true, finding: true, draftsVisibleAfterSignOutAndIn: visible});
+  console.log(`ℹ FINDING: ${visible} local draft(s) still visible after sign-out and sign-in (drafts are per browser profile, not per account)`);
+} finally { so.close(); }
+
 // Browser restart: same Chrome profile, closed and reopened.
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tmr-chrome-restart-'));
 const r1 = await launch(['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], 9335, profile);
