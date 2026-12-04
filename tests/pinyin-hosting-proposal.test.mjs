@@ -66,3 +66,29 @@ test('the live configuration is unchanged in Phase C: the recorder page is still
   // Pre-existing gap, fixed by the proposal: /units/ gets no Permissions-Policy today.
   assert.deepEqual(pp(current, '/units/'), []);
 });
+
+// ---- Phase D1 final proposal: change set A alone (recorder), with set B kept separate ----
+const proposalA = json('docs/proposals/pinyin-phase-d/firebase.hosting-default.A-recorder.proposed.json');
+const KNOWN_GAPS = url => url === '/units' || url === '/units/' || url.endsWith('.pdf');   // fixed only by change set B
+
+test('set A: every served path has at most one rule per header key; all but the known set-B gaps get exactly one Permissions-Policy', () => {
+  for (const url of served) {
+    const counts = {};
+    for (const rule of proposalA.hosting.headers.filter(rule => matches(rule, url))) for (const h of rule.headers) counts[h.key] = (counts[h.key] || 0) + 1;
+    for (const [key, n] of Object.entries(counts)) assert.equal(n, 1, `${url}: ${key} set by ${n} matching rules`);
+    if (KNOWN_GAPS(url)) assert.equal(counts['Permissions-Policy'], undefined, `${url}: set A must not silently fix set-B gaps`);
+    else assert.equal(counts['Permissions-Policy'], 1, `${url}: exactly one Permissions-Policy`);
+  }
+});
+
+test('set A: only /pinyin-recorder.html may use the microphone; it is noindex and unframeable', () => {
+  for (const url of served.filter(u => !KNOWN_GAPS(u))) {
+    const [value] = pp(proposalA, url);
+    assert.equal(value, url === '/pinyin-recorder.html' ? 'camera=(), microphone=(self), geolocation=(), payment=()' : 'camera=(), microphone=(), geolocation=(), payment=()', url);
+  }
+  const keys = proposalA.hosting.headers.filter(rule => matches(rule, '/pinyin-recorder.html')).flatMap(rule => rule.headers.map(h => `${h.key}: ${h.value}`));
+  assert(keys.includes('X-Frame-Options: DENY') && keys.includes("Content-Security-Policy: frame-ancestors 'none'") && keys.includes('X-Robots-Tag: noindex, nofollow'));
+  assert.equal(proposalA._proposal.set, 'A');
+  const b = json('docs/proposals/pinyin-phase-d/hosting-B-units-pdf.delta.json');
+  assert.equal(b._proposal.set, 'B');
+});

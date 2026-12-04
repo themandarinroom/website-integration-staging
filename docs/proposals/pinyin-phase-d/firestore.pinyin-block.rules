@@ -1,0 +1,54 @@
+    // ---- Pinyin v0.1 (PROPOSED in Phase D1, 4 Dec 2026; NOT DEPLOYED) ----------------------------------------------
+    // Append inside `match /databases/{database}/documents`, before the final catch-all deny.
+    // Uses the existing isAuthorisedTeacher(). Drafts are private to each teacher; the published chart is written only
+    // by trusted Functions (publishPinyinChart, restorePinyinPublication). Students can only `get` the published manifest.
+    function validPinyinChart(chartId) { return chartId in ['initials']; }
+    function validPinyinSlotId(slotId, chartId) { return slotId is string && slotId.matches(chartId + '--[a-z0-9]{1,6}--(initial|example)'); }
+    function validPinyinVersionId(versionId) { return versionId is string && versionId.matches('v[0-9]{13}-[0-9a-f]{8}'); }
+    function pinyinAudioPath(chartId, slotId, versionId) { return 'pinyin/' + chartId + '/' + slotId + '/' + versionId + '.webm'; }
+    function validPinyinAudioMeta(d) {
+      return d.mimeType is string && d.mimeType.matches('audio/webm(;codecs=opus)?') && d.container == 'webm' && d.codec == 'opus'
+        && d.sizeBytes is int && d.sizeBytes > 0 && d.sizeBytes <= 1048576
+        && d.durationMs is int && d.durationMs >= 300 && d.durationMs <= 11500;
+    }
+    function validPinyinVersion(d, versionId) {
+      return d.keys().hasOnly(['schemaVersion', 'versionId', 'chartId', 'slotId', 'storagePath', 'mimeType', 'container', 'codec', 'sizeBytes', 'durationMs', 'ownerUid', 'createdAt'])
+        && d.schemaVersion == 1 && d.versionId == versionId && validPinyinVersionId(versionId)
+        && validPinyinChart(d.chartId) && validPinyinSlotId(d.slotId, d.chartId)
+        && d.storagePath == pinyinAudioPath(d.chartId, d.slotId, versionId)
+        && validPinyinAudioMeta(d) && d.ownerUid == request.auth.uid && d.createdAt == request.time;
+    }
+    function validPinyinDraft(d, uid, slotId) {
+      return d.keys().hasOnly(['schemaVersion', 'chartId', 'slotId', 'versionId', 'storagePath', 'mimeType', 'container', 'codec', 'sizeBytes', 'durationMs', 'contentVersion', 'ownerUid', 'updatedAt'])
+        && d.schemaVersion == 1 && d.slotId == slotId && validPinyinChart(d.chartId) && validPinyinSlotId(slotId, d.chartId)
+        && validPinyinVersionId(d.versionId) && d.storagePath == pinyinAudioPath(d.chartId, slotId, d.versionId)
+        && validPinyinAudioMeta(d) && d.contentVersion is string && d.contentVersion.size() <= 40
+        && d.ownerUid == uid && d.updatedAt == request.time
+        // the draft may only point at the teacher's OWN version of the SAME slot (created in the same batch or earlier)
+        && getAfter(/databases/$(database)/documents/pinyinAudioVersions/$(d.versionId)).data.ownerUid == uid
+        && getAfter(/databases/$(database)/documents/pinyinAudioVersions/$(d.versionId)).data.slotId == slotId;
+    }
+    // Immutable registry of every uploaded audio version: created by the uploader, never changed or deleted by clients.
+    match /pinyinAudioVersions/{versionId} {
+      allow get: if isAuthorisedTeacher() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthorisedTeacher() && resource.data.ownerUid == request.auth.uid;   // queries must filter ownerUid == uid
+      allow create: if isAuthorisedTeacher() && validPinyinVersion(request.resource.data, versionId);
+      allow update, delete: if false;
+    }
+    // Private drafts: one current draft per slot, per teacher. Deleting a draft removes only this pointer.
+    match /pinyinDrafts/{uid}/slots/{slotId} {
+      allow read: if isAuthorisedTeacher() && request.auth.uid == uid;
+      allow create, update: if isAuthorisedTeacher() && request.auth.uid == uid && validPinyinDraft(request.resource.data, uid, slotId);
+      allow delete: if isAuthorisedTeacher() && request.auth.uid == uid;
+    }
+    // Published chart manifest: anyone may `get` it (students); only the publication Functions (Admin SDK) write it.
+    match /pinyinPublished/{chartId} {
+      allow get: if validPinyinChart(chartId);
+      allow list, create, update, delete: if false;
+    }
+    // Publication history (immutable): teachers may read; only the Functions write.
+    match /pinyinPublications/{publicationId} {
+      allow read: if isAuthorisedTeacher();
+      allow create, update, delete: if false;
+    }
+    // ---- end Pinyin v0.1 ----

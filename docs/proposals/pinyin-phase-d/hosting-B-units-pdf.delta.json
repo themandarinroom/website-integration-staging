@@ -1,0 +1,20 @@
+{
+  "_proposal": {
+    "status": "PROPOSAL ONLY (Phase D1). Change set B, separate owner decision; applies on top of set A.",
+    "set": "B",
+    "reason": "Live check 1 Dec 2026: the /units/ directory URL and the Learning Reference PDF are served without Permissions-Policy, X-Frame-Options or frame-ancestors (/units/index.html itself is covered today and stays covered in set A).",
+    "effects": "The PDF is linked as a top-level page (target=_blank), so X-Frame-Options DENY and frame-ancestors none do not affect opening, viewing or printing it. Embedding it in a frame would be blocked (no page does this today)."
+  },
+  "add_rules": [
+    {
+      "regex": "^/units/?$",
+      "headers": "same security headers as the HTML rule (microphone=())"
+    }
+  ],
+  "change_rules": [
+    {
+      "from": "**/*.@(mjs|js|css|txt|png|svg|webp|ico)",
+      "to": "**/*.@(mjs|js|css|txt|png|svg|webp|ico|pdf)"
+    }
+  ]
+}

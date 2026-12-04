@@ -13,6 +13,8 @@
 | **4 Dec 2026** | **Phase C: Local Recording Accepted** | `b0c7646`, local review (`dev/serve.mjs`, owner's own browser with a real microphone) | **Owner acceptance: PASS on all 12 checks** (§1.1). Not pushed, not deployed |
 | 4 Dec 2026 | Phase C: isolated Staging preview | branch `claude/pinyin-phase-c-staging` (rebased onto `cd1c2ee`; deployed payload = `dist/` of `1da82ce` + temporary `/__audio-test/`), channel **`pinyin-recorder`**, expires 18 Dec 2026 | Deployed; owner verification pending. The preview sends no Permissions-Policy (permissive): recording there does **not** verify the Option A headers |
 | 4 Dec 2026 | Phase C: local drafts separated per teacher account | branch `claude/pinyin-phase-c-staging`, `2f6c34c` | Owner-approved fix; **redeployed to `pinyin-recorder`** (version `50417b8e58c2f58d`, expires 18 Dec 2026); owner verification pending |
+| **4 Dec 2026** | **Phase C: OWNER ACCEPTED** (final) | recorder build `2f6c34c`; records `4ad6dc0`, `41e292e` | **Accepted**; iPad 7 audio test deferred to Phase E (§1.3). Phase D started with **D1** (architecture and security design only) |
+| 4 Dec 2026 | Phase D1: architecture, data model and security design | `docs/proposals/pinyin-phase-d/` | Proposal only; emulator rules check 6/6 (demo project); nothing deployed. **D2 needs owner approval** |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -40,8 +42,8 @@ All 12 checks reported **PASS** by the owner. This is the owner's own test with 
 |---|---|---|
 | Mac Safari | PASS | FAIL |
 | iPad 9 Safari | PASS | FAIL |
-| Mac Chrome | to be confirmed per format (overall PASS) | to be confirmed per format |
-| iPad 7 Safari | pending | pending |
+| Mac Chrome | overall playback PASS; individual format results not separately confirmed | (not separately confirmed) |
+| iPad 7 Safari | **Deferred by Owner** (moved to Phase E physical-device acceptance) | **Deferred by Owner** |
 
 - **WebM/Opus is the preferred candidate** for the standard recording format, subject to the iPad 7 test.
 - The MP4/AAC failure is **not** treated as evidence that Safari cannot play MP4/AAC. A read-only investigation found:
@@ -50,9 +52,33 @@ All 12 checks reported **PASS** by the owner. This is the owner's own test with 
   - the cause is unconfirmed (workspace `outputs/pinyin-phase-c-staging/mp4-investigation/REPORT.md`).
 - No transcoding, duplicate formats or recorder changes.
 
+### 1.3 Phase C: OWNER ACCEPTED (final)
+
+The owner accepted Phase C and approved proceeding to Phase D, **without** the iPad 7 audio test, which is deferred to Phase E. Evidence kept:
+
+| Item | Value |
+|---|---|
+| Local recording acceptance | 12/12 PASS (4 Dec 2026; §1.1) |
+| Staging teacher recording acceptance | A1–A7 PASS; A8 N/A (§1.2) |
+| Automated tests at acceptance | 171/171 PASS |
+| Deployment manifest verification | 79/79 byte-identical (`pinyin-recorder` preview) |
+| Accepted recorder build | `2f6c34c` |
+| Deployment record | `4ad6dc0` |
+| Audio investigation record | `41e292e` (MP4/AAC investigation **archived**; no further MP4/AAC work or temporary Storage uploads) |
+| iPad 7 Safari audio | **Deferred by Owner**, NOT passed; carried to Phase E physical-device acceptance |
+
 The accepted student chart is the visual and functional baseline. Its files (`dist/pinyin/*`) are pinned by SHA-256 in `tests/pinyin-recorder.test.mjs`. Any change to them needs an explicit owner decision.
 
 Nothing Pinyin-related has been released to Production. The Production build keeps both gates closed (§4).
+
+## 1A. Audio format decision (owner, 4 Dec 2026)
+
+**Standard Pinyin recording format for v0.1: WebM container, Opus codec, `.webm` file extension.**
+- The MIME metadata must reflect the actual recording (e.g. `audio/webm;codecs=opus`).
+- **Chrome is the recommended teacher recording browser.**
+- No transcoding, no dual-format storage, no automatic AI Voice fallback.
+- The recorder must **validate the actual recorded bytes** (WebM/EBML header plus the Opus codec), not just the filename or the requested MediaRecorder type. If WebM/Opus recording is unavailable, it must show a clear compatibility message instead of saving another format.
+  - **Status:** the accepted Phase C recorder (`2f6c34c`) still prefers WebM/Opus but would fall back to MP4 or the browser default. The enforcement is specified as the first task of **D2** and is not implemented in D1.
 
 ## 2. Student chart (Phase B, accepted)
 
@@ -138,6 +164,8 @@ The gates hide unfinished features. They are **not** security controls: Firestor
 **Deviation from the shared standards.** `PROJECT_STANDARDS.md` §9 says recording happens in the Vocabulary Library editor, not on themandarinroom.au. Option A (a recording page on the website origin) was **approved by the owner on 25 Nov 2026**. Once the header change is released, that sentence needs an approved update.
 
 ## 6. Phase D: Firebase draft store (planned, not implemented)
+
+> **Superseded by the Phase D1 proposal (4 Dec 2026):** `docs/proposals/pinyin-phase-d/PHASE-D1-ARCHITECTURE.md`. It covers private per-teacher drafts, immutable WebM/Opus versions, a Function-only publication, exact rule proposals checked in the emulator, Hosting header sets A and B, and the D2/D3 plans. The table below is the earlier sketch.
 
 The Firebase implementation must provide the same `DraftStore` methods (`draft-store.mjs`), so the session and UI do not change.
 
