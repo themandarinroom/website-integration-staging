@@ -101,6 +101,29 @@ Nothing Pinyin-related has been released to Production. The Production build kee
 
 The owner's drafts on Staging are real teacher data. They are **not** published or migrated without explicit approval.
 
+### 1.5 Physical-device compatibility finding: iPad 9 Safari upload (6 Dec 2026)
+
+This is **separate** from the accepted desktop D2.7 results (§1.4), which are unchanged. D2.7 test 9 (Safari) stays **N/A**.
+
+| iPad 9 Safari, `pinyin-recorder` preview (`641417b`) | Result |
+|---|---|
+| Teacher sign-in | PASS |
+| Cloud drafts recorded on the MacBook are listed | PASS |
+| Playback of existing cloud recordings | PASS |
+| Recording with the iPad microphone | PASS |
+| Local preview of the iPad take | PASS |
+| **Save (upload) of the iPad take** | **FAIL** |
+
+**Root cause (investigation D2.8; no code changed):**
+- Safari (WebKit, version 18.4 and later) really does record WebM/Opus: `isTypeSupported('audio/webm;codecs=opus')` is true, and the bytes pass the WebM + Opus check.
+- WebKit reports the type as **`audio/webm; codecs=opus`**, with a space after the semicolon. Chrome reports `audio/webm;codecs=opus`.
+- The recorder uploads with the browser's own string. The deployed Storage rule (and the Firestore rule) accepts only `audio/webm` or `audio/webm;codecs=opus` exactly, so the upload is refused with 403 (`storage/unauthorized`) before anything is stored.
+- The take is kept, and every retry is refused the same way.
+
+**Evidence:** workspace `outputs/pinyin-phase-d2/ipad9-investigation/`.
+
+**Proposed fix:** awaiting owner approval (see that report).
+
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 
 **Standard Pinyin recording format for v0.1: WebM container, Opus codec, `.webm` file extension.**
