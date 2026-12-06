@@ -451,6 +451,13 @@ No save, sync or publication logic changed. The D2.8 preview is unchanged.
 
 **Node.js (corrected):** `node` 26.14.0 and `node@22` 22.23.5 both run, after the owner-approved `brew upgrade node` on 6 Dec 2026. Node 22 stays the Pinyin test and Functions runtime.
 
+**Non-Pinyin trigger regression (D3.6b): PASS, 6 Dec 2026, 11:48 UTC (owner approved).**
+- The test teacher uploaded one synthetic WebP to `vocabulary/d36-trigger-test/item-1/image-1.webp` on Staging, through the SDK and rules.
+- `stripPinyinUploadToken` received the event (HTTP 200) and removed nothing.
+- 80 s later the object was unchanged: generation, metageneration 1, hashes, `contentType`, custom metadata and its single token.
+- Anonymous and teacher reads returned identical bytes.
+- No Firestore write, rules change or deletion. The object stays; deleting it needs separate approval.
+
 ### 6A.4 Remaining owner acceptance (D3 closeout)
 
 Only the open items. The nine passed checks are not repeated.
