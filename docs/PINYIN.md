@@ -19,6 +19,7 @@
 | 4 Dec 2026 | Phase D2.5: Pinyin rules + bucket CORS on **Staging** | Firestore `2d2bab3b`, Storage `0de770e6` (appended to the live `461278e1` / `c3f4007d`); CORS GET for the `pinyin-recorder` preview origin | Owner approved. Live sources equal `docs/proposals/pinyin-phase-d/staging-deployed/`. Production rules unchanged. No Pinyin data written. D2.6 preview next (needs approval) |
 | 4 Dec 2026 | Phase D2.6: Staging preview with cloud drafts | `dist/` of `641417b` on channel **`pinyin-recorder`** (same URL; expires 18 Dec 2026), header **set A** | Owner approved. 71/71 served files byte-identical; only this channel changed; the Phase C `/__audio-test/` removed |
 | 6 Dec 2026 | **Phase D2: OWNER ACCEPTED** | `641417b` | D2.7 physical acceptance: 7 PASS, 0 FAIL, 2 N/A (§1.4) |
+| 6 Dec 2026 | **Phase D2.8: OWNER ACCEPTED** (iPad 9 Safari cloud recording) | fix `75d07d0` (D3 branch: `ea86a0d`); preview `pinyin-recorder` | Save FAIL on `641417b`, then Save, iPad playback and MacBook playback PASS on `75d07d0`. iPad 9 Safari verified. Mac Safari unverified. Closed (§1.5) |
 | 6 Dec 2026 | Phase D3 (local): Review & Publish, publication history, rollback | website: `review-model.mjs`, `review-ui.mjs`; Functions: Vocabulary Library branch `claude/pinyin-functions` (`functions-pinyin/`, codebase `pinyin`) | Local only: website 201 tests; Functions 21 unit + **32 emulator** checks; **Review & Publish browser 27/27** (emulators); D2 regressions rules 6/6, cloud 17/17, local 41/41. Nothing deployed, nothing published. Design: `docs/proposals/pinyin-phase-d/PHASE-D3-PUBLICATION.md` |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
@@ -102,41 +103,63 @@ Nothing Pinyin-related has been released to Production. The Production build kee
 
 The owner's drafts on Staging are real teacher data. They are **not** published or migrated without explicit approval.
 
-### 1.5 Physical-device compatibility finding: iPad 9 Safari upload (6 Dec 2026)
+### 1.5 Phase D2.8: iPad 9 Safari cloud recording — OWNER ACCEPTED (6 Dec 2026)
 
-This is **separate** from the accepted desktop D2.7 results (§1.4), which are unchanged. D2.7 test 9 (Safari) stays **N/A**.
+**Phase D2.8 is closed.** The iPad 9 Safari cloud recording workflow is accepted on the fixed Staging preview (`75d07d0`). No further iPad 9 compatibility work is planned at this stage.
 
-| iPad 9 Safari, `pinyin-recorder` preview (`641417b`) | Result |
+This is **separate** from the accepted desktop D2.7 results (§1.4), which are unchanged. D2.7 test 9 (Safari protection) stays **N/A**.
+
+**Before the fix:** `pinyin-recorder` preview, build `641417b` (historical evidence).
+
+| iPad 9 Safari | Result |
 |---|---|
 | Teacher sign-in | PASS |
 | Cloud drafts recorded on the MacBook are listed | PASS |
 | Playback of existing cloud recordings | PASS |
 | Recording with the iPad microphone | PASS |
 | Local preview of the iPad take | PASS |
-| **Save (upload) of the iPad take** | **FAIL** on `641417b`; **PASS** after the fix (`75d07d0`, owner re-test 6 Dec 2026) |
+| **Save (upload) of the iPad take** | **FAIL**: refused by the rules (403, `storage/unauthorized`); see below |
 
-**Root cause (investigation D2.8; no code changed):**
+**After the fix:** `pinyin-recorder` preview, build `75d07d0` (owner re-tests, 6 Dec 2026).
+
+| Test | Result |
+|---|---|
+| iPad 9 Safari: Save (upload) of the iPad take | **PASS** |
+| iPad 9 Safari: playback of its own uploaded recording, after saving and reloading | **PASS** |
+| MacBook Chrome: playback of the recording uploaded from the iPad 9 | **PASS** |
+
+**Device status:**
+
+| Device / browser | Status |
+|---|---|
+| **iPad 9, Safari** | **Verified** for teacher recording, cloud saving and cross-device audio playback |
+| MacBook, Chrome | Verified (D2.7, §1.4) |
+| Mac Safari (recording) | **Unverified**. The same WebKit behaviour and the same fix are expected to apply, but this has not been tested |
+| iPad 7 | **Deferred to Phase E** (physical-device acceptance) |
+| D2.7 test 9 (Safari protection) | **N/A**. Safari 18.4 and later can record WebM/Opus, so the "use Chrome" guard applies only to older browsers |
+
+**Root cause (investigation D2.8):**
 - Safari (WebKit, version 18.4 and later) really does record WebM/Opus: `isTypeSupported('audio/webm;codecs=opus')` is true, and the bytes pass the WebM + Opus check.
 - WebKit reports the type as **`audio/webm; codecs=opus`**, with a space after the semicolon. Chrome reports `audio/webm;codecs=opus`.
-- The recorder uploads with the browser's own string. The deployed Storage rule (and the Firestore rule) accepts only `audio/webm` or `audio/webm;codecs=opus` exactly, so the upload is refused with 403 (`storage/unauthorized`) before anything is stored.
-- The take is kept, and every retry is refused the same way.
+- Before the fix, the recorder uploaded with the browser's own string. The deployed Storage rule (and the Firestore rule) accepts only `audio/webm` or `audio/webm;codecs=opus` exactly, so the upload was refused with 403 (`storage/unauthorized`) before anything was stored.
+- The take was kept, and every retry was refused the same way.
+- **Evidence:** workspace `outputs/pinyin-phase-d2/ipad9-investigation/`.
 
-**Evidence:** workspace `outputs/pinyin-phase-d2/ipad9-investigation/`.
-
-**Fix (owner approved "fix locally", 6 Dec 2026; local only, NOT deployed):**
-- Branch `claude/pinyin-d2-safari-mime` (based on `e259ecc`).
-- `cloud-draft-store.mjs` stores every take with the canonical type `audio/webm;codecs=opus`, both as the Storage `contentType` and as the Firestore `mimeType`. This happens only after the bytes are verified as WebM/Opus. The browser's own label is no longer sent.
+**Fix (`75d07d0`, branch `claude/pinyin-d2-safari-mime`, based on `e259ecc`; brought into the D3 branch as `ea86a0d`):**
+- `cloud-draft-store.mjs` stores every take with the canonical type `audio/webm;codecs=opus`, both as the Storage `contentType` and as the Firestore `mimeType`. This happens only after the bytes are verified as WebM/Opus.
   - No rules change. No new formats. An MP4 labelled as WebM is still refused before upload.
 - Clearer errors:
-  - a refused upload or save now says **"permission"** instead of "check the connection";
-  - every cloud error message ends with the Firebase code in brackets (e.g. `[storage/unauthorized]`), so a device problem can be reported from the screen.
+  - a refused upload or save says **"permission"** instead of "check the connection";
+  - every cloud error message ends with the Firebase code in brackets (e.g. `[storage/unauthorized]`).
 - Tests:
   - `tests/pinyin-safari-mime.test.mjs` (12; 9 of them fail on the old code);
-  - `tests/browser/pinyin-safari-mime.emulator-browser.mjs` (real SDK, local emulators, exact copy of the live Staging rules, genuine WebKit-recorded bytes).
-- **Preview redeployed (owner approved, 6 Dec 2026):** `pinyin-recorder` runs `dist/` of `75d07d0` (expires 20 Dec 2026). Only `cloud-draft-store.mjs` changed; 71/71 served files are byte-identical; headers, rules and other channels are unchanged.
-- **Owner re-test, iPad 9 Safari (6 Dec 2026): Save PASS.** The owner reported that saving now works on the `75d07d0` preview.
-  - Not reported separately (not marked PASS): playing the iPad take back on the iPad, playing it on the MacBook, and Mac Safari.
-  - D2.7 test 9 (Safari protection) stays **N/A**. iPad 7 stays deferred to Phase E.
+  - `tests/browser/pinyin-safari-mime.emulator-browser.mjs` (real SDK, local emulators, an exact copy of the live Staging rules, genuine WebKit-recorded bytes): 7/7;
+  - regressions at the fix: 202/202 unit, cloud end-to-end 17/17, local browser 41/41.
+- **Evidence:** workspace `outputs/pinyin-phase-d2/ipad9-fix/`.
+
+**Staging preview:** `pinyin-recorder` was redeployed from `dist/` of `75d07d0` (owner approved, 6 Dec 2026; expires 20 Dec 2026).
+- Only `cloud-draft-store.mjs` changed. All 71/71 served files are byte-identical.
+- Headers, rules and other channels are unchanged.
 
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 
