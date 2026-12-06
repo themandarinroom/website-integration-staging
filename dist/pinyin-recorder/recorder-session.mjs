@@ -29,6 +29,7 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
       pending: state.pending, saveFailed: state.saveFailed, storeKind: store.kind,
       published: state.published ? {revision: state.published.revision, entry: publishedEntry, differs: Boolean(draft && publishedEntry && draft.versionId !== publishedEntry.versionId)} : null,
       publishedSlots: new Set(Object.keys(state.published?.recordings || {})),
+      publishedManifest: state.published,
       task, draft, take: state.take ? {durationMs: state.take.durationMs, size: state.take.size, mimeType: state.take.mimeType} : null,
       list: visible, listIndex: task ? visible.findIndex(item => item.id === task.id) : -1,
       progress: progress(tasks, hasDraft), drafts: state.drafts,
@@ -154,6 +155,20 @@ export function createRecorderSession({tasks, store, recorder, player, onChange 
       emit();
     },
 
+    // Phase D3: re-read the published chart after a publication or restore (drafts are unchanged by both).
+    async refreshPublished() {
+      if (!store.loadPublished) return null;
+      state.published = await store.loadPublished(tasks[0]?.chartId);
+      emit();
+      return state.published;
+    },
+    // From Review & Publish: open a slot in the recording workspace (shows all slots so it is visible).
+    openSlot(id) {
+      if (!tasks.some(task => task.id === id) || state.phase !== 'idle') return false;
+      if (state.filter !== 'all') { this.setFilter('all'); if (state.filter !== 'all') return false; }
+      return id === state.currentId ? true : goTo(id, 'select');
+    },
+
     next() { return goTo(adjacentId(list(), state.currentId, 1), 'next'); },
     previous() { return goTo(adjacentId(list(), state.currentId, -1), 'previous'); },
     skip() { return goTo(nextMissingId(tasks, state.currentId, hasDraft), 'skip'); },
@@ -207,6 +222,15 @@ export function createPreviewPlayer({AudioImpl = globalThis.Audio, createUrl = b
       cleanup();
       url = createUrl(blob);
       audio = new AudioImpl(url);
+      const mine = audio;
+      audio.onended = () => { if (audio === mine) { cleanup(); onEnded(); } };
+      audio.onerror = () => { if (audio === mine) { cleanup(); onEnded(); } };
+      try { await audio.play(); } catch (error) { if (audio === mine) cleanup(); throw error; }
+    },
+    // A published recording (version-specific URL, served by Firebase Storage). Same one-at-a-time rule.
+    async playUrl(src, {onEnded = () => {}} = {}) {
+      cleanup();
+      audio = new AudioImpl(src);
       const mine = audio;
       audio.onended = () => { if (audio === mine) { cleanup(); onEnded(); } };
       audio.onerror = () => { if (audio === mine) { cleanup(); onEnded(); } };

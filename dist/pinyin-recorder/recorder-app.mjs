@@ -2,9 +2,20 @@
 // Teacher sign-in reuses the website's existing Google sign-in and authorised-teacher check (admin-session.mjs);
 // there is no new authentication system or role. Phase D2: recordings are saved as private CLOUD drafts of the signed-in
 // teacher (cloud-draft-store.mjs). Phase C local drafts in this browser are left untouched and are not migrated.
+// Phase D3: Review & Publish calls the trusted callables (publishPinyinChart, restorePinyinPublication) through the
+// Firebase Functions SDK, loaded only on this page (the shared firebase.js used by other pages is unchanged).
 import {PINYIN_RECORDER_AVAILABLE} from './availability.mjs';
 
 const root = document.querySelector('#pinyin-recorder');
+// Must equal FIREBASE_VERSION in unit-viewer/firebase.js (checked by tests/pinyin-publication.test.mjs).
+const FIREBASE_VERSION = '12.16.0';
+const FUNCTIONS_REGION = 'australia-southeast1';
+
+async function withFunctions(services) {
+  if (services.functions) return services;
+  const functionsSdk = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-functions.js`);
+  return Object.assign(services, {functionsSdk, functions: functionsSdk.getFunctions(services.app, FUNCTIONS_REGION)});
+}
 
 function teacherGate() {
   let services = null, listener = () => {};
@@ -50,6 +61,8 @@ if (!PINYIN_RECORDER_AVAILABLE) {
       // Fail an offline save within seconds instead of the SDK defaults (minutes); the take stays for a retry.
       gate.services.storage.maxUploadRetryTime = 30_000;
       gate.services.storage.maxOperationRetryTime = 20_000;
+      // Publishing needs the Functions SDK; if it cannot load, recording still works and Review & Publish says so.
+      try { await withFunctions(gate.services); } catch { /* the store reports "Publishing is not available" */ }
       return createCloudDraftStore({services: gate.services, uid});
     },
     player: createPreviewPlayer()

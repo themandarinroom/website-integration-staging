@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.production.proposed.rules",
+    "predeploy": ["echo EMULATOR-ONLY-Pinyin-D3-config-do-not-deploy && exit 1"]
+  },
+  "storage": {
+    "rules": "storage.production.proposed.rules",
+    "predeploy": ["echo EMULATOR-ONLY-Pinyin-D3-config-do-not-deploy && exit 1"]
+  },
+  "functions": [
+    {
+      "source": "../../../../vocabularylibrary-pinyin-fns/functions-pinyin",
+      "codebase": "pinyin",
+      "predeploy": ["echo EMULATOR-ONLY-Pinyin-D3-config-do-not-deploy && exit 1"]
+    }
+  ],
+  "emulators": {
+    "auth": { "port": 9099 },
+    "functions": { "port": 5001 },
+    "firestore": { "port": 8095 },
+    "storage": { "port": 9195 },
+    "ui": { "enabled": false }
+  }
+}

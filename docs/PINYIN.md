@@ -19,6 +19,7 @@
 | 4 Dec 2026 | Phase D2.5: Pinyin rules + bucket CORS on **Staging** | Firestore `2d2bab3b`, Storage `0de770e6` (appended to the live `461278e1` / `c3f4007d`); CORS GET for the `pinyin-recorder` preview origin | Owner approved. Live sources equal `docs/proposals/pinyin-phase-d/staging-deployed/`. Production rules unchanged. No Pinyin data written. D2.6 preview next (needs approval) |
 | 4 Dec 2026 | Phase D2.6: Staging preview with cloud drafts | `dist/` of `641417b` on channel **`pinyin-recorder`** (same URL; expires 18 Dec 2026), header **set A** | Owner approved. 71/71 served files byte-identical; only this channel changed; the Phase C `/__audio-test/` removed |
 | 6 Dec 2026 | **Phase D2: OWNER ACCEPTED** | `641417b` | D2.7 physical acceptance: 7 PASS, 0 FAIL, 2 N/A (§1.4) |
+| 6 Dec 2026 | Phase D3 (local): Review & Publish, publication history, rollback | website: `review-model.mjs`, `review-ui.mjs`; Functions: Vocabulary Library branch `claude/pinyin-functions` (`functions-pinyin/`, codebase `pinyin`) | Local only: website 201 tests; Functions 21 unit + **32 emulator** checks; **Review & Publish browser 27/27** (emulators); D2 regressions rules 6/6, cloud 17/17, local 41/41. Nothing deployed, nothing published. Design: `docs/proposals/pinyin-phase-d/PHASE-D3-PUBLICATION.md` |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -234,6 +235,23 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - Replacing a draft never changes or deletes a published recording. Students read only the published manifest.
 - Rollback republishes an earlier history revision.
 - Rules changes (based on the live rulesets) and the Hosting header change need separate approval.
+
+## 6A. Phase D3: Review & Publish (local, not deployed)
+
+- **Page:** Pinyin Management gets a **Record / Review & Publish** switch (cloud drafts only). The recording workspace and Save & Next are unchanged.
+- **Review shows:**
+  - required, ready, missing and invalid counts;
+  - initial-sound and example-word progress;
+  - per slot: New / Replaces published / Published / Missing / Cannot publish, with your draft and the published recording to listen to;
+  - the current publication and the history.
+- **Readiness:**
+  - Publish is disabled while anything is missing or invalid; a button opens the first incomplete slot in the recorder.
+  - The first publication needs all 46 recordings.
+  - Later publications can change one slot; the other 45 carry over unchanged.
+- **Trusted operations:** `publishPinyinChart` and `restorePinyinPublication` (Functions, codebase `pinyin`). The browser never writes the published chart or its history (tests enforce this).
+- **Confirmations:** Publish and Restore each need an explicit confirmation. A restore publishes an earlier revision again as a new revision. Nothing is deleted. Drafts are unchanged.
+- **Firebase:** no rules change. The Functions deploy, the CSP for this page (`cloudfunctions`, published audio) and a D3 Staging preview need owner approval.
+- **Final recordings:** recording them directly in Production is recommended (`docs/proposals/pinyin-phase-d/PHASE-D3-MIGRATION-PROPOSAL.md`).
 
 ## 7. Testing and local review
 

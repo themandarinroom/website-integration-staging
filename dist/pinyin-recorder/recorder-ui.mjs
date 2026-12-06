@@ -5,6 +5,7 @@
 // (or a different account signing in) ends the session completely: microphone, playback and store are released.
 import {CHARTS, FILTERS, tasksFor} from './recording-tasks.mjs';
 import {createRecorderSession} from './recorder-session.mjs';
+import {reviewSkeleton, mountReview} from './review-ui.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
@@ -29,6 +30,11 @@ function skeleton() {
       ? `<span class="recorder-tab is-current" aria-current="page">${chart.title} <span lang="zh-Hans">${chart.chinese}</span></span>`
       : `<span class="recorder-tab is-unavailable">${chart.title} <span lang="zh-Hans">${chart.chinese}</span> <span class="badge">Coming soon</span></span>`).join('')}</nav>
     <p class="recorder-local-note" id="recorder-local-note"><strong>Local drafts only.</strong> Recordings are saved in this browser on this computer. They are not uploaded, not published and not available to students.</p>
+    <div class="recorder-modes" id="recorder-modes" role="group" aria-label="Pinyin Management mode" hidden>
+      <button type="button" class="recorder-mode is-current" data-mode="record" aria-pressed="true">Record</button>
+      <button type="button" class="recorder-mode" data-mode="review" aria-pressed="false">Review &amp; Publish</button>
+    </div>
+    <div id="recorder-record">
     <div class="recorder-toolbar">
       <label>Show <select id="recorder-filter">${FILTERS.map(filter => `<option value="${filter.id}">${filter.label}</option>`).join('')}</select></label>
       <label class="recorder-jump">Go to <select id="recorder-slot-select"></select></label>
@@ -56,6 +62,8 @@ function skeleton() {
     </div>
     <p class="recorder-message" id="recorder-message" role="status" aria-live="polite"></p>
     <section class="recorder-overview" aria-label="All recording slots"><h2 class="sr-only">All recording slots</h2><div id="recorder-overview"></div></section>
+    </div>
+    ${reviewSkeleton()}
   </section>`;
 }
 
@@ -63,7 +71,25 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
   root.insertAdjacentHTML('beforeend', skeleton());
   const q = selector => root.querySelector(selector);
   const tasks = tasksFor(chartId);
-  let session = null, sessionUid = null, sessionStore = null, generation = 0, authorised = false, gateState = {phase: 'checking'}, signOutArmed = false;
+  let session = null, sessionUid = null, sessionStore = null, generation = 0, authorised = false, gateState = {phase: 'checking'}, signOutArmed = false, mode = 'record';
+
+  // Phase D3: Review & Publish (cloud drafts only). The recording workspace and Save & Next are unchanged.
+  const review = mountReview(root, {
+    tasks, player, getStore: () => sessionStore, getUid: () => sessionUid, getView: () => session?.view(),
+    onOpenSlot: id => { setMode('record'); session?.openSlot(id); },
+    onRefresh: () => session?.refreshPublished()
+  });
+  function setMode(next) {
+    if (next === mode) return;
+    if (next === 'review' && (!session || session.view().phase !== 'idle' || typeof sessionStore?.publish !== 'function')) return;
+    if (next === 'record' && review.busy) return;
+    mode = next;
+    player.stop();
+    q('#recorder-record').hidden = mode !== 'record';
+    q('#recorder-review').hidden = mode !== 'review';
+    root.querySelectorAll('[data-mode]').forEach(button => { const on = button.dataset.mode === mode; button.classList.toggle('is-current', on); button.setAttribute('aria-pressed', String(on)); });
+    if (mode === 'review') review.show(); else { review.hide(); if (session) update(session.view()); }
+  }
 
   // Slot list (direct selection) and overview chips are built once.
   q('#recorder-overview').innerHTML = tasks.filter(task => task.role === 'initial').map(task => {
@@ -116,11 +142,15 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
       chip.toggleAttribute('aria-current', id === task?.id);
       chip.disabled = phase !== 'idle';
     });
+    root.querySelectorAll('[data-mode]').forEach(button => { button.disabled = phase !== 'idle' || review.busy; });
+    review.render();
   }
 
   // End the current teacher's session: stop recording and playback, release the microphone, close that store and
   // clear anything on screen that came from it.
   function endSession() {
+    if (!review.busy) setMode('record');
+    q('#recorder-modes').hidden = true;
     generation++;
     session?.dispose();
     sessionStore?.close?.();
@@ -145,11 +175,14 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     const owned = createRecorderSession({tasks, store, recorder, player, onChange: view => { if (owned === session) update(view); }});
     session = owned; sessionUid = uid; sessionStore = store;
     q('#recorder-local-note').innerHTML = (STORE_TEXT[store.kind] || STORE_TEXT.local).note;
+    q('#recorder-modes').hidden = typeof store.publish !== 'function';
     update(owned.view());
     owned.load();
   }
 
   root.addEventListener('click', event => {
+    const modeButton = event.target.closest('[data-mode]');
+    if (modeButton && !modeButton.disabled) { setMode(modeButton.dataset.mode); return; }
     const chip = event.target.closest('.recorder-chip');
     if (chip && session) { session.select(chip.dataset.slot); return; }
     const button = event.target.closest('[data-act]');
@@ -202,5 +235,5 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
     if (authorised) startSession(next.uid);
     else endSession();
   });
-  return {get session() { return session; }, get sessionUid() { return sessionUid; }, get gateState() { return gateState; }};
+  return {get session() { return session; }, get sessionUid() { return sessionUid; }, get gateState() { return gateState; }, get mode() { return mode; }, setMode, review};
 }

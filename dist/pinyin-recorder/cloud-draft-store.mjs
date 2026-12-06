@@ -5,6 +5,10 @@
 //   Firestore pinyinAudioVersions/{versionId}                immutable version record (created by the uploader)
 //             pinyinDrafts/{uid}/slots/{slotId}             this teacher's current draft (private)
 //             pinyinPublished/{chartId}                     the published chart (read-only here; written by Functions)
+//             pinyinPublications/{chartId}--r{n}            publication history (read-only here; written by Functions)
+//
+// Publishing and restoring go through the trusted callables publishPinyinChart / restorePinyinPublication (Phase D3):
+// this store only reads the chart and its history, and never writes either.
 //
 // Save = upload the object, then ONE batch (version + draft pointer). Save & Next advances only after both succeed.
 // A failed save keeps the take; a retry with the same take reuses its versionId, skips the upload when the object
@@ -32,6 +36,10 @@ export function cloudError(code, cause) {
     'offline': 'Saving did not complete (no connection?). The recording is still here: press Save to try again.'
   };
   return Object.assign(new Error(messages[code] || messages['save-failed']), {code, cause});
+}
+
+export function publicationError(code, message, details = null, cause) {
+  return Object.assign(new Error(message), {code, details, cause});
 }
 
 export function newVersionId(now = Date.now(), random = () => globalThis.crypto.getRandomValues(new Uint8Array(4))) {
@@ -72,6 +80,19 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
         error => { clearTimeout(timer); reject(error?.code === 'storage/canceled' ? cloudError('upload-timeout', error) : cloudError('upload-failed', error)); },
         () => { clearTimeout(timer); resolve(); });
     });
+  }
+
+  async function callPublication(name, data) {
+    if (!services.functionsSdk || !services.functions) throw publicationError('unavailable', 'Publishing is not available on this page.');
+    try {
+      const response = await services.functionsSdk.httpsCallable(services.functions, name, {timeout: 70_000})(data);
+      return response.data;
+    } catch (error) {
+      const code = String(error?.code || '').replace(/^functions\//, '');
+      if (['aborted', 'failed-precondition', 'invalid-argument', 'not-found', 'permission-denied', 'unauthenticated'].includes(code)) throw publicationError(code, error.message, error.details);
+      // No answer (offline, timeout, server error): the outcome is unknown. Repeating the same request is safe.
+      throw publicationError('unconfirmed', 'The publication could not be confirmed (no connection?). Students still see the last confirmed version unless it finished: press the button again to retry safely, or reload to check.', null, error);
+    }
   }
 
   return {
@@ -143,6 +164,22 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
         return snap.exists() ? snap.data() : null;
       } catch { return null; }
     },
+
+    // Publication history, newest first (teachers only; the rules deny students).
+    async listPublications(historyChartId = chartId) {
+      try {
+        const snapshot = await fs.getDocs(fs.collection(db, 'pinyinPublications'));
+        return snapshot.docs.map(docSnap => docSnap.data()).filter(entry => entry.chartId === historyChartId).map(entry => ({
+          revision: entry.revision, action: entry.action, sourceRevision: entry.sourceRevision ?? null, previousRevision: entry.previousRevision ?? null,
+          publishedBy: entry.publishedBy, changedSlots: entry.changedSlots || [],
+          publishedAt: entry.publishedAt?.toDate ? entry.publishedAt.toDate().toISOString() : null
+        })).sort((a, b) => b.revision - a.revision);
+      } catch (error) { throw cloudError('load-failed', error); }
+    },
+
+    // Trusted publication (Functions). `slots` maps slotId → this teacher's own draft versionId.
+    publish({expectedRevision, slots, requestId}) { return callPublication('publishPinyinChart', {chartId, expectedRevision, slots, requestId}); },
+    restore({fromRevision, expectedRevision, requestId}) { return callPublication('restorePinyinPublication', {chartId, fromRevision, expectedRevision, requestId}); },
 
     close() { pending.clear(); }
   };

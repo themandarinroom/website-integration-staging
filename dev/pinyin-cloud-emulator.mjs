@@ -1,4 +1,6 @@
-// LOCAL EMULATOR REVIEW of Phase D2 cloud drafts (not in dist/, never deployed).
+// LOCAL EMULATOR REVIEW of Phase D2 cloud drafts and Phase D3 Review & Publish (not in dist/, never deployed).
+// D3: also connects the local Functions emulator (publishPinyinChart, restorePinyinPublication), when it is running
+// (config docs/proposals/pinyin-phase-d/firebase.d3-emulator.json).
 // Real Firebase Web SDK 12.16.0 + the real recorder UI + cloud-draft-store.mjs, against the local Auth/Firestore/Storage
 // emulators of the demo-pinyin project, which run the PROPOSED rules (docs/proposals/pinyin-phase-d/).
 // Start: firebase emulators:exec / emulators:start --only auth,firestore,storage --project demo-pinyin \
@@ -9,14 +11,16 @@ import {createCloudDraftStore} from '../dist/pinyin-recorder/cloud-draft-store.m
 import {createPreviewPlayer} from '../dist/pinyin-recorder/recorder-session.mjs';
 
 const V = '12.16.0';
-const [appSdk, authSdk, firestoreSdk, storageSdk] = await Promise.all(['app', 'auth', 'firestore', 'storage'].map(m => import(`https://www.gstatic.com/firebasejs/${V}/firebase-${m}.js`)));
+const [appSdk, authSdk, firestoreSdk, storageSdk, functionsSdk] = await Promise.all(['app', 'auth', 'firestore', 'storage', 'functions'].map(m => import(`https://www.gstatic.com/firebasejs/${V}/firebase-${m}.js`)));
 const app = appSdk.initializeApp({apiKey: 'demo-key', authDomain: 'demo-pinyin.firebaseapp.com', projectId: 'demo-pinyin', storageBucket: 'demo-pinyin.appspot.com'});
 const auth = authSdk.getAuth(app), db = firestoreSdk.getFirestore(app), storage = storageSdk.getStorage(app);
 authSdk.connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings: true});
 firestoreSdk.connectFirestoreEmulator(db, '127.0.0.1', 8095);
 storageSdk.connectStorageEmulator(storage, '127.0.0.1', 9195);
+const functions = functionsSdk.getFunctions(app, 'australia-southeast1');
+functionsSdk.connectFunctionsEmulator(functions, '127.0.0.1', 5001);
 storage.maxUploadRetryTime = 4000;   // fail fast in tests (default is minutes)
-const services = {app, auth, db, storage, authSdk, firestoreSdk, storageSdk};
+const services = {app, auth, db, storage, authSdk, firestoreSdk, storageSdk, functions, functionsSdk};
 
 const TEACHERS = {a: {sub: 'teacher-a', email: 'teacher-a@example.test'}, b: {sub: 'teacher-b', email: 'teacher-b@example.test'}};
 const signInAs = t => authSdk.signInWithCredential(auth, authSdk.GoogleAuthProvider.credential(JSON.stringify({...t, email_verified: true})));

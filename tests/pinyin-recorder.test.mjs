@@ -327,7 +327,11 @@ test('authentication boundary: the microphone is reachable only after authorised
   for (const f of recorderFiles.filter(f => f.endsWith('.mjs') && f !== 'cloud-draft-store.mjs')) assert(!/\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction|uploadBytes|uploadBytesResumable|getStorage|deleteObject|getDownloadURL)\b/.test(code(`dist/pinyin-recorder/${f}`)), `${f}: no Firebase writes or Storage`);
   const cloud = code('dist/pinyin-recorder/cloud-draft-store.mjs');
   assert(!/\b(deleteObject|getDownloadURL|updateDoc|runTransaction)\b/.test(cloud), 'the cloud store never deletes objects or creates download URLs');
-  assert(!/'pinyinPublished'[^)]*\)\s*,\s*\{|batch\.set\(fs\.doc\(db, 'pinyinPublished|pinyinPublications/.test(cloud.replace(/fs\.getDoc\(fs\.doc\(db, 'pinyinPublished', publishedChartId\)\)/, '')), 'the published chart is read-only here');
+  // Phase D3: the store READS the published chart and its history; only the trusted callables write them.
+  const publicationRefs = cloud.match(/fs\.\w+\(fs\.(?:doc|collection)\(db, 'pinyinPubli\w+'/g) || [];
+  assert.deepEqual(publicationRefs, ["fs.getDoc(fs.doc(db, 'pinyinPublished'", "fs.getDocs(fs.collection(db, 'pinyinPublications'"], 'the published chart and history are read-only here');
+  assert(!/(?:set|add|update|delete)Doc\([^)]*pinyinPubli|batch\.\w+\([^)]*pinyinPubli/.test(cloud), 'no client write to pinyinPublished or pinyinPublications');
+  assert.match(cloud, /httpsCallable\(services\.functions, name/, 'publishing goes through the trusted callables');
 });
 
 test('student pages stay microphone-free and unchanged from the accepted Phase B files', () => {
