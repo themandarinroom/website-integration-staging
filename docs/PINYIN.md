@@ -23,7 +23,7 @@
 | 6 Dec 2026 | Phase D3 (local): Review & Publish, publication history, rollback | website: `review-model.mjs`, `review-ui.mjs`; Functions: Vocabulary Library branch `claude/pinyin-functions` (`functions-pinyin/`, codebase `pinyin`) | Local only: website 201 tests; Functions 21 unit + **32 emulator** checks; **Review & Publish browser 27/27** (emulators); D2 regressions rules 6/6, cloud 17/17, local 41/41. Nothing deployed, nothing published. Design: `docs/proposals/pinyin-phase-d/PHASE-D3-PUBLICATION.md` |
 | 6 Dec 2026 | **Phase D3: owner's formal Staging deployment approval** | D3.4a Functions + IAM, D3.4b preview `pinyin-publish` + CORS + Auth, test-data Option A (dedicated test teacher account on the shared Staging chart), requirements S1–S6 | Approved; Production, push/merge, rules changes, owner-recording publication, migration and Phase E excluded |
 | **6 Dec 2026** | **Phase D3: STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE** | Functions VL `claude/pinyin-functions` `8585520` (revisions `publishpinyinchart-00001-xik`, `restorepinyinpublication-00001-jat`, `strippinyinuploadtoken-00001-nuc`); website `3858844` on channel **`pinyin-publish`** (expires 20 Dec 2026) | Developer checks A01–A03, A05–A16 PASS on real Staging (synthetic audio; Staging chart now r7). A04, A17 (save) and A18 (iPad 9) PENDING OWNER TEST (§6A) |
-| **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). iPad 9 Review & Publish visibility unresolved; iPad 9 direct publication unverified. D3.6 refinement: local only (§6A.3) |
+| **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). Missing iPad Review & Publish: the iPad was on the D2.8 URL (owner screenshot); the D3 page on the iPad and iPad publication are still unverified. D3.6 refinement: local only (§6A.3) |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -386,14 +386,18 @@ Recorded exactly as the owner submitted them:
 | D2.8 compatibility after the shared backend deployment | **Verified** |
 | Cross-device playback (iPad recording on MacBook) | **Verified** |
 | Owner restore of a historical revision | **Verified** (r8 = restore of r6) |
-| iPad 9 Review & Publish visibility | **Unresolved** (§6A.3) |
+| iPad 9 Review & Publish visibility | **Cause found** (the iPad was on the D2.8 page, §6A.3); the D3 page on the iPad is still untested |
 | iPad 9 direct publication | **Unverified** |
 | Mac Safari recording | **Unverified** |
 | iPad 7 | **Deferred to Phase E** |
 
 ### 6A.3 D3.6 refinement (local; nothing redeployed)
 
-**Review & Publish on iPad 9: investigated, cause not established.** Evidence:
+**Review & Publish on iPad 9: ROOT CAUSE CONFIRMED (owner screenshot, 6 Dec 2026, 21:12).** The iPad 9 Safari tab was on **`the-mandarin-room-staging--pinyin-recorder-kwprkuiv.web.app`**, the D2.8 preview (`75d07d0`), which has no Review & Publish. The MacBook Chrome screenshot of `pinyin-publish` shows the switch. **This is not a device restriction or a UI defect, and no code change is needed.**
+- **Consequence for the record:** the owner's B1/B2 (Save & Next, playback after reload) ran on the **D2.8 page**. The iPad recording verification stands, because both builds save drafts identically. However, the **D3 preview has not been opened on the iPad 9**: iPad 9 Review & Publish, publication and restore remain **unverified** (§6A.4).
+- Evidence: `outputs/pinyin-phase-d3/final-refinement/screenshots/owner-ipad9-safari-pinyin-recorder-d28-url.webp` and `owner-macbook-chrome-pinyin-publish-d3.webp`.
+
+Evidence gathered before the screenshot:
 1. **No restriction in the code.**
    - The Record / Review & Publish switch has no device, size, touch or browser condition.
    - It is shown for every signed-in teacher with a cloud store (`recorder-ui.mjs`, `startSession`), in the same step that loads the drafts.
@@ -407,7 +411,7 @@ Recorded exactly as the owner submitted them:
    - Both are `…/pinyin-recorder.html` and look alike; only the D3 build (`pinyin-publish`) has the switch.
    - The iPad had used the D2.8 page just before the D3 tests.
    - The data cannot show which page the iPad's B1/B2 saves came from: both builds save drafts identically.
-4. **Leading hypothesis (unconfirmed):** the iPad tab for the B tests was showing the D2.8 page.
+4. **Leading hypothesis, now confirmed by the owner's screenshot:** the iPad tab for the B tests was showing the D2.8 page.
    - The alternative is a WebKit-only failure that the code does not explain.
    - No local WebKit engine was available to test.
    - It can be settled by one owner check on the iPad (§6A.4).
