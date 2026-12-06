@@ -1,6 +1,6 @@
 # Pinyin v0.1 — Staging-to-Production audio migration proposal
 
-**Status: PROPOSAL** (6 Dec 2026). Nothing has been migrated or executed. The complete backup and restore system remains Phase G.
+**Status: OWNER DECIDED (6 Dec 2026): §1 adopted.** The final 46 clips will be recorded directly in Production, after a separately approved Production release. §2 is kept for reference only: not built, not to be built unless separately requested. Nothing has been migrated or executed. The complete backup and restore system remains Phase G.
 
 ## 1. Recommendation: record the final 46 clips in Production
 

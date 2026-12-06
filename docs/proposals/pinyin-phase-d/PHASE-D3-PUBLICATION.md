@@ -1,6 +1,6 @@
 # Pinyin v0.1 — Phase D3: Publishing, Version History and Rollback
 
-**Status: implemented and tested locally (6 Dec 2026).** Nothing is deployed. No Staging recording has been published.
+**Status: deployed to Staging, awaiting owner acceptance (6 Dec 2026).** Functions `8585520` (codebase `pinyin`) and preview `pinyin-publish` (website `3858844`). Only synthetic test audio from a dedicated test teacher account has been published on Staging (r1–r7). Production is unchanged. See `docs/PINYIN.md` §6A.1.
 
 **Code**
 - Website (this repository): `dist/pinyin-recorder/review-model.mjs`, `review-ui.mjs`, plus changes to the cloud store, session, UI and app.

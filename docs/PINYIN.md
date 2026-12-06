@@ -21,6 +21,8 @@
 | 6 Dec 2026 | **Phase D2: OWNER ACCEPTED** | `641417b` | D2.7 physical acceptance: 7 PASS, 0 FAIL, 2 N/A (§1.4) |
 | 6 Dec 2026 | **Phase D2.8: OWNER ACCEPTED** (iPad 9 Safari cloud recording) | fix `75d07d0` (D3 branch: `ea86a0d`); preview `pinyin-recorder` | Save FAIL on `641417b`, then Save, iPad playback and MacBook playback PASS on `75d07d0`. iPad 9 Safari verified. Mac Safari unverified. Closed (§1.5) |
 | 6 Dec 2026 | Phase D3 (local): Review & Publish, publication history, rollback | website: `review-model.mjs`, `review-ui.mjs`; Functions: Vocabulary Library branch `claude/pinyin-functions` (`functions-pinyin/`, codebase `pinyin`) | Local only: website 201 tests; Functions 21 unit + **32 emulator** checks; **Review & Publish browser 27/27** (emulators); D2 regressions rules 6/6, cloud 17/17, local 41/41. Nothing deployed, nothing published. Design: `docs/proposals/pinyin-phase-d/PHASE-D3-PUBLICATION.md` |
+| 6 Dec 2026 | **Phase D3: owner's formal Staging deployment approval** | D3.4a Functions + IAM, D3.4b preview `pinyin-publish` + CORS + Auth, test-data Option A (dedicated test teacher account on the shared Staging chart), requirements S1–S6 | Approved; Production, push/merge, rules changes, owner-recording publication, migration and Phase E excluded |
+| **6 Dec 2026** | **Phase D3: STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE** | Functions VL `claude/pinyin-functions` `8585520` (revisions `publishpinyinchart-00001-xik`, `restorepinyinpublication-00001-jat`, `strippinyinuploadtoken-00001-nuc`); website `3858844` on channel **`pinyin-publish`** (expires 20 Dec 2026) | Developer checks A01–A03, A05–A16 PASS on real Staging (synthetic audio; Staging chart now r7). A04, A17 (save) and A18 (iPad 9) PENDING OWNER TEST (§6A) |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -272,7 +274,7 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - Rollback republishes an earlier history revision.
 - Rules changes (based on the live rulesets) and the Hosting header change need separate approval.
 
-## 6A. Phase D3: Review & Publish (local, not deployed)
+## 6A. Phase D3: Review & Publish (Staging deployed, awaiting owner acceptance)
 
 - **Page:** Pinyin Management gets a **Record / Review & Publish** switch (cloud drafts only). The recording workspace and Save & Next are unchanged.
 - **Review shows:**
@@ -287,7 +289,10 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - **Trusted operations:** `publishPinyinChart` and `restorePinyinPublication` (Functions, codebase `pinyin`). The browser never writes the published chart or its history (tests enforce this).
 - **Confirmations:** Publish and Restore each need an explicit confirmation. A restore publishes an earlier revision again as a new revision. Nothing is deleted. Drafts are unchanged.
 - **Firebase:** no rules change. The Functions deploy, the CSP for this page (`cloudfunctions`, published audio) and a D3 Staging preview need owner approval.
-- **Final recordings:** recording them directly in Production is recommended (`docs/proposals/pinyin-phase-d/PHASE-D3-MIGRATION-PROPOSAL.md`).
+- **Final recordings: OWNER DECIDED (6 Dec 2026).** The final 46 teaching clips will be recorded **directly in Production**, after a later, separately approved Production release.
+  - This is not permission to deploy to Production now.
+  - Staging drafts are not migrated, no migration script is built, and the owner is not asked to record the final clips on Staging.
+  - The fallback design stays in `docs/proposals/pinyin-phase-d/PHASE-D3-MIGRATION-PROPOSAL.md` for reference only.
 - **OWNER APPROVED (6 Dec 2026): independent preview channel.** D3 is tested on a new Staging preview channel, `pinyin-publish`. Redeploying `pinyin-recorder` is not an option.
   - The `pinyin-recorder` channel and its accepted D2.8 build `75d07d0` stay untouched.
   - The new origin is added to the Staging bucket CORS and to the Auth authorized domains after the channel is created, before any sign-in or audio test. All existing origins and domains are kept.
@@ -296,11 +301,52 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
     - drafts are isolated by using a dedicated test teacher account, because the server publishes only the caller's own drafts;
     - the published chart `pinyinPublished/initials` and its history are one per project, so a Staging test publication becomes Staging's permanent Initials history;
     - a Staging test publication is shown to no student page (none reads `pinyinPublished` before Phase E), but it is **publicly readable** by document ID or audio link (the rules allow anyone to `get` it; audio links are public token URLs). On Staging builds `INITIALS_CHART_AVAILABLE` is `true`, so that flag does not hide it there;
-    - the options are A (shared Staging chart), B (separate test chart; needs code and rules changes) and C (no Staging publication); this choice is pending.
+    - the options were A (shared Staging chart), B (separate test chart; needs code and rules changes) and C (no Staging publication); the owner chose **A** on 6 Dec 2026.
   - **D2.8 compatibility:** the `75d07d0` build passed its tests on the emulators with the new functions running (17/17 and 7/7). The token stripping it does to D2.8 drafts is harmless, because playback uses `getBlob`; this is confirmed on Staging by D3.4c.
   - Hosting and backend rollback are separate procedures.
   - This decision covers **only the channel choice**. The deployment, the configuration changes, Functions, push and any publication each still need approval.
   - Details: `outputs/pinyin-phase-d3/PREDEPLOY-REVIEW.md`.
+
+### 6A.1 Staging deployment (6 Dec 2026): STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE
+
+**Deployed to Staging only, under the owner's formal approval of 6 Dec 2026:**
+- **Functions:** codebase `pinyin` from VL `claude/pinyin-functions` `8585520`. Cloud Run revisions:
+  - `publishpinyinchart-00001-xik`;
+  - `restorepinyinpublication-00001-jat`;
+  - `strippinyinuploadtoken-00001-nuc`.
+- **IAM:** 6 standard bindings added by the CLI for the first Eventarc Storage trigger:
+  - `eventarc.eventReceiver` and `run.invoker` → the compute service account;
+  - `eventarc.serviceAgent`, `pubsub.serviceAgent` and `iam.serviceAccountTokenCreator` → the service agents;
+  - `pubsub.publisher` → the Storage agent.
+  
+  Nothing was broadened. The compute service account's pre-existing Editor role is recorded as future least-privilege work.
+- **Preview:** `https://the-mandarin-room-staging--pinyin-publish-m3van7yk.web.app` (website `3858844`, header set A; expires 20 Dec 2026). The bucket CORS and the Auth domains gained this origin only.
+- **Unchanged:**
+  - rules;
+  - the 23 existing Functions;
+  - the `pinyin-recorder` (D2.8) channel;
+  - all of Production.
+
+**Developer acceptance**
+- Run on real Staging with a dedicated test teacher account and synthetic WebM/Opus tones; no owner recording was used.
+- PASS: A01–A03, A05–A16.
+  - Publication: r1 first publication; r2 single-slot replacement with the other 45 URLs unchanged; r3 restore of r1, with history kept.
+  - Requests: a repeated request ID gives no duplicate; stale and concurrent publications are aborted; the losing call's token is revoked.
+  - S6 lost response: the commit is confirmed by `requestId` and the retry is idempotent.
+  - Real-cloud token checks: draft upload tokens are removed; each published object has exactly 1 token; anonymous and non-owner draft reads are denied.
+  - Isolation: the owner's 18 drafts are unchanged.
+- The Staging chart is now **r7**, all synthetic test content. The owner's next publication is r8.
+- **PENDING OWNER TEST:**
+  - A04: Record, Save and Save & Next with a real microphone;
+  - A17: saving on the D2.8 preview;
+  - A18: the iPad 9 regression (S5).
+
+**Device records**
+- MacBook Chrome and iPad 9 Safari: verified up to D2.8; D3 is pending the owner tests.
+- Mac Safari recording: unverified.
+- iPad 7: Phase E.
+
+Report, owner checklist and incremental rollback: `outputs/pinyin-phase-d3/staging-deployment/D3-STAGING-REPORT.md`.
 
 ## 7. Testing and local review
 
