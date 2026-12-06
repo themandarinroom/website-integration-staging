@@ -133,7 +133,8 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
 - Tests:
   - `tests/pinyin-safari-mime.test.mjs` (12; 9 of them fail on the old code);
   - `tests/browser/pinyin-safari-mime.emulator-browser.mjs` (real SDK, local emulators, exact copy of the live Staging rules, genuine WebKit-recorded bytes).
-- **Still needed (each needs approval):** redeploy the `pinyin-recorder` preview, then re-test Save on the iPad 9, and optionally on Mac Safari.
+- **Preview redeployed (owner approved, 6 Dec 2026):** `pinyin-recorder` runs `dist/` of `75d07d0` (expires 20 Dec 2026). Only `cloud-draft-store.mjs` changed; 71/71 served files are byte-identical; headers, rules and other channels are unchanged.
+- **Still needed:** the owner re-tests Save on the iPad 9, and optionally on Mac Safari.
 
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 
