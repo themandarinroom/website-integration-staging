@@ -123,7 +123,17 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
 
 **Evidence:** workspace `outputs/pinyin-phase-d2/ipad9-investigation/`.
 
-**Proposed fix:** awaiting owner approval (see that report).
+**Fix (owner approved "fix locally", 6 Dec 2026; local only, NOT deployed):**
+- Branch `claude/pinyin-d2-safari-mime` (based on `e259ecc`).
+- `cloud-draft-store.mjs` stores every take with the canonical type `audio/webm;codecs=opus`, both as the Storage `contentType` and as the Firestore `mimeType`. This happens only after the bytes are verified as WebM/Opus. The browser's own label is no longer sent.
+  - No rules change. No new formats. An MP4 labelled as WebM is still refused before upload.
+- Clearer errors:
+  - a refused upload or save now says **"permission"** instead of "check the connection";
+  - every cloud error message ends with the Firebase code in brackets (e.g. `[storage/unauthorized]`), so a device problem can be reported from the screen.
+- Tests:
+  - `tests/pinyin-safari-mime.test.mjs` (12; 9 of them fail on the old code);
+  - `tests/browser/pinyin-safari-mime.emulator-browser.mjs` (real SDK, local emulators, exact copy of the live Staging rules, genuine WebKit-recorded bytes).
+- **Still needed (each needs approval):** redeploy the `pinyin-recorder` preview, then re-test Save on the iPad 9, and optionally on Mac Safari.
 
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 

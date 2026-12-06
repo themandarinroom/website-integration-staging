@@ -14,7 +14,13 @@
 // A failed save keeps the take; a retry with the same take reuses its versionId, skips the upload when the object
 // already exists, and skips the version record when it already exists. Draft audio is read with the rules-enforced
 // SDK (getBlob), never through a stored download URL. Nothing here deletes Storage objects or version records.
-import {inspectBlob, MAX_TAKE_BYTES} from './browser-recorder.mjs';
+import {inspectBlob, MAX_TAKE_BYTES, REQUIRED_MIME_TYPE} from './browser-recorder.mjs';
+
+// Every stored take carries ONE canonical type. Browsers spell the same WebM/Opus format differently: Chrome reports
+// 'audio/webm;codecs=opus', Safari 18.4+ (WebKit) 'audio/webm; codecs=opus' (with a space), which the strict Storage
+// and Firestore rules refuse (iPad 9 finding, D2.8, 6 Dec 2026). The bytes are verified as WebM/Opus before upload, so
+// the canonical spelling truthfully describes the recording. No other format is ever stored.
+export const STORED_MIME_TYPE = REQUIRED_MIME_TYPE;
 
 export const UPLOAD_TIMEOUT_MS = 60_000;
 // Drafts must never be cached by the browser: on a shared computer another teacher's request for the same URL could be
@@ -29,13 +35,18 @@ export function cloudError(code, cause) {
     'wrong-format': 'This recording is not WebM/Opus audio, so it was not saved. Please record in Google Chrome.',
     'too-large': 'The recording is too large to save.',
     'upload-failed': 'The recording could not be uploaded. It is still here: check the connection and press Save to try again.',
+    'upload-refused': 'Firebase refused the upload (permission). The recording is still here. Check that you are signed in with an authorised teacher account, then press Save to try again.',
+    'save-refused': 'Firebase refused to save the draft (permission). The recording is still here. Check that you are signed in with an authorised teacher account, then press Save to try again.',
     'upload-timeout': 'The upload took too long. The recording is still here: press Save to try again.',
     'save-failed': 'The recording was uploaded but its draft could not be saved. It is still here: press Save to try again.',
     'load-failed': 'Your cloud drafts could not be loaded. Check the connection and reload the page.',
     'audio-failed': 'The saved recording could not be loaded for preview.',
     'offline': 'Saving did not complete (no connection?). The recording is still here: press Save to try again.'
   };
-  return Object.assign(new Error(messages[code] || messages['save-failed']), {code, cause});
+  // The Firebase error code is shown in brackets, so a problem on a device without developer tools can be reported from
+  // the screen (e.g. "[storage/unauthorized]").
+  const detail = typeof cause?.code === 'string' && /^[a-z][a-z0-9/-]{2,60}$/.test(cause.code) ? ` [${cause.code}]` : '';
+  return Object.assign(new Error((messages[code] || messages['save-failed']) + detail), {code, cause});
 }
 
 export function publicationError(code, message, details = null, cause) {
@@ -77,7 +88,7 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
       const timer = setTimeout(() => { task.cancel(); reject(cloudError('upload-timeout')); }, uploadTimeoutMs);
       task.on('state_changed',
         snapshot => onProgress(snapshot.totalBytes ? Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100) : 0),
-        error => { clearTimeout(timer); reject(error?.code === 'storage/canceled' ? cloudError('upload-timeout', error) : cloudError('upload-failed', error)); },
+        error => { clearTimeout(timer); reject(error?.code === 'storage/canceled' ? cloudError('upload-timeout', error) : cloudError(error?.code === 'storage/unauthorized' ? 'upload-refused' : 'upload-failed', error)); },
         () => { clearTimeout(timer); resolve(); });
     });
   }
@@ -131,14 +142,14 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
       }
       if (!p.uploaded) {
         await upload(ref, blob, {
-          contentType: blob.type, cacheControl: DRAFT_CACHE_CONTROL,
+          contentType: STORED_MIME_TYPE, cacheControl: DRAFT_CACHE_CONTROL,
           customMetadata: {ownerUid: uid, slotId, versionId: p.versionId, durationMs: String(durationMs), container: 'webm', codec: 'opus', recorder: RECORDER_ID}
         }, onProgress);
         p.uploaded = true;
       }
 
       // 2. One batch: the immutable version record (unless a retry already wrote it) and the draft pointer.
-      const common = {schemaVersion: 1, chartId, slotId, storagePath: path, mimeType: blob.type, container: 'webm', codec: 'opus', sizeBytes: blob.size, durationMs};
+      const common = {schemaVersion: 1, chartId, slotId, storagePath: path, mimeType: STORED_MIME_TYPE, container: 'webm', codec: 'opus', sizeBytes: blob.size, durationMs};
       try {
         const versionRef = fs.doc(db, 'pinyinAudioVersions', p.versionId);
         if (!p.versionWritten && retry) p.versionWritten = (await withTimeout(fs.getDoc(versionRef), operationTimeoutMs, 'offline')).exists();
@@ -146,7 +157,7 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
         if (!p.versionWritten) batch.set(versionRef, {...common, versionId: p.versionId, ownerUid: uid, createdAt: fs.serverTimestamp()});
         batch.set(draftRef(slotId), {...common, versionId: p.versionId, contentVersion, ownerUid: uid, updatedAt: fs.serverTimestamp()});
         await withTimeout(batch.commit(), operationTimeoutMs, 'offline');
-      } catch (error) { throw error?.code === 'offline' ? error : cloudError('save-failed', error); }
+      } catch (error) { throw error?.code === 'offline' ? error : cloudError(error?.code === 'permission-denied' ? 'save-refused' : 'save-failed', error); }
       pending.delete(slotId);
       return {...metaFrom({...common, versionId: p.versionId}, slotId), recordedAt: new Date(now()).toISOString()};
     },
