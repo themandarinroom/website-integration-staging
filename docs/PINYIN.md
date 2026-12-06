@@ -288,11 +288,15 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - **Confirmations:** Publish and Restore each need an explicit confirmation. A restore publishes an earlier revision again as a new revision. Nothing is deleted. Drafts are unchanged.
 - **Firebase:** no rules change. The Functions deploy, the CSP for this page (`cloudfunctions`, published audio) and a D3 Staging preview need owner approval.
 - **Final recordings:** recording them directly in Production is recommended (`docs/proposals/pinyin-phase-d/PHASE-D3-MIGRATION-PROPOSAL.md`).
-- **Owner decision (6 Dec 2026): independent preview channel.** D3 is tested on a new Staging preview channel, `pinyin-publish`.
+- **OWNER APPROVED (6 Dec 2026): independent preview channel.** D3 is tested on a new Staging preview channel, `pinyin-publish`. Redeploying `pinyin-recorder` is not an option.
   - The `pinyin-recorder` channel and its accepted D2.8 build `75d07d0` stay untouched.
   - The new origin is added to the Staging bucket CORS and to the Auth authorized domains after the channel is created, before any sign-in or audio test. All existing origins and domains are kept.
   - A channel deploy with the Firebase CLI also removes the Auth domains of channels that no longer exist; any such removal is restored.
-  - D3 test data uses a dedicated test teacher account.
+  - **Test-data isolation:**
+    - drafts are isolated by using a dedicated test teacher account, because the server publishes only the caller's own drafts;
+    - the published chart `pinyinPublished/initials` and its history are one per project, so a Staging test publication becomes Staging's permanent Initials history;
+    - the options are A (shared Staging chart), B (separate test chart; needs code and rules changes) and C (no Staging publication); this choice is pending.
+  - **D2.8 compatibility:** the `75d07d0` build passed its tests on the emulators with the new functions running (17/17 and 7/7). The token stripping it does to D2.8 drafts is harmless, because playback uses `getBlob`; this is confirmed on Staging by D3.4c.
   - Hosting and backend rollback are separate procedures.
   - This decision covers **only the channel choice**. The deployment, the configuration changes, Functions, push and any publication each still need approval.
   - Details: `outputs/pinyin-phase-d3/PREDEPLOY-REVIEW.md`.
