@@ -24,6 +24,7 @@
 | 6 Dec 2026 | **Phase D3: owner's formal Staging deployment approval** | D3.4a Functions + IAM, D3.4b preview `pinyin-publish` + CORS + Auth, test-data Option A (dedicated test teacher account on the shared Staging chart), requirements S1–S6 | Approved; Production, push/merge, rules changes, owner-recording publication, migration and Phase E excluded |
 | **6 Dec 2026** | **Phase D3: STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE** | Functions VL `claude/pinyin-functions` `8585520` (revisions `publishpinyinchart-00001-xik`, `restorepinyinpublication-00001-jat`, `strippinyinuploadtoken-00001-nuc`); website `3858844` on channel **`pinyin-publish`** (expires 20 Dec 2026) | Developer checks A01–A03, A05–A16 PASS on real Staging (synthetic audio; Staging chart now r7). A04, A17 (save) and A18 (iPad 9) PENDING OWNER TEST (§6A) |
 | **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). Missing iPad Review & Publish: the iPad was on the D2.8 URL (owner screenshot); the D3 page on the iPad and iPad publication are still unverified. D3.6 refinement: local only (§6A.3) |
+| 6 Dec 2026 | Phase D3.6: `pinyin-publish` redeployed (owner approved) | `dist/` of **`d51dcbf`** (wording only), Hosting version `a053e725182db314`, header set A, same URL; expires 20 Dec 2026 21:17 | 73/73 served files identical. `pinyin-recorder` (D2.8) unchanged 71/71. CLI pruned one stale Auth domain (expired `homepage-redesign` channel), restored. CORS, Functions, IAM, rules and Production unchanged. Live: "Active publication: r8", slot labels Published / Cloud draft |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -458,7 +459,7 @@ Only the open items. The nine passed checks are not repeated.
    - Signed in as the test account, check whether the **Record** and **Review & Publish** buttons appear under the yellow "Cloud drafts" note.
 2. **If they appear:** open Review & Publish, publish the waiting iPad drafts (the next revision is **r9**), then play one of them under "Published" on the MacBook. This settles B3, B4 and B5.
 3. **If they do not appear on that exact URL:** take a screenshot of the whole screen, including the address bar. That would be a WebKit defect to investigate before closeout.
-4. **After a redeploy of the D3.6 build** (needs approval): check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
+4. **The D3.6 build is deployed (6 Dec, 21:17):** check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
 
 ## 7. Testing and local review
 
