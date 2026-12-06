@@ -295,6 +295,7 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
   - **Test-data isolation:**
     - drafts are isolated by using a dedicated test teacher account, because the server publishes only the caller's own drafts;
     - the published chart `pinyinPublished/initials` and its history are one per project, so a Staging test publication becomes Staging's permanent Initials history;
+    - a Staging test publication is shown to no student page (none reads `pinyinPublished` before Phase E), but it is **publicly readable** by document ID or audio link (the rules allow anyone to `get` it; audio links are public token URLs). On Staging builds `INITIALS_CHART_AVAILABLE` is `true`, so that flag does not hide it there;
     - the options are A (shared Staging chart), B (separate test chart; needs code and rules changes) and C (no Staging publication); this choice is pending.
   - **D2.8 compatibility:** the `75d07d0` build passed its tests on the emulators with the new functions running (17/17 and 7/7). The token stripping it does to D2.8 drafts is harmless, because playback uses `getBlob`; this is confirmed on Staging by D3.4c.
   - Hosting and backend rollback are separate procedures.
