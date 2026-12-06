@@ -17,6 +17,8 @@
 | 4 Dec 2026 | Phase D1: architecture, data model and security design | `docs/proposals/pinyin-phase-d/` | Proposal only; emulator rules check 6/6 (demo project); nothing deployed. **D2 needs owner approval** |
 | 4 Dec 2026 | Phase D2 (local): WebM/Opus enforcement + cloud drafts | `dist/pinyin-recorder/cloud-draft-store.mjs`; recorder page uses private cloud drafts | Local only. 190 unit tests; emulator rules 6/6; **end-to-end against local emulators 17/17** (real SDK, proposed rules, demo project); local regression 41/41. Nothing deployed. **Staging (rules, CORS, preview) needs approval** |
 | 4 Dec 2026 | Phase D2.5: Pinyin rules + bucket CORS on **Staging** | Firestore `2d2bab3b`, Storage `0de770e6` (appended to the live `461278e1` / `c3f4007d`); CORS GET for the `pinyin-recorder` preview origin | Owner approved. Live sources equal `docs/proposals/pinyin-phase-d/staging-deployed/`. Production rules unchanged. No Pinyin data written. D2.6 preview next (needs approval) |
+| 4 Dec 2026 | Phase D2.6: Staging preview with cloud drafts | `dist/` of `641417b` on channel **`pinyin-recorder`** (same URL; expires 18 Dec 2026), header **set A** | Owner approved. 71/71 served files byte-identical; only this channel changed; the Phase C `/__audio-test/` removed |
+| 6 Dec 2026 | **Phase D2: OWNER ACCEPTED** | `641417b` | D2.7 physical acceptance: 7 PASS, 0 FAIL, 2 N/A (§1.4) |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -72,6 +74,32 @@ The owner accepted Phase C and approved proceeding to Phase D, **without** the i
 The accepted student chart is the visual and functional baseline. Its files (`dist/pinyin/*`) are pinned by SHA-256 in `tests/pinyin-recorder.test.mjs`. Any change to them needs an explicit owner decision.
 
 Nothing Pinyin-related has been released to Production. The Production build keeps both gates closed (§4).
+
+### 1.4 Phase D2: OWNER ACCEPTED (6 Dec 2026)
+
+**Accepted implementation:** `641417b`. **Environment:** the isolated `pinyin-recorder` Staging preview (header set A; Staging rules Firestore `2d2bab3b`, Storage `0de770e6`).
+
+| D2.7 test | Result |
+|---|---|
+| 1. Teacher sign-in | PASS |
+| 2. Recording and cloud upload | PASS |
+| 3. Saved cloud audio playback | PASS |
+| 4. Reload recovery | PASS |
+| 5. Cross-device synchronisation | PASS |
+| 6. Offline failure recovery and retry | PASS |
+| 7. Second-teacher account isolation | **N/A** (not tested physically; covered only by the automated emulator check) |
+| 8. Remove draft | PASS |
+| 9. Optional Safari protection | **N/A** (not tested physically; covered only by unit tests) |
+
+**Summary:** 7 PASS, 0 FAIL, 2 N/A. The two N/A items are **not** passes.
+
+**Evidence kept:**
+- automated tests at acceptance: 190/190;
+- rules emulator 6/6; cloud end-to-end emulator 17/17; local browser regression 41/41;
+- deployment manifest verification: 71/71 byte-identical;
+- reports: workspace `outputs/pinyin-phase-d2/REPORT.md`.
+
+The owner's drafts on Staging are real teacher data. They are **not** published or migrated without explicit approval.
 
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 
