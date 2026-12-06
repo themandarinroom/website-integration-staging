@@ -113,7 +113,7 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
 | Playback of existing cloud recordings | PASS |
 | Recording with the iPad microphone | PASS |
 | Local preview of the iPad take | PASS |
-| **Save (upload) of the iPad take** | **FAIL** |
+| **Save (upload) of the iPad take** | **FAIL** on `641417b`; **PASS** after the fix (`75d07d0`, owner re-test 6 Dec 2026) |
 
 **Root cause (investigation D2.8; no code changed):**
 - Safari (WebKit, version 18.4 and later) really does record WebM/Opus: `isTypeSupported('audio/webm;codecs=opus')` is true, and the bytes pass the WebM + Opus check.
@@ -134,7 +134,9 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
   - `tests/pinyin-safari-mime.test.mjs` (12; 9 of them fail on the old code);
   - `tests/browser/pinyin-safari-mime.emulator-browser.mjs` (real SDK, local emulators, exact copy of the live Staging rules, genuine WebKit-recorded bytes).
 - **Preview redeployed (owner approved, 6 Dec 2026):** `pinyin-recorder` runs `dist/` of `75d07d0` (expires 20 Dec 2026). Only `cloud-draft-store.mjs` changed; 71/71 served files are byte-identical; headers, rules and other channels are unchanged.
-- **Still needed:** the owner re-tests Save on the iPad 9, and optionally on Mac Safari.
+- **Owner re-test, iPad 9 Safari (6 Dec 2026): Save PASS.** The owner reported that saving now works on the `75d07d0` preview.
+  - Not reported separately (not marked PASS): playing the iPad take back on the iPad, playing it on the MacBook, and Mac Safari.
+  - D2.7 test 9 (Safari protection) stays **N/A**. iPad 7 stays deferred to Phase E.
 
 ## 1A. Audio format decision (owner, 4 Dec 2026)
 
