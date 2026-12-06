@@ -23,6 +23,7 @@
 | 6 Dec 2026 | Phase D3 (local): Review & Publish, publication history, rollback | website: `review-model.mjs`, `review-ui.mjs`; Functions: Vocabulary Library branch `claude/pinyin-functions` (`functions-pinyin/`, codebase `pinyin`) | Local only: website 201 tests; Functions 21 unit + **32 emulator** checks; **Review & Publish browser 27/27** (emulators); D2 regressions rules 6/6, cloud 17/17, local 41/41. Nothing deployed, nothing published. Design: `docs/proposals/pinyin-phase-d/PHASE-D3-PUBLICATION.md` |
 | 6 Dec 2026 | **Phase D3: owner's formal Staging deployment approval** | D3.4a Functions + IAM, D3.4b preview `pinyin-publish` + CORS + Auth, test-data Option A (dedicated test teacher account on the shared Staging chart), requirements S1–S6 | Approved; Production, push/merge, rules changes, owner-recording publication, migration and Phase E excluded |
 | **6 Dec 2026** | **Phase D3: STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE** | Functions VL `claude/pinyin-functions` `8585520` (revisions `publishpinyinchart-00001-xik`, `restorepinyinpublication-00001-jat`, `strippinyinuploadtoken-00001-nuc`); website `3858844` on channel **`pinyin-publish`** (expires 20 Dec 2026) | Developer checks A01–A03, A05–A16 PASS on real Staging (synthetic audio; Staging chart now r7). A04, A17 (save) and A18 (iPad 9) PENDING OWNER TEST (§6A) |
+| **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). iPad 9 Review & Publish visibility unresolved; iPad 9 direct publication unverified. D3.6 refinement: local only (§6A.3) |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -347,6 +348,113 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - iPad 7: Phase E.
 
 Report, owner checklist and incremental rollback: `outputs/pinyin-phase-d3/staging-deployment/D3-STAGING-REPORT.md`.
+
+### 6A.2 Owner physical-device acceptance (6 Dec 2026): 9 PASS, 0 FAIL, 2 N/A
+
+**Status: D3 — CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING.** D3 is not yet fully Owner Accepted. Phase E has not started.
+
+Recorded exactly as the owner submitted them:
+
+| ID | Device and page | Test | Result |
+|---|---|---|---|
+| A1 | iPad 9 Safari, D2.8 preview `pinyin-recorder` | Record and Save | PASS |
+| A2 | iPad 9 Safari, D2.8 preview | Playback after reload | PASS |
+| A3 | MacBook Chrome | Cross-device playback of the iPad recording | PASS |
+| B1 | iPad 9 Safari, D3 preview `pinyin-publish` | Save & Next | PASS |
+| B2 | iPad 9 Safari, D3 preview | Playback after reload | PASS |
+| B3 | iPad 9 Safari, D3 preview | Review & Publish | **N/A** |
+| B4 | iPad 9 Safari, D3 preview | Publish a new revision | **N/A** |
+| B5 | MacBook Chrome, D3 preview | Published audio playback | PASS |
+| C1 | MacBook Chrome, D3 preview | Record & Save | PASS |
+| C2 | MacBook Chrome, D3 preview | Record & Save & Next | PASS |
+| D1 (optional) | D3 preview | Restore a historical revision | PASS |
+
+**Owner observation:** "Review & Publish is not visible on iPad 9."
+
+**What the live Staging data shows** (read-only; nothing modified):
+- **B5:** none of the owner's six new drafts (20:33–20:45 AEDT) appears in any revision, and there is no new publish revision. B5 therefore played existing synthetic published audio. It does **not** show that a newly published iPad recording played on the MacBook.
+- **D1:** the only revision created during the owner's tests is **r8**, a restore of r6 (20:47:05 AEDT, by the test account), after the last developer revision r7 (17:10 AEDT). The live chart is **r8**.
+- **Devices:** the WebM headers identify the recorder engine. Slots b and p (initial and example) were recorded by **WebKit** (the iPad); slots m (initial and example) by **Chrome** (the MacBook).
+- **Upload tokens:** all 7 owner-test uploads had their upload token removed by the trigger. The owner's 18 teaching drafts are unchanged (fingerprint `7a19c82c2e854d2e`).
+
+**Device records after D3 owner testing**
+
+| Item | Status |
+|---|---|
+| MacBook Chrome recording workflow (Record, Save, Save & Next) | **Verified** |
+| iPad 9 Safari recording, cloud save, Save & Next, playback after reload | **Verified** |
+| D2.8 compatibility after the shared backend deployment | **Verified** |
+| Cross-device playback (iPad recording on MacBook) | **Verified** |
+| Owner restore of a historical revision | **Verified** (r8 = restore of r6) |
+| iPad 9 Review & Publish visibility | **Unresolved** (§6A.3) |
+| iPad 9 direct publication | **Unverified** |
+| Mac Safari recording | **Unverified** |
+| iPad 7 | **Deferred to Phase E** |
+
+### 6A.3 D3.6 refinement (local; nothing redeployed)
+
+**Review & Publish on iPad 9: investigated, cause not established.** Evidence:
+1. **No restriction in the code.**
+   - The Record / Review & Publish switch has no device, size, touch or browser condition.
+   - It is shown for every signed-in teacher with a cloud store (`recorder-ui.mjs`, `startSession`), in the same step that loads the drafts.
+   - It is hidden only while signed out.
+   - Since playback after reload (B2) worked, that step ran.
+2. **The deployed D3 preview works at iPad 9 sizes** (Chromium emulation; supporting evidence only). Signed in as the test account, at 810×1080 portrait and 1080×810 landscape:
+   - the switch is on screen without scrolling and is 44 px tall;
+   - Review & Publish opens, with Publish, the history (r1–r8) and seven Restore buttons reachable;
+   - nothing overflows sideways.
+3. **The two previews look almost the same.**
+   - Both are `…/pinyin-recorder.html` and look alike; only the D3 build (`pinyin-publish`) has the switch.
+   - The iPad had used the D2.8 page just before the D3 tests.
+   - The data cannot show which page the iPad's B1/B2 saves came from: both builds save drafts identically.
+4. **Leading hypothesis (unconfirmed):** the iPad tab for the B tests was showing the D2.8 page.
+   - The alternative is a WebKit-only failure that the code does not explain.
+   - No local WebKit engine was available to test.
+   - It can be settled by one owner check on the iPad (§6A.4).
+
+**Change made:** no layout change, because no defect was found. A test now guards iPad reachability: the D3 browser test asserts that the switch is on screen and that Publish, history and Restore are reachable at 810×1080 and 1080×810.
+
+**Wording (D3.6c).** Teacher text no longer claims what students hear. Phase E has not started and student audio is off.
+
+| Was | Now |
+|---|---|
+| "Published rN. Students now hear the new chart." | "Recordings published successfully as rN." |
+| "Students currently hear publication rN" | "Active publication: rN" |
+| "Not published yet: students cannot hear any Pinyin recordings." | "Nothing has been published yet." |
+| "… will change for students" | "… will change in the published chart" |
+| Restore confirmation: "Students will hear the recordings published in rK." | "The recordings published in rK become the active publication again" |
+| "Publishing… students keep the current chart …" | "Publishing… the active publication stays unchanged …" |
+| "Students still see the last confirmed version …" (unconfirmed publication) | "The active publication is the last confirmed one …" |
+
+Slot-list labels:
+- a local-only draft is **"Saved on this device"** (was "saved locally");
+- a cloud draft is **"Cloud draft"** (was "saved locally");
+- a cloud draft that is the active published version is **"Published"**.
+
+No save, sync or publication logic changed. The D2.8 preview is unchanged.
+
+**Security limitations (formal record)**
+- **Temporary upload-token exposure.** A newly uploaded draft is readable through its download-token URL for a few seconds, until `stripPinyinUploadToken` removes the token. This was measured on Staging: 200 just after upload, 403 after the trigger.
+  - Drafts are therefore **not private from the instant of upload**.
+  - The link is known only to the uploading browser.
+  - The token is then removed, and the owner's authenticated playback (`getBlob`) keeps working.
+  - This is a residual risk for owner review. The upload design is unchanged in D3.6.
+- **Least privilege.** Future work: run the Pinyin Functions under a dedicated service account instead of the default Compute service account, which holds project Editor. No IAM change is authorised now.
+- **Test-account scope.** The test account's `authorizedTeachers` entry grants **all** Staging teacher pages, not only Pinyin.
+  - It is kept for the remaining D3 acceptance tests.
+  - Recommendation: deactivate it (`active: false`, not deleted) right after D3 is Owner Accepted, before any Production release work.
+
+**Node.js (corrected):** `node` 26.14.0 and `node@22` 22.23.5 both run, after the owner-approved `brew upgrade node` on 6 Dec 2026. Node 22 stays the Pinyin test and Functions runtime.
+
+### 6A.4 Remaining owner acceptance (D3 closeout)
+
+Only the open items. The nine passed checks are not repeated.
+1. **iPad 9, identify the page:** open https://the-mandarin-room-staging--pinyin-publish-m3van7yk.web.app/pinyin-recorder.html.
+   - The address bar must show **`pinyin-publish`**.
+   - Signed in as the test account, check whether the **Record** and **Review & Publish** buttons appear under the yellow "Cloud drafts" note.
+2. **If they appear:** open Review & Publish, publish the waiting iPad drafts (the next revision is **r9**), then play one of them under "Published" on the MacBook. This settles B3, B4 and B5.
+3. **If they do not appear on that exact URL:** take a screenshot of the whole screen, including the address bar. That would be a WebKit defect to investigate before closeout.
+4. **After a redeploy of the D3.6 build** (needs approval): check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
 
 ## 7. Testing and local review
 

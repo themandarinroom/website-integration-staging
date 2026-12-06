@@ -360,10 +360,31 @@ test('recorder page: physical document, noindex, CSP allows only local blob prev
   assert(!/\b(play|record|start)\(\)/.test(code('dist/pinyin-recorder/recorder-app.mjs')), 'nothing records or plays on load');
 });
 
-test('local drafts are always labelled as local, never as uploaded or published', () => {
+test('local drafts are always labelled as local, never as uploaded or published', async () => {
   const ui = read('dist/pinyin-recorder/recorder-ui.mjs');
   assert.match(ui, /<strong>Local drafts only\.<\/strong> Recordings are saved in this browser on this computer\. They are not uploaded, not published and not available to students\./);
-  assert.match(ui, /saved locally/); assert(!/\b(Uploaded|Published|Live for students)\b/.test(ui));
+  // D3.6: the local wording never claims upload or publication; "Published" is used only for a cloud draft that is the
+  // active published version (draftListLabel).
+  const {STORE_TEXT, draftListLabel} = await import('../dist/pinyin-recorder/recorder-ui.mjs');
+  assert.equal(STORE_TEXT.local.status, 'Saved on this device'); assert.equal(STORE_TEXT.local.listLabel, 'Saved on this device');
+  const {saved, status, listLabel} = STORE_TEXT.local;
+  assert(!/\b(uploaded|published|live for students|cloud)\b/i.test(`${saved} ${status} ${listLabel}`));
+  assert.equal(STORE_TEXT.cloud.status, 'Cloud draft'); assert.equal(STORE_TEXT.cloud.listLabel, 'Cloud draft');
+  assert.equal(draftListLabel('local', {versionId: 'v1'}, {versionId: 'v1'}), 'Saved on this device');
+  assert.equal(draftListLabel('cloud', {versionId: 'v1'}, null), 'Cloud draft');
+  assert.equal(draftListLabel('cloud', {versionId: 'v2'}, {versionId: 'v1'}), 'Cloud draft');
+  assert.equal(draftListLabel('cloud', {versionId: 'v1'}, {versionId: 'v1'}), 'Published');
+  assert.equal(draftListLabel('cloud', null, {versionId: 'v1'}), '');
+  assert(!/saved locally/i.test(ui), 'a cloud draft is never described as saved locally');
+  assert.equal((ui.match(/\bPublished\b/g) || []).length, 1, 'the word Published appears only as the published-version label');
+});
+
+test('D3.6: teacher-facing publication wording makes no claim about what students hear', () => {
+  const review = read('dist/pinyin-recorder/review-ui.mjs') + read('dist/pinyin-recorder/cloud-draft-store.mjs');
+  for (const phrase of [/Students now hear/i, /Students currently hear/i, /will change for students/i, /Students will hear/i, /students keep/i, /Students still see/i, /students will be able to hear/i])
+    assert(!phrase.test(review), `misleading wording remains: ${phrase}`);
+  assert.match(review, /Recordings published successfully as r\$\{out\.revision\}/);
+  assert.match(review, /Active publication: r\$\{pub\.revision\}/);
 });
 
 test('release gates: Staging payload shows the recorder; the Production build hides it and keeps Initials Coming soon', async () => {

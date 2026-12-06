@@ -14,10 +14,18 @@ const kb = bytes => `${Math.max(1, Math.round(bytes / 1024))} KB`;
 // the teacher's account. Neither is ever shown to students: only a published chart is.
 export const STORE_TEXT = Object.freeze({
   local: {note: '<strong>Local drafts only.</strong> Recordings are saved in this browser on this computer. They are not uploaded, not published and not available to students.',
-    saved: 'saved locally', status: 'Saved locally', remove: 'Delete local draft'},
+    saved: 'saved on this device', status: 'Saved on this device', listLabel: 'Saved on this device', remove: 'Delete local draft'},
   cloud: {note: '<strong>Cloud drafts.</strong> Recordings are saved privately to your teacher account, so you can continue on another computer. Students cannot hear drafts: only a published chart is available to them.',
-    saved: 'saved as cloud drafts', status: 'Cloud draft', remove: 'Remove draft'}
+    saved: 'saved as cloud drafts', status: 'Cloud draft', listLabel: 'Cloud draft', remove: 'Remove draft'}
 });
+// Slot-list label for a saved draft. Only a cloud draft that IS the active published version is labelled as published;
+// a local draft never is.
+export function draftListLabel(storeKind, draft, publishedEntry) {
+  if (!draft) return '';
+  if (storeKind === 'cloud' && publishedEntry?.versionId && publishedEntry.versionId === draft.versionId) return PUBLISHED_LABEL;
+  return (STORE_TEXT[storeKind] || STORE_TEXT.local).listLabel;
+}
+const PUBLISHED_LABEL = 'Published';
 const time = iso => { try { return new Date(iso).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); } catch { return ''; } };
 
 function skeleton() {
@@ -100,7 +108,7 @@ export function mountRecorder(root, {gate, recorderFactory, storeFor, player, ch
   function update(view) {
     const {task, draft, take, phase, progress: p} = view;
     q('#recorder-filter').value = view.filter;
-    q('#recorder-slot-select').innerHTML = view.list.map(item => `<option value="${esc(item.id)}"${item.id === task?.id ? ' selected' : ''}>${item.position}/${item.total} · ${esc(item.prompt)} · ${esc(item.roleLabel)}${view.drafts.has(item.id) ? ' · saved locally' : ''}</option>`).join('');
+    q('#recorder-slot-select').innerHTML = view.list.map(item => `<option value="${esc(item.id)}"${item.id === task?.id ? ' selected' : ''}>${item.position}/${item.total} · ${esc(item.prompt)} · ${esc(item.roleLabel)}${view.drafts.has(item.id) ? ` · ${esc(draftListLabel(view.storeKind, view.drafts.get(item.id), view.publishedManifest?.recordings?.[item.id]))}` : ''}</option>`).join('');
     const text = STORE_TEXT[view.storeKind] || STORE_TEXT.local;
     q('#recorder-progress-text').textContent = `${p.saved} of ${p.total} ${text.saved} · ${p.remaining} remaining`;
     q('[data-act="delete"]').textContent = text.remove;

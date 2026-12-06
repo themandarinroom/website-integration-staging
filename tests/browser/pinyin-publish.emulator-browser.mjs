@@ -115,7 +115,7 @@ try {
   check('Publish asks for confirmation first', await b.evaluate(`!document.querySelector('#review-confirm').hidden && ${text('#review-confirm-text')}.includes('first publication')`));
   await b.shot('03-publish-confirm');
   await b.evaluate(`document.querySelector('#review-confirm-yes').click(); document.querySelector('#review-confirm-yes').click();`);   // double press
-  check('published r1 (one publication despite a double press)', await until(b, `${text('#review-message')}.includes('Published r1')`, 40000), {message: await b.evaluate(text('#review-message'))});
+  check('published r1 (one publication despite a double press)', await until(b, `${text('#review-message')}.includes('published successfully as r1') && !${text('#review-message')}.includes('Students')`, 40000), {message: await b.evaluate(text('#review-message'))});
   const m1 = await manifest();
   check('students can read the manifest (anonymous get): r1, 46 recordings', revisionOf(m1) === 1 && Object.keys(m1.fields.recordings.mapValue.fields).length === 46);
   check('history shows r1 as Active', await until(b, `document.querySelector('#review-history .is-active')?.textContent.includes('r1')`));
@@ -133,7 +133,7 @@ try {
   check('students still get r1 before publishing', revisionOf(await manifest()) === 1);
   await b.shot('05-review-one-replaced');
   await b.evaluate(clickSel('#review-publish')); await b.evaluate(clickSel('#review-confirm-yes'));
-  check('published r2', await until(b, `${text('#review-message')}.includes('Published r2')`, 40000));
+  check('published r2', await until(b, `${text('#review-message')}.includes('published successfully as r2')`, 40000));
 
   // 5. Roll back to r1 → r3, with confirmation; newer publications kept.
   await until(b, `Boolean(document.querySelector('[data-restore="1"]'))`);
@@ -170,9 +170,24 @@ try {
   await b.shot('10-offline-publish');
   await b.offline(false); await sleep(1500);
   await b.evaluate(clickSel('#review-publish')); await b.evaluate(clickSel('#review-confirm-yes'));
-  check('retry after reconnecting publishes r5 once', await until(b, `${text('#review-message')}.includes('Published r5')`, 40000) && revisionOf(await manifest()) === 5, {message: await b.evaluate(text('#review-message'))});
+  check('retry after reconnecting publishes r5 once', await until(b, `${text('#review-message')}.includes('published successfully as r5')`, 40000) && revisionOf(await manifest()) === 5, {message: await b.evaluate(text('#review-message'))});
 
-  // 9. Layouts.
+  // 9. Layouts. D3.6: on iPad 9 sizes (810×1080 portrait, 1080×810 landscape, touch emulation) the mode switch is on screen
+  // without scrolling, and Review & Publish keeps Publish, the history and Restore reachable, with no sideways overflow.
+  const reachable = `(() => { const v = el => el && !el.hidden && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+    const sw = document.querySelector('#recorder-modes'); const r = sw.getBoundingClientRect();
+    const buttons = [...sw.querySelectorAll('[data-mode]')];
+    return {switchOnScreen: v(sw) && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth,
+      bothModes: buttons.length === 2 && buttons.every(btn => v(btn) && btn.getBoundingClientRect().height >= 44),
+      noSidewaysOverflow: document.documentElement.scrollWidth <= innerWidth,
+      publish: v(document.querySelector('#review-publish')), history: document.querySelectorAll('#review-history li').length >= 1,
+      restore: [...document.querySelectorAll('[data-restore]')].some(v)}; })()`;
+  for (const [w, h, name] of [[810, 1080, '11a-ipad9-portrait'], [1080, 810, '11b-ipad9-landscape']]) {
+    await b.size(w, h, true); await sleep(400); await b.evaluate('window.scrollTo(0, 0)');
+    const r = await b.evaluate(reachable);
+    check(`iPad 9 ${w}×${h}: Record / Review & Publish switch on screen, Publish, history and Restore reachable`, Object.values(r).every(Boolean), r);
+    await b.shot(name);
+  }
   await b.size(820, 1180, true); await sleep(400); await b.shot('11-review-ipad-portrait');
   await b.size(390, 844, true); await sleep(400); await b.shot('12-review-mobile');
   await b.size(1440, 900);

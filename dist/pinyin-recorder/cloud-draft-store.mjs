@@ -102,7 +102,7 @@ export function createCloudDraftStore({services, uid, chartId = 'initials', cont
       const code = String(error?.code || '').replace(/^functions\//, '');
       if (['aborted', 'failed-precondition', 'invalid-argument', 'not-found', 'permission-denied', 'unauthenticated'].includes(code)) throw publicationError(code, error.message, error.details);
       // No answer (offline, timeout, server error): the outcome is unknown. Repeating the same request is safe.
-      throw publicationError('unconfirmed', 'The publication could not be confirmed (no connection?). Students still see the last confirmed version unless it finished: press the button again to retry safely, or reload to check.', null, error);
+      throw publicationError('unconfirmed', 'The publication could not be confirmed (no connection?). The active publication is the last confirmed one unless this one finished: press the button again to retry safely, or reload to check.', null, error);
     }
   }
 

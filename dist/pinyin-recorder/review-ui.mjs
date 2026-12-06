@@ -35,7 +35,7 @@ export function reviewSkeleton() {
     </div>
     <p class="recorder-message" id="review-message" role="status" aria-live="polite"></p>
     <div class="review-table-wrap"><table class="review-table">
-      <caption class="sr-only">All recording slots and what students will hear</caption>
+      <caption class="sr-only">All recording slots and the published recordings</caption>
       <thead><tr><th scope="col">Slot</th><th scope="col">Recording</th><th scope="col">Status</th><th scope="col">Listen</th></tr></thead>
       <tbody id="review-rows"></tbody>
     </table></div>
@@ -75,15 +75,15 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
     const {counts, roles} = review;
     const pub = view.publishedManifest;
     q('#review-published').textContent = pub
-      ? `Students currently hear publication r${pub.revision}${pub.action === 'restore' && pub.sourceRevision ? ` (restored from r${pub.sourceRevision})` : ''}.`
-      : 'Not published yet: students cannot hear any Pinyin recordings.';
+      ? `Active publication: r${pub.revision}${pub.action === 'restore' && pub.sourceRevision ? ` (restored from r${pub.sourceRevision})` : ''}.`
+      : 'Nothing has been published yet.';
     q('#review-counts').innerHTML = [
       ['Required', counts.total], ['Ready', counts.complete], ['Missing', counts.missing], ['Cannot publish', counts.invalid],
       ['Initial sounds', `${roles.initial.done}/${roles.initial.total}`], ['Example words', `${roles.example.done}/${roles.example.total}`]
     ].map(([label, value]) => `<li class="${(label === 'Missing' || label === 'Cannot publish') && Number(value) > 0 ? 'is-alert' : ''}"><span>${label}</span> <strong>${value}</strong></li>`).join('');
     q('#review-readiness').className = `review-readiness ${review.ready ? 'is-ready' : 'is-blocked'}`;
     q('#review-readiness').innerHTML = review.ready
-      ? `<strong>Ready to publish r${review.nextRevision}.</strong> ${counts.changed} recording${counts.changed === 1 ? '' : 's'} will change for students (${counts.new} new, ${counts.replaced} replaced); ${counts.unchanged + counts.published} stay as they are.`
+      ? `<strong>Ready to publish r${review.nextRevision}.</strong> ${counts.changed} recording${counts.changed === 1 ? '' : 's'} will change in the published chart (${counts.new} new, ${counts.replaced} replaced); ${counts.unchanged + counts.published} stay as they are.`
       : `<strong>Not ready to publish.</strong> ${review.blockers.map(esc).join('. ')}.${pub ? '' : ' The first publication needs all 46 recordings.'}`;
     const publishButton = q('#review-publish');
     publishButton.textContent = busy && confirm?.kind !== 'restore' ? 'Publishing…' : `Publish r${review.nextRevision}`;
@@ -144,7 +144,7 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
   }
 
   async function run(kind, action, {key, expectedRevision}) {
-    busy = true; say('info', kind === 'publish' ? 'Publishing… students keep the current chart until this finishes.' : 'Restoring…'); render();
+    busy = true; say('info', kind === 'publish' ? 'Publishing… the active publication stays unchanged until this finishes.' : 'Restoring…'); render();
     const requestId = requestIds.get(key) || newRequestId();
     requestIds.set(key, requestId);
     try {
@@ -152,7 +152,7 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
       requestIds.delete(key);
       confirm = null;
       say('success', kind === 'publish'
-        ? `Published r${out.revision}${out.repeated ? ' (already done: the repeated request was not published twice)' : ''}. Students now hear the new chart.`
+        ? `Recordings published successfully as r${out.revision}${out.repeated ? ' (already done: the repeated request was not published twice)' : ''}.`
         : `Restored r${out.sourceRevision ?? ''} as r${out.revision}. The newer publications are kept in the history.`);
     } catch (error) {
       confirm = null;
@@ -160,7 +160,7 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
         // Unknown outcome: check whether it went through. The same request ID is kept, so pressing again is safe.
         await refreshAll();
         const live = getView()?.publishedManifest;
-        if (live?.requestId === requestId) { requestIds.delete(key); say('success', `Published r${live.revision}. (The connection dropped, but the publication had finished.)`); }
+        if (live?.requestId === requestId) { requestIds.delete(key); say('success', `Recordings published successfully as r${live.revision}. (The connection dropped, but the publication had finished.)`); }
         else say('error', error.message);
       } else {
         if (error?.code === 'aborted') requestIds.delete(key);
@@ -178,7 +178,7 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
     if (target.id === 'review-publish' && review?.ready && !busy) {
       const {counts} = review;
       confirm = {kind: 'publish', yes: `Confirm: publish r${review.nextRevision}`,
-        text: `Publish r${review.nextRevision}? ${counts.changed} recording${counts.changed === 1 ? '' : 's'} will change for students (${counts.new} new, ${counts.replaced} replaced). ${review.revision ? `r${review.revision} stays in the history and can be restored.` : 'This is the first publication: students will be able to hear all 46 recordings.'}`,
+        text: `Publish r${review.nextRevision}? ${counts.changed} recording${counts.changed === 1 ? '' : 's'} will change in the published chart (${counts.new} new, ${counts.replaced} replaced). ${review.revision ? `r${review.revision} stays in the history and can be restored.` : 'This is the first publication: it will contain all 46 recordings.'}`,
         key: reviewKey('initials', review.revision, review.selection), expectedRevision: review.revision, selection: review.selection};
       say(null); render();
     } else if (target.id === 'review-confirm-no' && !busy) { confirm = null; say(null); render(); }
@@ -190,7 +190,7 @@ export function mountReview(root, {tasks, getStore, player, getUid, getView, onO
       const fromRevision = Number(target.dataset.restore);
       const active = getView()?.publishedManifest?.revision || 0;
       confirm = {kind: 'restore', fromRevision, expectedRevision: active, key: `restore|${fromRevision}|${active}`, yes: `Confirm: restore r${fromRevision}`,
-        text: `Restore r${fromRevision}? Students will hear the recordings published in r${fromRevision}. It is published again as r${active + 1}; r${active} and every other publication stay in the history. Teacher drafts are not changed.`};
+        text: `Restore r${fromRevision}? The recordings published in r${fromRevision} become the active publication again, as r${active + 1}; r${active} and every other publication stay in the history. Teacher drafts are not changed.`};
       say(null); render();
     } else if (target.dataset.listen) {
       const row = review?.rows.find(item => item.task.id === target.dataset.slot);
