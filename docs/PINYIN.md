@@ -28,6 +28,8 @@
 | 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
 | 16 Dec 2026 | Phase D3.6: **retrospective owner confirmation** of B3, B4, B5 | Owner statement (no date, revision or evidence supplied) | Consolidated **owner-confirmed** result: **11 PASS, 0 FAIL, 0 N/A** (§6A.2a). The original 9 PASS / 2 N/A record is preserved. **Server evidence does not corroborate B4/B5**: no revision after r8, and no publish request from Safari or an iPad in the retained logs |
 | **16 Dec 2026** | **Phase D3: OWNER ACCEPTED; CLOSED** | Owner decision: close on the owner's confirmation | Consolidated **11 PASS, 0 FAIL, 0 N/A** (owner-confirmed). The B4/B5 server-evidence gap is recorded and accepted by the owner (§6A.2a). The owner's visual check of the D3.6 wording was not done; that wording was deployed and verified live by the developer. Phase E not started; it needs its own approval |
+| 16 Dec 2026 | Pinyin home restructure: **Basics** and **Practice** | branch `claude/pinyin-home-basics-practice` (base `ca37f86`): `2dbd371` structure, `d26770b` illustrations, `573763b` label-free Basics art, `b6980d9` 1/2 and 1/3 widths; channel **`pinyin-home`** (expires 30 Dec 2026) | 239 unit tests; recorder browser 41/41; 79/79 served files identical; Auth domains unchanged (§6B) |
+| **16 Dec 2026** | **Pinyin home: OWNER ACCEPTED on Staging; iPad 7/9 deferred** | preview `pinyin-home` at **`b6980d9`** | **10 PASS, 0 FAIL, 1 N/A, 8 deferred** (§6B.1). The owner chose to skip the iPad tests for now; they are **not** passes. Not pushed; Production needs separate approval |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -509,6 +511,53 @@ Only the open items. The nine passed checks are not repeated.
 3. **If they do not appear on that exact URL:** take a screenshot of the whole screen, including the address bar. That would be a WebKit defect to investigate before closeout.
 4. **The D3.6 build is deployed (6 Dec, 21:17):** check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
 5. **Deadline:** both previews expire on **20 Dec 2026**: `pinyin-recorder` at 15:00 AEDT and `pinyin-publish` at 21:17 AEDT. Steps 1–4 need `pinyin-publish` before then; otherwise extending its expiry (one CLI command, no content change) needs owner approval.
+
+## 6B. Pinyin home: Basics and Practice (16 Dec 2026)
+
+The owner asked for the Pinyin page to show two sections instead of six cards.
+
+- **Pinyin page** (`#/pinyin`): two whole-card links, Basics first, then Practice. Each takes half the page width at every screen size.
+  - **Basics** keeps the former Pinyin Chart illustration and colour (yellow).
+  - **Practice** keeps the former Games illustration and colour (blue).
+  - Initials & Finals, Tones, the old Practice card and Useful Words no longer appear on the Pinyin page.
+- **Basics** (`#/pinyin/basics`):
+  - **Initials** links to the chart. The Production gate is unchanged, so Production shows Coming soon.
+  - **Finals** is Coming soon.
+  - **Tones** opens the existing Four Tones & Neutral Tone dialog.
+- **Practice** (`#/pinyin/practice`): Sorting, Syllable Builder and Tongue Twisters, all Coming soon, with no controls.
+- **Both pages:**
+  - each card takes a third of the page width at every screen size;
+  - the illustrations are owner-supplied: six WebP files in `dist/assets/pinyin/`, decorative (`alt=""`), blended into the card colour with `mix-blend-mode: multiply`.
+- **Kept:**
+  - every earlier route, including `#/pinyin/initials-finals` (no longer linked);
+  - the Initials chart, whose breadcrumb is now Pinyin / Basics;
+  - the recorder, publication, Firebase data, rules and audio.
+- **Deliberate guard changes:**
+  - the Pinyin static-only test now allows one exact same-site image template;
+  - the payload allowlist grows from 73 to 79 files;
+  - the sha pins on `pinyin-view.mjs` and `pinyin.css` are updated;
+  - cache key `pinyin-home-4`.
+- **Merge order:** this branch is built on PR #5 (`ca37f86`). It conflicts with Phase E (`546d405`) in `app.mjs` and `pinyin-view.mjs`.
+
+### 6B.1 Owner acceptance (16 Dec 2026, preview `b6980d9`)
+
+| Device | Check | Result |
+|---|---|---|
+| MacBook | Pinyin page shows only Basics and Practice | PASS |
+| MacBook | Pinyin page keeps the original colours and illustrations | PASS |
+| MacBook | Basics: three new illustrations display correctly | PASS |
+| MacBook | Practice: three illustrations display correctly | PASS |
+| MacBook | Card proportions, type size and spacing | PASS |
+| MacBook | Initials, Tones and breadcrumb navigation | PASS |
+| Mobile | Pinyin page two-column layout | PASS |
+| Mobile | Sub-pages three-column layout readable | PASS |
+| Mobile | Long titles do not overflow or wrap badly | PASS |
+| Mobile | No horizontal scrolling | PASS |
+| iPad 9 Safari | Initials audio plays | **N/A**: this preview has no Phase E audio; the owner confirmed N/A |
+| iPad 9 Safari | Landscape layout; portrait layout; all six illustrations complete; card taps and Back | **Deferred** (owner, 16 Dec) |
+| iPad 7 Safari | Pages load; WebP illustrations and backgrounds; card taps and Back; existing Initials features | **Deferred** (owner, 16 Dec) |
+
+The deferred iPad checks and the Initials audio check (after Phase E is merged) remain open. They are not passes.
 
 ## 7. Testing and local review
 
