@@ -27,6 +27,7 @@
 | 6 Dec 2026 | Phase D3.6: `pinyin-publish` redeployed (owner approved) | `dist/` of **`d51dcbf`** (wording only), Hosting version `a053e725182db314`, header set A, same URL; expires 20 Dec 2026 21:17 | 73/73 served files identical. `pinyin-recorder` (D2.8) unchanged 71/71. CLI pruned one stale Auth domain (expired `homepage-redesign` channel), restored. CORS, Functions, IAM, rules and Production unchanged. Live: "Active publication: r8", slot labels Published / Cloud draft |
 | 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
 | 16 Dec 2026 | Phase D3.6: **retrospective owner confirmation** of B3, B4, B5 | Owner statement (no date, revision or evidence supplied) | Consolidated **owner-confirmed** result: **11 PASS, 0 FAIL, 0 N/A** (§6A.2a). The original 9 PASS / 2 N/A record is preserved. **Server evidence does not corroborate B4/B5**: no revision after r8, and no publish request from Safari or an iPad in the retained logs |
+| **16 Dec 2026** | **Phase D3: OWNER ACCEPTED; CLOSED** | Owner decision: close on the owner's confirmation | Consolidated **11 PASS, 0 FAIL, 0 N/A** (owner-confirmed). The B4/B5 server-evidence gap is recorded and accepted by the owner (§6A.2a). The owner's visual check of the D3.6 wording was not done; that wording was deployed and verified live by the developer. Phase E not started; it needs its own approval |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -278,7 +279,7 @@ The Firebase implementation must provide the same `DraftStore` methods (`draft-s
 - Rollback republishes an earlier history revision.
 - Rules changes (based on the live rulesets) and the Hosting header change need separate approval.
 
-## 6A. Phase D3: Review & Publish (Staging deployed, awaiting owner acceptance)
+## 6A. Phase D3: Review & Publish (OWNER ACCEPTED, closed 16 Dec 2026)
 
 - **Page:** Pinyin Management gets a **Record / Review & Publish** switch (cloud drafts only). The recording workspace and Save & Next are unchanged.
 - **Review shows:**
@@ -354,7 +355,9 @@ Report, owner checklist and incremental rollback: `outputs/pinyin-phase-d3/stagi
 
 ### 6A.2 Owner physical-device acceptance (6 Dec 2026): 9 PASS, 0 FAIL, 2 N/A
 
-**Status: D3 — CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING.** D3 is not yet fully Owner Accepted. Phase E has not started.
+**Status (16 Dec 2026): D3 — OWNER ACCEPTED; CLOSED** on the owner's confirmation (§6A.2a). Phase E has not started.
+
+*Status at the time of the original record (6 Dec): D3 — CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING.*
 
 Recorded exactly as the owner submitted them:
 
@@ -417,6 +420,11 @@ The original record in §6A.2 is preserved unchanged. This section is appended t
 Read-only evidence: `final-refinement/closeout-final/`.
 
 **UI wording visual check (§6A.4 step 4):** still outstanding. The D3.6 wording went live at 21:17 AEDT on 6 Dec, after the owner's 6 Dec session. The owner has not reported seeing it.
+
+**Closeout decision (owner, 16 Dec 2026):** "Close on my confirmation."
+- D3 is **Owner Accepted** on the consolidated owner-confirmed result of 11 PASS, 0 FAIL, 0 N/A.
+- The owner accepts the recorded B4/B5 server-evidence gap. No further iPad publication is required.
+- **Not done:** the owner's visual check of the D3.6 wording. That wording was deployed and verified live by the developer on 6 Dec.
 
 ### 6A.3 D3.6 refinement (local; nothing redeployed)
 
