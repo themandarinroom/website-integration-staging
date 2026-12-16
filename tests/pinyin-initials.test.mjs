@@ -179,7 +179,7 @@ test('release gate: the Staging payload shows the chart; the Production build ke
 test('website wiring: the Initials & Finals dialog stays replaced by a page; Tones is unchanged; nav marks Pinyin', () => {
   const app = read('dist/app.mjs');
   assert(!app.includes("key==='pinyin:initials'"));
-  assert.match(app, /const LEARNING_LINKS=\{'pinyin:basics':'#\/pinyin\/basics','pinyin:practice':'#\/pinyin\/practice'\};/);
+  assert.match(app, /const LEARNING_LINKS=\{'pinyin:basics':'#\/pinyin\/basics','pinyin:practice':'#\/pinyin\/practice',\n/);
   assert.match(app, /'pinyin-initials-finals':\(\)=>initialsFinalsPage/);   // old route kept, no longer linked from the Pinyin page
   assert.match(app, /<a class="catalog-resource-open" href="\$\{LEARNING_LINKS/);
   assert.match(app, /if\(key==='pinyin:tones'\)showModal/);
@@ -271,10 +271,11 @@ test('Pinyin learning cards: whole-card navigation, no arrows or Introduction ba
   assert.match(read('dist/styles.css'), /\.catalog-resource-open:focus-visible\{outline:3px solid/);   // visible focus
 });
 
-test('cards outside the Pinyin section are unchanged (Hanzi keeps its arrow and Introduction badge)', () => {
+// Hanzi Redesign Phase A: the Hanzi cards now follow the same whole-card style (no arrow, no Introduction badge).
+test('Hanzi cards are whole-card links like the Pinyin cards (Hanzi Redesign Phase A)', () => {
   const html = learningCards('hanzi');
-  assert.match(html, /<button class="circle" data-learning="hanzi:basic" aria-label="Explore Basic Characters"><span aria-hidden="true">→<\/span><\/button><span class="badge">Introduction<\/span>/);
-  assert(!html.includes('catalog-resource-open'));
+  assert.match(html, /<a class="catalog-resource-open" href="#\/hanzi\/basics" aria-label="Open Basics"><\/a>/);
+  assert(!/class="circle"|→|Introduction|badge/.test(html));
 });
 
 test('approved content is preserved, including t, l, ch and z', () => {
