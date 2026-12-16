@@ -26,6 +26,7 @@
 | **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). Missing iPad Review & Publish: the iPad was on the D2.8 URL (owner screenshot); the D3 page on the iPad and iPad publication are still unverified. D3.6 refinement: local only (§6A.3) |
 | 6 Dec 2026 | Phase D3.6: `pinyin-publish` redeployed (owner approved) | `dist/` of **`d51dcbf`** (wording only), Hosting version `a053e725182db314`, header set A, same URL; expires 20 Dec 2026 21:17 | 73/73 served files identical. `pinyin-recorder` (D2.8) unchanged 71/71. CLI pruned one stale Auth domain (expired `homepage-redesign` channel), restored. CORS, Functions, IAM, rules and Production unchanged. Live: "Active publication: r8", slot labels Published / Cloud draft |
 | 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
+| 16 Dec 2026 | Phase D3.6: **retrospective owner confirmation** of B3, B4, B5 | Owner statement (no date, revision or evidence supplied) | Consolidated **owner-confirmed** result: **11 PASS, 0 FAIL, 0 N/A** (§6A.2a). The original 9 PASS / 2 N/A record is preserved. **Server evidence does not corroborate B4/B5**: no revision after r8, and no publish request from Safari or an iPad in the retained logs |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -392,6 +393,30 @@ Recorded exactly as the owner submitted them:
 | iPad 9 direct publication | **Unverified** |
 | Mac Safari recording | **Unverified** |
 | iPad 7 | **Deferred to Phase E** |
+
+### 6A.2a Supplementary: retrospective owner confirmation (16 Dec 2026)
+
+The original record in §6A.2 is preserved unchanged. This section is appended to it.
+
+**Owner statement (16 Dec 2026):** B3, B4 and B5 were completed successfully earlier on the correct D3 `pinyin-publish` preview. The original N/A results came from opening the wrong preview during the initial acceptance session.
+- The owner gave no date, revision number or technical evidence for these tests, and none is inferred here.
+- The owner is not asked to repeat them.
+
+| ID | Test | Original (6 Dec) | Owner-confirmed (16 Dec) | Independent server evidence (read-only, 16 Dec) |
+|---|---|---|---|---|
+| B3 | iPad 9 Safari Review & Publish | N/A | **PASS** | **None either way.** Opening Review & Publish reads data in the browser and makes no Functions call, so the server leaves no trace |
+| B4 | Publish a new revision from iPad 9 | N/A | **PASS** | **Not corroborated.** The publication history holds only r1–r8, and the live chart is r8 (a restore of r6, 6 Dec 20:47 AEDT). Every publish request in the retained logs (6 Dec 16:00–17:10 AEDT, all developer tests) came from Chrome; none came from Safari or an iPad. The only restore after 17:10 AEDT, r8, also came from Chrome |
+| B5 | Newly published iPad recording plays on MacBook Chrome | PASS (existing audio, §6A.2) | **PASS** | **Not corroborated.** Neither iPad recording (slots b and p, WebKit) appears in any revision |
+
+**Consolidated functional acceptance (owner-confirmed): 11 PASS, 0 FAIL, 0 N/A.**
+
+**Independently verified by server data: 8 of 11.** These are A1–A3, B1, B2, C1, C2 and D1. The other three are B3, B4 and B5:
+- B3 cannot be checked from the server;
+- for B4 and B5, the server data contradicts a publication from the iPad on Staging.
+
+Read-only evidence: `final-refinement/closeout-final/`.
+
+**UI wording visual check (§6A.4 step 4):** still outstanding. The D3.6 wording went live at 21:17 AEDT on 6 Dec, after the owner's 6 Dec session. The owner has not reported seeing it.
 
 ### 6A.3 D3.6 refinement (local; nothing redeployed)
 
