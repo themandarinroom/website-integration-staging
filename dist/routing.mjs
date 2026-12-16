@@ -23,6 +23,38 @@ export function readFilters(params) {
   return {year:/^[0-6]$/.test(year||'')?Number(year):null,
     topic:TOPICS.some(t=>t.id===topic)?topic:null,query:params.get('q')||''};
 }
+// Vocabulary year-level filter (multi-select). The selection lives in the URL hash, so Back from a vocabulary set
+// restores it and a fresh visit to #/vocabulary shows All year levels. No browser storage.
+// No parameter → all seven; year=N → one (existing links); years=1,3 → several; years=none → nothing selected.
+export const ALL_YEARS=Object.freeze([0,1,2,3,4,5,6]);
+export function readYears(params) {
+  const several=params.get('years');
+  if(several==='none')return [];
+  if(several!==null){
+    const years=ALL_YEARS.filter(y=>several.split(',').includes(String(y)));
+    return years.length?years:[...ALL_YEARS];
+  }
+  const one=params.get('year');
+  return /^[0-6]$/.test(one||'')?[Number(one)]:[...ALL_YEARS];
+}
+export function vocabularyRoute(years,{topic=null,query=''}={}) {
+  const chosen=ALL_YEARS.filter(y=>Array.isArray(years)&&years.includes(y));
+  const params=new URLSearchParams();
+  if(chosen.length===1)params.set('year',String(chosen[0]));
+  else if(chosen.length===0)params.set('years','none');
+  else if(chosen.length<ALL_YEARS.length)params.set('years',chosen.join(','));
+  if(TOPICS.some(t=>t.id===topic))params.set('topic',topic);
+  if(query.trim())params.set('q',query.trim());
+  const encoded=params.toString().replace(/%2C/g,',');
+  return `#/vocabulary${encoded?'?'+encoded:''}`;
+}
+export function yearFilterLabel(years) {
+  const count=ALL_YEARS.filter(y=>years.includes(y)).length;
+  if(count===ALL_YEARS.length)return 'All year levels';
+  if(count===0)return 'Select year levels';
+  if(count===1){const y=ALL_YEARS.find(y=>years.includes(y));return y===0?'Prep':`Year ${y}`;}
+  return `${count} year levels`;
+}
 export function resourceRoute(page,{year=null,topic=null,query=''}={}) {
   const params=new URLSearchParams();
   if(Number.isInteger(year)&&year>=0&&year<=6)params.set('year',String(year));
