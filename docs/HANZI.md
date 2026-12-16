@@ -37,12 +37,14 @@ Do not add, remove, merge or rename these sections without owner approval. Chara
 
 ## 3. Card illustrations
 
-| Hanzi card | Illustration | Colour |
+| Hanzi card | Illustration (owner-supplied, 16 Dec 2026) | Colour |
 |---|---|---|
-| Dictionary | Former Character Games (`hanzi.png` 1080,278,135,114) | blue (unchanged) |
-| Basics | Former Stroke Order (`hanzi.png` 330,281,145,112) | site yellow (was peach) |
-| Sight Characters | Former Basic Characters (`hanzi.png` 100,289,109,92) | pink (unchanged) |
-| Practice | Pinyin Practice game controller (`pinyin.png` 1060,281,141,105) | green / mint (unchanged, from Writing Practice) |
+| Dictionary | `assets/hanzi/home-dictionary.webp` (magnifier, 字), 446×457 | blue (unchanged, from Character Games) |
+| Basics | `assets/hanzi/home-basics.webp` (学 in a 米字格, red strokes, no numbers), 431×436 | site yellow (was peach, Stroke Order) |
+| Sight Characters | `assets/hanzi/home-sight-characters.webp` (人), 511×430 | pink (unchanged, from Basic Characters) |
+| Practice | `assets/hanzi/home-practice.webp` (game controller), 494×385 | green / mint (unchanged, from Writing Practice) |
+
+Transparent WebP at native size, cut from the owner's 2000×667 set (no upscaling). The former `hanzi.png` crops are no longer used on the cards; the file stays (banner). A second owner image (numbered 学 stroke order) was **not used**: it numbers 7 strokes (学 has 8; the 冖 横钩 is unnumbered) and puts the bottom 横 of 子 before the 竖钩.
 
 Section-card illustrations H01–H07 are **temporary placeholders**: `dist/assets/hanzi/h0N-…-placeholder.svg`, each marked "Temporary illustration". They must be replaced by approved final artwork before a Production release.
 

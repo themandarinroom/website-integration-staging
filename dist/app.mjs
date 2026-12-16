@@ -212,15 +212,15 @@ const learning={
     ['basics','Basics','Initials, finals and tones.',566,281,166,102,'yellow',true],
     ['practice','Practice','Sorting, syllable building and tongue twisters.',1060,281,141,105,'blue',true]
   ]},
-  // Hanzi Redesign Phase A (owner-approved information architecture, Dec 2026): four sections.
-  // Dictionary keeps the Character Games illustration and colour; Basics the Stroke Order illustration, peach
-  // becoming the site yellow; Sight Characters the Basic Characters ones; Practice keeps the Writing Practice
-  // colour and reuses the Pinyin Practice game-controller illustration (the optional 10th value names its sheet).
+  // Hanzi Redesign Phase A (owner-approved information architecture, Dec 2026): four sections, keeping the
+  // colours of the cards they replace (Character Games blue, Stroke Order peach → site yellow, Basic Characters
+  // pink, Writing Practice green). Illustrations: owner-supplied transparent WebP set (16 Dec 2026); the optional
+  // 10th value is an image file (x and y unused, w and h its pixel size) or the name of a sprite sheet.
   hanzi:{title:'Hanzi',colour:'green',description:'Explore, recognise and use Chinese characters.',banner:[1000,121,442,116],items:[
-    ['dictionary','Dictionary','Look up Chinese characters.',1080,278,135,114,'blue',true],
-    ['basics','Basics','Explore strokes and radicals.',330,281,145,112,'yellow',true],
-    ['sight-characters','Sight Characters','Learn to recognise Chinese characters.',100,289,109,92,'pink',true],
-    ['practice','Practice','Practise typing, sorting and building characters.',1060,281,141,105,'green',true,'pinyin']
+    ['dictionary','Dictionary','Look up Chinese characters.',0,0,446,457,'blue',true,'assets/hanzi/home-dictionary.webp'],
+    ['basics','Basics','Explore strokes and radicals.',0,0,431,436,'yellow',true,'assets/hanzi/home-basics.webp'],
+    ['sight-characters','Sight Characters','Learn to recognise Chinese characters.',0,0,511,430,'pink',true,'assets/hanzi/home-sight-characters.webp'],
+    ['practice','Practice','Practise typing, sorting and building characters.',0,0,494,385,'green',true,'assets/hanzi/home-practice.webp']
   ]}
 };
 // Learning cards that open a page (one full-card link, no arrow) instead of an introduction dialog.
@@ -235,9 +235,11 @@ function learningAction(page,id,title,ready) {
   if(ready)return `<button class="circle" data-learning="${key}" aria-label="Explore ${title}">${arrow}</button><span class="badge">Introduction</span>`;
   return '<span class="badge">Coming soon</span>';
 }
+// Decorative card illustration: a whole image file, or a region of a sprite sheet.
+const cardArt=(sheet,x,y,w,h)=>sheet.endsWith('.webp')?`<img class="clip-art learning-art" src="${sheet}" width="${w}" height="${h}" alt="" decoding="async">`:art(sheet,x,y,w,h);
 function learningPage(page) {
   const config=learning[page];
-  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid${page==='pinyin'?' pinyin-sections':page==='hanzi'?' hanzi-sections':''}">${config.items.map(([id,title,description,x,y,w,h,colour,ready,sheet=page])=>`<article class="learning-card ${colour}">${art(sheet,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${learningAction(page,id,title,ready)}</article>`).join('')}</div>`;
+  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid${page==='pinyin'?' pinyin-sections':page==='hanzi'?' hanzi-sections':''}">${config.items.map(([id,title,description,x,y,w,h,colour,ready,sheet=page])=>`<article class="learning-card ${colour}">${cardArt(sheet,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${learningAction(page,id,title,ready)}</article>`).join('')}</div>`;
 }
 function about() {
   return `<section class="about-intro"><div><h1>About</h1><h2>The Mandarin Room</h2><p>The Mandarin Room is a free educational platform created by a primary school Mandarin teacher in Australia. It brings together vocabulary, structured lessons, interactive activities, Pinyin and Chinese character learning resources to make Mandarin learning engaging, accessible and enjoyable.</p></div><div class="about-chinese" lang="zh-Hans"><h2>关于我们</h2><p>The Mandarin Room 是一个由澳大利亚小学中文教师创建的免费中文学习平台，汇集中文词汇、教学单元、互动活动、汉语拼音及汉字学习资源，致力于让中文学习变得有趣、轻松且富有意义。</p></div>${art('about',980,109,519,261)}</section>

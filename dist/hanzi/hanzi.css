@@ -3,6 +3,8 @@
    Pinyin pages (owner, Dec 2026). Hanzi page: four quarters. Basics and Sight Characters: two halves. Practice
    uses the Pinyin three-thirds grid (pinyin-nav-grid-3). */
 .learning-grid.hanzi-sections{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}
+/* Owner-supplied transparent WebP illustrations: fit the card's illustration box without distortion. */
+.learning-card .learning-art{object-fit:contain;display:block}
 .pinyin-nav-grid.hanzi-nav-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
 
 /* Narrower screens only tighten spacing and type; the number of columns never changes. */

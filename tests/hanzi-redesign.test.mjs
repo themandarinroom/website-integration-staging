@@ -32,13 +32,20 @@ test('Hanzi page: subtitle, then exactly four cards in the approved order with t
     assert(!html.includes(removed), removed);
 });
 
-test('Hanzi cards keep the existing illustrations; Practice reuses the Pinyin Practice game controller', () => {
+// Owner instruction (16 Dec 2026): the four Hanzi card illustrations are replaced by the owner-supplied set.
+const HOME_ART = [['dictionary', 446, 457, 'blue'], ['basics', 431, 436, 'yellow'], ['sight-characters', 511, 430, 'pink'], ['practice', 494, 385, 'green']];
+test('Hanzi cards use the owner-supplied illustrations and keep their colours (Basics: peach → yellow)', () => {
   const cards = learningCards('hanzi').split('<article class="learning-card ').slice(1);
-  // Same sprite regions as Character Games, Stroke Order and Basic Characters; Practice = Pinyin Practice (former Games).
-  assert.match(cards[0], /^blue"><svg class="clip-art" data-art="hanzi,1080,278,135,114">/);    // Dictionary: colour unchanged
-  assert.match(cards[1], /^yellow"><svg class="clip-art" data-art="hanzi,330,281,145,112">/);   // Basics: peach → yellow
-  assert.match(cards[2], /^pink"><svg class="clip-art" data-art="hanzi,100,289,109,92">/);      // Sight Characters: unchanged
-  assert.match(cards[3], /^green"><svg class="clip-art" data-art="pinyin,1060,281,141,105">/);  // Practice: colour unchanged
+  HOME_ART.forEach(([id, w, h, colour], i) => assert(cards[i].startsWith(`${colour}"><img class="clip-art learning-art" src="assets/hanzi/home-${id}.webp" width="${w}" height="${h}" alt="" decoding="async">`), id));
+  for (const [id, w, h] of HOME_ART) {
+    const file = fs.readFileSync(path.join(root, `dist/assets/hanzi/home-${id}.webp`));
+    assert.equal(file.subarray(0, 4).toString(), 'RIFF'); assert.equal(file.subarray(8, 12).toString(), 'WEBP');
+    assert(file.includes(Buffer.from('ALPH')), `${id}: transparent`);
+    assert(file.length < 100 * 1024, `${id}: under 100 KB`);
+    const vp8x = file.indexOf('VP8X'); assert(vp8x > 0);
+    const size = o => file[vp8x + o] | file[vp8x + o + 1] << 8 | file[vp8x + o + 2] << 16;
+    assert.deepEqual([size(12) + 1, size(15) + 1], [w, h], `${id}: declared size`);
+  }
   assert.match(learningCards('pinyin'), /data-art="pinyin,1060,281,141,105"/);                 // the Pinyin card is unchanged
   assert.match(learningCards('hanzi'), /^<section class="banner learning-banner green">.*data-art="hanzi,1000,121,442,116,banner-art"/s);
 });
@@ -132,10 +139,10 @@ test('temporary H01–H07 illustrations: seven same-site SVGs, each visibly mark
 
 test('wiring: stylesheet and modules are cache-busted and allowlisted; the old Basic Characters dialog code is kept', () => {
   const index = read('dist/index.html');
-  assert.match(index, /<link rel="stylesheet" href="hanzi\/hanzi\.css\?v=hanzi-a-1">/);
+  assert.match(index, /<link rel="stylesheet" href="hanzi\/hanzi\.css\?v=hanzi-a-2">/);
   assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=hanzi-a-1'/);
   const verify = read('scripts/verify-payload.mjs');
-  for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...Object.values(HANZI_ART).map(n => `assets/hanzi/${n}-placeholder.svg`)])
+  for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...HOME_ART.map(([id]) => `assets/hanzi/home-${id}.webp`), ...Object.values(HANZI_ART).map(n => `assets/hanzi/${n}-placeholder.svg`)])
     assert(verify.includes(`'${file}'`), file);
   assert.match(read('package.json'), /node --check dist\/hanzi\/hanzi-view\.mjs/);
   // Not reachable from the new cards, but not deleted (no unapproved removal of existing content).
