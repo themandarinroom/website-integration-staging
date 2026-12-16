@@ -50,6 +50,7 @@ Section-card illustrations H01–H07 are **temporary placeholders**: `dist/asset
 
 | Date | Milestone | Commit / environment | Result |
 |---|---|---|---|
-| 16 Dec 2026 | Phase A: Hanzi page, Basics, Sight Characters, Practice, routes | branch `claude/hanzi-redesign-phase-a` (stacked on `claude/pinyin-home-basics-practice` `b6980d9`) | Local only. Not pushed, not deployed. Awaiting owner review |
+| 16 Dec 2026 | Phase A: Hanzi page, Basics, Sight Characters, Practice, routes | `c9cff6f`, branch `claude/hanzi-redesign-phase-a` (stacked on `claude/pinyin-home-basics-practice` `b6980d9`) | Local commit; owner review package delivered |
+| 16 Dec 2026 | Phase A: Staging preview (owner approved) | `dist/` of `c9cff6f` on channel **`hanzi-redesign`** (the-mandarin-room-staging), version `2aa7956bcd1605ce`, expires 30 Dec 2026 | 88/88 served files identical; other channels unchanged; Auth: only this channel's domain added. Branch not pushed. Awaiting owner device acceptance |
 
 All seven activities are Coming soon. **Typing Practice Level 1** and the **36 Characters** teaching resources were not found in any repository or workspace folder; the owner is to supply their location. Nothing was invented in their place.
