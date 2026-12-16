@@ -23,15 +23,16 @@ a.pinyin-nav-card:focus-visible{outline:3px solid #216daf;outline-offset:4px}
 .pinyin-nav-sample{font-size:40px;font-weight:600;letter-spacing:2px;line-height:1.1}
 .pinyin-nav-card.pink{background:var(--pink)}.pinyin-nav-card.blue{background:var(--blue)}
 /* peach, lavender, green (mint) and yellow card colours come from the site's colour classes. */
-/* Basics and Practice: three cards per row; a card that opens a dialog is a whole-card button. */
-.pinyin-nav-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1120px}
+/* Basics and Practice: always three cards per row, each one third of the page width (owner, 16 Dec 2026).
+   A card that opens a dialog is a whole-card button. */
+.pinyin-nav-grid.pinyin-nav-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
 button.pinyin-nav-card{border:0;margin:0;font:inherit;text-align:left;cursor:pointer;width:100%;-webkit-appearance:none;appearance:none}
 button.pinyin-nav-card:hover{box-shadow:0 3px 12px #14223918}
 button.pinyin-nav-card:focus-visible{outline:3px solid #216daf;outline-offset:4px}
 /* Basics and Practice illustrations: one 4:3 box so cards line up; multiply blends white edges into the card colour. */
 .pinyin-nav-art{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;mix-blend-mode:multiply;margin:0 0 6px}
-/* Pinyin page: two section cards (Basics, Practice), side by side at every width. */
-.learning-grid.pinyin-sections{grid-template-columns:repeat(2,minmax(0,1fr));max-width:820px}
+/* Pinyin page: two section cards (Basics, Practice), each half the page width at every size (owner, 16 Dec 2026). */
+.learning-grid.pinyin-sections{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
 
 /* Pinyin page: the Initials & Finals card is a full-card link (catalog-resource-open overlay). */
 .learning-card-open{background:transparent;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
@@ -103,8 +104,9 @@ main:has(.pinyin-chart-page){padding-top:12px}
   .pinyin-card{min-height:150px}
   .pinyin-letter{font-size:46px}.pinyin-emoji{font-size:40px}.pinyin-chart{--label-size:18px}.pinyin-hanzi{font-size:22px}
 }
-@media(max-width:999px){.pinyin-nav-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.pinyin-nav-grid,.pinyin-nav-grid-3{grid-template-columns:1fr}.pinyin-heading h1{font-size:26px}}
+@media(max-width:999px){.pinyin-nav-grid-3{gap:12px}.pinyin-nav-grid-3 .pinyin-nav-card{padding:16px 16px 18px;min-height:0}.pinyin-nav-grid-3 .pinyin-nav-card h2{font-size:19px}}
+@media(max-width:700px){.pinyin-nav-grid-3{gap:8px}.pinyin-nav-grid-3 .pinyin-nav-card{padding:10px 8px 12px;border-radius:12px;gap:4px}.pinyin-nav-grid-3 .pinyin-nav-card h2{font-size:15px;line-height:1.25}.pinyin-nav-grid-3 .pinyin-nav-card h2 span{display:block;font-size:14px}.pinyin-nav-grid-3 .pinyin-nav-card p{font-size:12px;line-height:1.35}.pinyin-nav-grid-3 .pinyin-nav-card .badge{font-size:10px;padding:3px 6px}}
+@media(max-width:700px){.pinyin-nav-grid{grid-template-columns:1fr}.pinyin-heading h1{font-size:26px}}
 @media(max-width:520px){
   .pinyin-group{gap:7px}.pinyin-chart{gap:10px}
   .pinyin-card{min-height:118px;padding:8px 3px 10px;border-radius:12px}

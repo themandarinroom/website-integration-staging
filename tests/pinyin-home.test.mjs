@@ -59,7 +59,9 @@ test('the two-card grid is scoped to the Pinyin page; Hanzi keeps its six-card l
   assert.match(hanzi, /<div class="learning-grid">/);
   assert.equal(hanzi.split('<article class="learning-card ').length - 1, 6);
   const css = read('dist/pinyin/pinyin.css');
-  assert.match(css, /\.learning-grid\.pinyin-sections\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);max-width:820px\}/);
+  // Always two equal halves of the page width (owner, 16 Dec 2026): no cap, and no breakpoint changes the columns.
+  assert.match(css, /\.learning-grid\.pinyin-sections\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);max-width:none\}/);
+  assert.equal((css.match(/pinyin-sections[^{]*\{[^}]*grid-template-columns/g) || []).length, 1);
   assert(!/(^|\})\s*\.learning-grid\{/m.test(css), 'no unscoped learning-grid rule');
 });
 
@@ -125,18 +127,20 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
   assert.match(css, /a\.pinyin-nav-card:hover\{box-shadow:0 3px 12px #14223918;text-decoration:none\}/);
   assert.match(css, /button\.pinyin-nav-card\{border:0;margin:0;font:inherit;text-align:left;cursor:pointer;width:100%;/);
   assert.match(css, /button\.pinyin-nav-card:focus-visible\{outline:3px solid #216daf;outline-offset:4px\}/);
-  assert.match(css, /\.pinyin-nav-grid-3\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);max-width:1120px\}/);
-  assert.match(css, /@media\(max-width:999px\)\{\.pinyin-nav-grid-3\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
-  assert.match(css, /@media\(max-width:700px\)\{\.pinyin-nav-grid,\.pinyin-nav-grid-3\{grid-template-columns:1fr\}/);
+  // Basics / Practice: always three equal thirds of the page width (owner, 16 Dec 2026); smaller screens only
+  // tighten spacing and type, never the column count.
+  assert.match(css, /\.pinyin-nav-grid\.pinyin-nav-grid-3\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);max-width:none\}/);
+  assert.equal((css.match(/pinyin-nav-grid-3[^{]*\{[^}]*grid-template-columns/g) || []).length, 1);
+  assert.match(css, /@media\(max-width:700px\)\{\.pinyin-nav-grid\{grid-template-columns:1fr\}/);   // old Initials & Finals page unchanged
 });
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=pinyin-home-3/);
-  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-3/);
+  assert.match(index, /app\.mjs\?v=pinyin-home-4/);
+  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-4/);
   const app = read('dist/app.mjs');
-  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-3'/);
-  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-3'/);
+  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-4'/);
+  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-4'/);
 });
 
 // ---- Card illustrations (owner approved "使用插图", 16 Dec 2026) ----

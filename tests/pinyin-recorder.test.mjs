@@ -341,7 +341,7 @@ test('student pages stay microphone-free and unchanged from the accepted Phase B
     'availability.mjs': 'd9f171e667b4ef3ea558bc2d30022bcfa7642bb54d02261bfa3bd2eca6f8b5f6',
     'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58',
     'pinyin-view.mjs': 'dc4ad7fb88fc3f8612cc802647944d2563945831a88bbb00d40c6f5383486558',
-    'pinyin.css': '5f1962a0814e4f74aaee401f73b7c810349ee2660b7157fd4b434a58e59fe8cc'
+    'pinyin.css': 'cdb32538fd9187e3e07b50087e757252451e69a80c84a43753ffd7f117609c6e'
   });
   const walk = dir => fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
   const outside = walk('dist').filter(f => /\.(mjs|js|html)$/.test(f) && !f.startsWith('dist/pinyin-recorder'));
