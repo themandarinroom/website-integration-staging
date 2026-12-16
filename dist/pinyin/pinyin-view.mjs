@@ -15,7 +15,7 @@ function trail(links) {
 
 // Owner-supplied card illustrations (16 Dec 2026), same-site WebP. Decorative: the card title says the same.
 const ART = Object.freeze({
-  initials: ['basics-initials', 640, 557], finals: ['basics-finals', 640, 541], tones: ['basics-tones', 640, 552],
+  initials: ['basics-initials', 640, 544], finals: ['basics-finals', 640, 520], tones: ['basics-tones', 640, 520],
   sorting: ['practice-sorting', 640, 488], builder: ['practice-syllable-builder', 640, 419], twisters: ['practice-tongue-twisters', 640, 517]
 });
 function cardArt(id) {

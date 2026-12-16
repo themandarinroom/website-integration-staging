@@ -186,7 +186,7 @@ test('website wiring: the Initials & Finals dialog stays replaced by a page; Ton
   assert.match(app, /page\.startsWith\('pinyin-'\)\?'pinyin'/);
   assert.match(app, /'pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials'/);
   assert.match(app, /history\.replaceState\(history\.state,'',hanzi\?'#\/pinyin\/initials\?hanzi=1':'#\/pinyin\/initials'\)/);
-  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-home-2">/);
+  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-home-3">/);
 });
 
 test('static-only boundary: no microphone, audio, speech, Firebase, network, storage or image assets', () => {

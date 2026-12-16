@@ -132,15 +132,15 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=pinyin-home-2/);
-  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-2/);
+  assert.match(index, /app\.mjs\?v=pinyin-home-3/);
+  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-3/);
   const app = read('dist/app.mjs');
-  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-2'/);
-  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-2'/);
+  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-3'/);
+  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-3'/);
 });
 
 // ---- Card illustrations (owner approved "使用插图", 16 Dec 2026) ----
-const ART_FILES = {'basics-initials': [640, 557], 'basics-finals': [640, 541], 'basics-tones': [640, 552],
+const ART_FILES = {'basics-initials': [640, 544], 'basics-finals': [640, 520], 'basics-tones': [640, 520],
   'practice-sorting': [640, 488], 'practice-syllable-builder': [640, 419], 'practice-tongue-twisters': [640, 517]};
 
 function webpSize(file) {   // VP8 (lossy) frame header: 14-bit width/height after the start code
@@ -156,7 +156,8 @@ test('six owner-supplied illustrations: same-site WebP, declared sizes, small, a
   for (const [name, size] of Object.entries(ART_FILES)) {
     const file = path.join(root, `dist/assets/pinyin/${name}.webp`);
     assert.deepEqual(webpSize(file), size, name);
-    assert(fs.statSync(file).size < 80000, `${name} under 80 KB`);
+    // 100 KB: the Basics art (owner replacement, 16 Dec) keeps its watercolour paper texture at quality 80.
+    assert(fs.statSync(file).size < 100000, `${name} under 100 KB`);
     assert(allow.includes(`'assets/pinyin/${name}.webp'`), `${name} allowlisted`);
   }
 });
