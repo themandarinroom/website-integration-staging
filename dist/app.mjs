@@ -6,7 +6,7 @@ import {getStudentUnit} from './unit-viewer/student-data.mjs';
 import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopicResources} from './catalog.mjs';
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
 import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=hanzi-a-1';
-import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=hanzi-a-1';
+import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=hanzi-a-2';
 import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-home-4';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
 

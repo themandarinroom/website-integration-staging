@@ -28,15 +28,16 @@ function trail(links) {
   return `<nav class="pinyin-trail" aria-label="Breadcrumb">${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('<span class="pinyin-trail-sep" aria-hidden="true">/</span>')}</nav>`;
 }
 
-// H01–H07 card illustrations. TEMPORARY placeholders for local and preview review only (Illustration Asset
-// Request in the Phase A report): each file is marked "Temporary" inside the artwork and must be replaced by
-// the approved final illustration before any Production release.
+// H01–H07 card illustrations: owner-supplied (16 Dec 2026), transparent WebP, 640 px wide, cut to the artwork.
+// Decorative: the card title says the same. [file, width, height]
 export const HANZI_ART = Object.freeze({
-  strokes: 'h01-strokes', radicals: 'h02-radicals', origins: 'h03-origins', thirtySix: 'h04-36-characters',
-  typing: 'h05-typing-practice', sorting: 'h06-sorting', builder: 'h07-character-builder'
+  strokes: ['h01-strokes', 640, 402], radicals: ['h02-radicals', 640, 431], origins: ['h03-origins', 640, 629],
+  thirtySix: ['h04-36-characters', 640, 427], typing: ['h05-typing-practice', 640, 432], sorting: ['h06-sorting', 640, 417],
+  builder: ['h07-character-builder', 640, 478]
 });
 function cardArt(id) {
-  return `<img class="pinyin-nav-art" src="assets/hanzi/${HANZI_ART[id]}-placeholder.svg" width="640" height="480" alt="" loading="lazy" decoding="async" data-placeholder-art>`;
+  const [file, width, height] = HANZI_ART[id];
+  return `<img class="pinyin-nav-art" src="assets/hanzi/${file}.webp" width="${width}" height="${height}" alt="" loading="lazy" decoding="async">`;
 }
 
 // Every card is one whole-card link. A card whose activity is not built yet carries a Coming soon badge.

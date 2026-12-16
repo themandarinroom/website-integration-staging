@@ -125,24 +125,36 @@ test('layout: cards have no fixed width and share the page width equally at ever
   assert.match(read('dist/pinyin/pinyin.css'), /\.pinyin-nav-grid\.pinyin-nav-grid-3\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);max-width:none\}/);
 });
 
-test('temporary H01–H07 illustrations: seven same-site SVGs, each visibly marked Temporary', () => {
-  assert.deepEqual(Object.values(HANZI_ART), ['h01-strokes', 'h02-radicals', 'h03-origins', 'h04-36-characters', 'h05-typing-practice', 'h06-sorting', 'h07-character-builder']);
-  for (const name of Object.values(HANZI_ART)) {
-    const svg = read(`dist/assets/hanzi/${name}-placeholder.svg`);
-    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 640 480"/);
-    assert.match(svg, /TEMPORARY placeholder/); assert.match(svg, />Temporary illustration<\/text>/);
-    assert(!/<image|href=|<script|url\((?!#)/.test(svg), `${name}: self-contained`);
+// Owner-supplied final illustrations (16 Dec 2026): transparent WebP, 640 px wide, under 100 KB, sizes as declared.
+function webpSize(file) {
+  const vp8x = file.indexOf('VP8X'); assert(vp8x > 0, 'extended WebP');
+  const n = o => file[vp8x + o] | file[vp8x + o + 1] << 8 | file[vp8x + o + 2] << 16;
+  return [n(12) + 1, n(15) + 1];
+}
+test('H01–H07 illustrations: the owner-supplied set, transparent WebP, declared sizes, no placeholders left', () => {
+  assert.deepEqual(Object.values(HANZI_ART).map(a => a[0]), ['h01-strokes', 'h02-radicals', 'h03-origins', 'h04-36-characters', 'h05-typing-practice', 'h06-sorting', 'h07-character-builder']);
+  for (const [name, width, height] of Object.values(HANZI_ART)) {
+    const file = fs.readFileSync(path.join(root, `dist/assets/hanzi/${name}.webp`));
+    assert.equal(file.subarray(8, 12).toString(), 'WEBP', name);
+    assert(file.includes(Buffer.from('ALPH')), `${name}: transparent`);
+    assert(file.length < 100 * 1024, `${name}: under 100 KB`);
+    assert.deepEqual(webpSize(file), [width, height], `${name}: declared size`);
+    assert.equal(width, 640);
   }
   for (const html of [basicsPage(), sightCharactersPage(), practicePage()])
-    for (const [, src] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) assert.match(src, /^assets\/hanzi\/h0[1-7]-[a-z0-9-]+-placeholder\.svg$/);
+    for (const [img] of html.matchAll(/<img [^>]*>/g)) {
+      assert.match(img, /^<img class="pinyin-nav-art" src="assets\/hanzi\/h0[1-7]-[a-z0-9-]+\.webp" width="640" height="\d+" alt="" loading="lazy" decoding="async">$/);
+    }
+  assert(!fs.readdirSync(path.join(root, 'dist/assets/hanzi')).some(f => /placeholder/.test(f)), 'placeholders removed');
+  assert(!/placeholder|Temporary/i.test(read('dist/hanzi/hanzi-view.mjs')));
 });
 
 test('wiring: stylesheet and modules are cache-busted and allowlisted; the old Basic Characters dialog code is kept', () => {
   const index = read('dist/index.html');
   assert.match(index, /<link rel="stylesheet" href="hanzi\/hanzi\.css\?v=hanzi-a-2">/);
-  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=hanzi-a-1'/);
+  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=hanzi-a-2'/);
   const verify = read('scripts/verify-payload.mjs');
-  for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...HOME_ART.map(([id]) => `assets/hanzi/home-${id}.webp`), ...Object.values(HANZI_ART).map(n => `assets/hanzi/${n}-placeholder.svg`)])
+  for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...HOME_ART.map(([id]) => `assets/hanzi/home-${id}.webp`), ...Object.values(HANZI_ART).map(([n]) => `assets/hanzi/${n}.webp`)])
     assert(verify.includes(`'${file}'`), file);
   assert.match(read('package.json'), /node --check dist\/hanzi\/hanzi-view\.mjs/);
   // Not reachable from the new cards, but not deleted (no unapproved removal of existing content).
