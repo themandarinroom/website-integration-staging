@@ -1,7 +1,7 @@
 // Pinyin pages: pure HTML renderers (no DOM, no network, no Firebase, no audio, no microphone).
-// Phase B: the chart is static. Each card already has its two future audio regions (initial sound;
-// emoji + example word) carrying stable recording-slot IDs. They are deliberately NOT buttons yet, so
-// nothing looks like a working audio control until teacher recordings are published.
+// Each card has two independent audio targets carrying stable recording-slot IDs (initial sound; emoji + example word).
+// Phase B rendered them as plain regions. Phase E renders them as buttons only when student audio is enabled
+// (`audio: true`); playback itself lives in chart-audio.mjs and never derives audio identity from visible text.
 import {INITIALS, GROUPS} from './initials-content.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -37,17 +37,24 @@ export function labelFit(pinyin) {
   return length >= 11 ? 'fit-l' : length >= 9 ? 'fit-m' : length >= 7 ? 'fit-s' : 'fit-xs';
 }
 
-export function chartCard(entry) {
+// With audio, each target is a native button (keyboard and touch); its accessible name says which kind of sound it is.
+function target(kind, slot, label, inner, audio) {
+  return audio
+    ? `<button type="button" class="pinyin-target pinyin-target-${kind}" data-slot="${esc(slot)}" aria-label="${esc(label)}">${inner}</button>`
+    : `<div class="pinyin-target pinyin-target-${kind}" data-slot="${esc(slot)}">${inner}</div>`;
+}
+
+export function chartCard(entry, {audio = false} = {}) {
   const {initial, emoji, hanzi, pinyin, row, column, colour, slots} = entry;
   return `<div class="pinyin-card ${colour} pinyin-r${row} pinyin-c${column}" data-initial="${esc(initial)}">
-    <div class="pinyin-target pinyin-target-initial" data-slot="${esc(slots.initial)}"><span class="pinyin-letter" lang="zh-Latn-pinyin">${esc(initial)}</span></div>
-    <div class="pinyin-target pinyin-target-example" data-slot="${esc(slots.example)}"><span class="pinyin-emoji" aria-hidden="true">${emoji}</span><span class="pinyin-word"><span class="pinyin-hanzi" lang="zh-Hans">${esc(hanzi)}</span><span class="pinyin-example ${labelFit(pinyin)}" lang="zh-Latn-pinyin">${esc(pinyin)}</span></span></div>
+    ${target('initial', slots.initial, `Initial ${initial}`, `<span class="pinyin-letter" lang="zh-Latn-pinyin">${esc(initial)}</span>`, audio)}
+    ${target('example', slots.example, `Example word ${hanzi} ${pinyin}`, `<span class="pinyin-emoji" aria-hidden="true">${emoji}</span><span class="pinyin-word"><span class="pinyin-hanzi" lang="zh-Hans">${esc(hanzi)}</span><span class="pinyin-example ${labelFit(pinyin)}" lang="zh-Latn-pinyin">${esc(pinyin)}</span></span>`, audio)}
   </div>`;
 }
 
-export function initialsChart({showHanzi = false} = {}) {
-  return `<div class="pinyin-chart${showHanzi ? ' show-hanzi' : ''}" id="pinyin-chart" role="group" aria-label="Initials chart">${GROUPS.map(group =>
-    `<div class="pinyin-group" data-group="${group.id}">${INITIALS.filter(entry => entry.group === group.id).map(chartCard).join('')}</div>`).join('')}</div>`;
+export function initialsChart({showHanzi = false, audio = false} = {}) {
+  return `<div class="pinyin-chart${showHanzi ? ' show-hanzi' : ''}${audio ? ' has-audio' : ''}" id="pinyin-chart" role="group" aria-label="Initials chart">${GROUPS.map(group =>
+    `<div class="pinyin-group" data-group="${group.id}">${INITIALS.filter(entry => entry.group === group.id).map(entry => chartCard(entry, {audio})).join('')}</div>`).join('')}</div>`;
 }
 
 function displayToggle(showHanzi) {
@@ -55,14 +62,16 @@ function displayToggle(showHanzi) {
   return `<div class="pinyin-modes" role="group" aria-label="Display">${option('pinyin', 'Pinyin', !showHanzi)}${option('hanzi', 'Pinyin + Hanzi', showHanzi)}</div>`;
 }
 
-export function initialsChartPage({chartAvailable, showHanzi = false}) {
+export const AUDIO_HINT = 'Tap a letter or a word to listen.';
+
+export function initialsChartPage({chartAvailable, showHanzi = false, audio = false}) {
   const parents = trail([[PINYIN_ROUTES.pinyin, 'Pinyin'], [PINYIN_ROUTES.initialsFinals, 'Initials &amp; Finals']]);
   if (!chartAvailable) return `<section class="pinyin-page">${parents}<header class="pinyin-heading"><h1>Initials <span lang="zh-Hans">声母</span></h1></header>
     <p class="empty-state">The Initials chart is coming soon.</p></section>`;
   // Compact heading (breadcrumb + note on one line, title + display toggle on the next) so that the whole
   // chart fits one landscape iPad screen below the unchanged site header.
   return `<section class="pinyin-page pinyin-chart-page"><div class="pinyin-topline">${parents}
-  <p class="pinyin-preview-note" role="note">Preview: audio is not available yet. Teacher recordings will be added before release.</p></div>
+  ${audio ? `<p class="pinyin-preview-note pinyin-audio-hint" id="pinyin-audio-hint">${AUDIO_HINT}</p>` : '<p class="pinyin-preview-note" role="note">Preview: audio is not available yet. Teacher recordings will be added before release.</p>'}</div>
   <header class="pinyin-heading pinyin-chart-heading"><h1>Initials <span lang="zh-Hans">声母</span></h1>${displayToggle(showHanzi)}</header>
-  ${initialsChart({showHanzi})}</section>`;
+  ${initialsChart({showHanzi, audio})}</section>`;
 }

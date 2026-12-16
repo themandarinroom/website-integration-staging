@@ -334,13 +334,27 @@ test('authentication boundary: the microphone is reachable only after authorised
   assert.match(cloud, /httpsCallable\(services\.functions, name/, 'publishing goes through the trusted callables');
 });
 
-test('student pages stay microphone-free and unchanged from the accepted Phase B files', () => {
+test('student pages stay microphone-free; chart content and the audio-off chart are unchanged from accepted Phase B', async () => {
   const sha = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
-  assert.deepEqual(Object.fromEntries(['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css'].map(f => [f, sha(`dist/pinyin/${f}`)])), {
+  const hash = text => crypto.createHash('sha256').update(text).digest('hex');
+  // Content and release gate: byte-identical to Phase B (23 initials, emoji, words, groups, slot IDs).
+  assert.deepEqual(Object.fromEntries(['availability.mjs', 'initials-content.mjs'].map(f => [f, sha(`dist/pinyin/${f}`)])), {
     'availability.mjs': 'd9f171e667b4ef3ea558bc2d30022bcfa7642bb54d02261bfa3bd2eca6f8b5f6',
-    'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58',
-    'pinyin-view.mjs': '5f4ebcb8091734969bb78850cc08777af619c8df36f56543f0576a9f8bced839',
-    'pinyin.css': '91607756e19ba57b2b07288ac5c1bc3e2888907abc89a105244c1bb218882601'
+    'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58'
+  });
+  // Phase E (16 Dec 2026) changed pinyin-view.mjs and pinyin.css for student audio. With audio off, every rendered
+  // page is byte-identical to the accepted Phase B output (hashes taken from the Phase B module at 62dd43f).
+  const view = await import('../dist/pinyin/pinyin-view.mjs');
+  assert.deepEqual({
+    chart: hash(view.initialsChart()), chartHanzi: hash(view.initialsChart({showHanzi: true})),
+    page: hash(view.initialsChartPage({chartAvailable: true})), pageOff: hash(view.initialsChartPage({chartAvailable: false})),
+    nav: hash(view.initialsFinalsPage({chartAvailable: true}))
+  }, {
+    chart: '762e8ac1d6d0856b737848ae89f66de58dc0c4aeb9da7c667704a975ab106cd6',
+    chartHanzi: '5de98d5a79d89211dcb22dc422a4d1a7eeddf9a3ccc8533afa0f1b93ac509258',
+    page: '500a3247fafac76c7450f4e741ce2cdf9c90e6b6a800570d195f85fcc348b5f6',
+    pageOff: 'cf3903993b5771ea0b34100e4245feaa2e9fa1c20be5298e2446ce69601592fa',
+    nav: '90e9cd78067b0e8f2ea6fbc2f366b2535db0604ecd5a4b544ddc6dba8128a352'
   });
   const walk = dir => fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
   const outside = walk('dist').filter(f => /\.(mjs|js|html)$/.test(f) && !f.startsWith('dist/pinyin-recorder'));

@@ -185,12 +185,14 @@ test('website wiring: the Initials & Finals dialog is replaced by a page; Tones 
   assert.match(app, /page\.startsWith\('pinyin-'\)\?'pinyin'/);
   assert.match(app, /'pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials'/);
   assert.match(app, /history\.replaceState\(history\.state,'',hanzi\?'#\/pinyin\/initials\?hanzi=1':'#\/pinyin\/initials'\)/);
-  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-1">/);
+  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-e1">/);
 });
 
 test('static-only boundary: no microphone, audio, speech, Firebase, network, storage or image assets', () => {
-  const files = fs.readdirSync(path.join(root, 'dist/pinyin')).sort();
-  assert.deepEqual(files, ['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css']);
+  // Phase E adds exactly two student-audio modules (tested in tests/pinyin-student-audio.test.mjs); every other
+  // Pinyin file keeps the static-only boundary.
+  assert.deepEqual(fs.readdirSync(path.join(root, 'dist/pinyin')).sort(), ['availability.mjs', 'chart-audio.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css', 'published-manifest.mjs']);
+  const files = ['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css'];
   // Code only: comments may name what is deliberately absent.
   const source = files.map(f => read(`dist/pinyin/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/; \/\/.*$/gm, ';')).join('\n');
   for (const pattern of [/getUserMedia/, /MediaRecorder/, /mediaDevices/, /new Audio|<audio|\.play\(/, /speechSynthesis|SpeechSynthesisUtterance/,

@@ -46,7 +46,7 @@ main:has(.pinyin-chart-page){padding-top:12px}
 .pinyin-card{container-type:inline-size;border-radius:14px;padding:10px 6px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;color:var(--ink)}
 .pinyin-card.pink{background:var(--pink)}.pinyin-card.peach{background:var(--peach)}.pinyin-card.yellow{background:var(--yellow)}
 .pinyin-card.mint{background:var(--mint)}.pinyin-card.aqua{background:var(--aqua)}.pinyin-card.blue{background:var(--blue)}.pinyin-card.lavender{background:var(--lavender)}
-.pinyin-target{display:flex;flex-direction:column;align-items:center;width:100%;border-radius:10px}
+.pinyin-target{display:flex;flex-direction:column;align-items:center;width:100%;border-radius:10px;padding:0}
 .pinyin-target-initial{padding:2px 0 4px}
 .pinyin-target-example{gap:4px;flex:1;justify-content:flex-start}
 .pinyin-letter{font-size:clamp(34px,min(3.7vw,5.2vh),64px);font-weight:600;line-height:1.05}
@@ -101,4 +101,14 @@ main:has(.pinyin-chart-page){padding-top:12px}
   .pinyin-mode{font-size:14px;padding:8px 12px}
 }
 @media(max-width:360px){.pinyin-group{gap:5px}.pinyin-card{padding:8px 1px 10px}}
+/* Student audio (Phase E). Targets become native buttons with the same box as before: no new size, border or
+   background, so cards keep their dimensions and nothing shifts. Feedback is an inset ring on the one target that is
+   loading (dashed) or playing (solid, light wash); the group colour stays visible underneath and no layout changes. */
+button.pinyin-target{-webkit-appearance:none;appearance:none;border:0;background:transparent;margin:0;font:inherit;color:inherit;text-align:center;letter-spacing:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0}
+button.pinyin-target:focus-visible{outline:3px solid #216daf;outline-offset:2px}
+@media(hover:hover){button.pinyin-target:hover{background:#ffffff73}}
+button.pinyin-target[data-audio="loading"]{box-shadow:inset 0 0 0 2px #0c193b40;outline:2px dashed #0c193b80;outline-offset:-2px}
+button.pinyin-target[data-audio="playing"]{background:#ffffffa6;box-shadow:inset 0 0 0 3px #0c193bb3}
+button.pinyin-target[data-audio="playing"]:focus-visible{outline:3px solid #216daf;outline-offset:2px}
+.pinyin-audio-hint.is-error{color:#9b2c22;font-weight:600}
 @media print{.pinyin-modes,.pinyin-preview-note{display:none}.pinyin-card{break-inside:avoid}}

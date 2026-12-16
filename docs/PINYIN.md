@@ -28,6 +28,8 @@
 | 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
 | 16 Dec 2026 | Phase D3.6: **retrospective owner confirmation** of B3, B4, B5 | Owner statement (no date, revision or evidence supplied) | Consolidated **owner-confirmed** result: **11 PASS, 0 FAIL, 0 N/A** (§6A.2a). The original 9 PASS / 2 N/A record is preserved. **Server evidence does not corroborate B4/B5**: no revision after r8, and no publish request from Safari or an iPad in the retained logs |
 | **16 Dec 2026** | **Phase D3: OWNER ACCEPTED; CLOSED** | Owner decision: close on the owner's confirmation | Consolidated **11 PASS, 0 FAIL, 0 N/A** (owner-confirmed). The B4/B5 server-evidence gap is recorded and accepted by the owner (§6A.2a). The owner's visual check of the D3.6 wording was not done; that wording was deployed and verified live by the developer. Phase E not started; it needs its own approval |
+| 16 Dec 2026 | D3 owner decisions executed (D3 branch unchanged at `62dd43f`) | Staging admin operations; pushes; PRs | Expiries: `pinyin-publish` extended to **3 Jan 2027, 21:17 AEDT** (content unchanged); `pinyin-recorder` expires naturally 20 Dec. The stale `homepage-redesign` Auth domain had already been pruned by another session's CLI deploy, so no Auth write was made. The D3.6b test WebP was deleted (generation precondition, unreferenced). PRs: website#5 (`62dd43f`, conflicts with `production` noted) and vocabularylibrary#14 (`8585520`). Not merged (§6A.5) |
+| **16 Dec 2026** | **Phase E — LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW** | Branch `claude/pinyin-phase-e-student-audio` (base `62dd43f`), local only | Student audio on the Initials chart, from the active published manifest only. Unit and browser tests: §6B. Not pushed, not deployed |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -189,7 +191,7 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
 **Rendering and layout**
 - Renderer: `dist/pinyin/pinyin-view.mjs`.
 - Styles: `dist/pinyin/pinyin.css`. Single-line labels use container-query sizing. The wide screen layout is the PDF's 9-column grid. Narrower screens use grouped rows.
-- The two future audio regions per card are inert `<div>`s carrying `data-slot`.
+- Phase B: the two audio regions per card were inert `<div>`s carrying `data-slot`. Phase E renders them as native buttons when student audio is on (§6B). With audio off, the output is byte-identical to Phase B.
 
 Student modules never touch the microphone; a test scans every file outside `dist/pinyin-recorder/`.
 
@@ -236,7 +238,7 @@ Student modules never touch the microphone; a test scans every file outside `dis
 
 ## 4. Release gates (Production build)
 
-`scripts/build-production.mjs` rewrites two lines, each with an exact-count check:
+`scripts/build-production.mjs` rewrites these lines, each with an exact-count check. Phase E adds a third: `pinyin/published-manifest.mjs` `PINYIN_PROJECT` → `the-mandarin-room`.
 
 | Gate | Staging payload | Production build |
 |---|---|---|
@@ -509,6 +511,88 @@ Only the open items. The nine passed checks are not repeated.
 3. **If they do not appear on that exact URL:** take a screenshot of the whole screen, including the address bar. That would be a WebKit defect to investigate before closeout.
 4. **The D3.6 build is deployed (6 Dec, 21:17):** check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
 5. **Deadline:** both previews expire on **20 Dec 2026**: `pinyin-recorder` at 15:00 AEDT and `pinyin-publish` at 21:17 AEDT. Steps 1–4 need `pinyin-publish` before then; otherwise extending its expiry (one CLI command, no content change) needs owner approval.
+
+### 6A.5 D3 owner decisions executed (16 Dec 2026)
+
+These operations run under the owner's "D3 Final Owner Decisions & Phase E Development Authorisation" (16 Dec 2026). The D3 branch itself stays at the accepted tip `62dd43f`; this record lives on the Phase E branch.
+
+| Decision | Result |
+|---|---|
+| D2.8 preview `pinyin-recorder` | Natural expiry, **20 Dec 2026, 15:00 AEDT**. Not extended, redeployed or deleted |
+| D3 preview `pinyin-publish` | Extended by 14 days with the Hosting API (`channels.patch`, `expireTime` only; no redeploy). New expiry as returned: **2027-01-03T10:17:15Z (3 Jan 2027, 21:17 AEDT)**. Version `a053e725182db314` unchanged; 73/73 served files identical; Auth session and CORS verified |
+| Stale `homepage-redesign` Auth domain | **Already absent.** The audit log shows the Firebase CLI pruned it at 03:25 UTC on 16 Dec, during another session's `vocab-year-filter` preview deploy (14 expired-channel domains removed). No Auth write was made by this task |
+| Upload-token exposure | **Accepted as a residual risk** for non-sensitive teacher-recorded instructional audio only; not for student voices, personal or sensitive information, confidential material or other workflows. Drafts are not private from the instant of upload. Future work stays recorded: remove the window; dedicated least-privilege service account |
+| Test account (`ifz1…aDe2`) | Retained, with unchanged permissions, for Pinyin Staging testing. **Phase E closeout requirement:** set its `authorizedTeachers` entry to `active: false`, verify access is revoked, and keep the account and its data |
+| D3.6b test WebP | Identity verified against the D3.6b evidence. 0 references in all 197 Staging Firestore documents. Deleted with `ifGenerationMatch=1796557681018653` (204, then 404). Evidence kept |
+| Pushes and PRs | website-integration-staging#5 (`62dd43f` → `production`; 3 cache-busting conflicts with the year-filter release to resolve before merge, which needs approval) and vocabularylibrary#14 (`8585520` → `main`, mergeable). Pushed by explicit URL; push guards unchanged; no workflow triggered. **Proposed merge order:** #14, then #5. Neither is merged |
+
+**Rules authority gap (follow-up):** the Pinyin rules deployed to Staging are recorded only in this repository (`docs/proposals/pinyin-phase-d/staging-deployed/`). The Vocabulary Library root `firestore.rules`/`storage.rules` (the rules authority) do not contain them, so deploying those root rules to Staging as they are would remove the Pinyin rules.
+
+## 6B. Phase E: student audio playback (LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW)
+
+**Scope:**
+- The Initials chart plays the active published teacher recordings: 46 independent targets (23 initials and 23 example words).
+- There is no sign-in, and the chart design is unchanged.
+- No new audio system, format, fallback (AI Voice or speech synthesis) or voice control.
+
+**Branch:**
+- `claude/pinyin-phase-e-student-audio`, base `62dd43f` (the D3 PR tip).
+- Worktree: `../website-pinyin-e`.
+- Local only.
+- It depends on website#5 (D3 client and chart) and on vocabularylibrary#14 (the Functions that write the manifest). If #5 changes before merge, rebase or merge Phase E onto the merged result through its own approved PR.
+
+**Modules (new):**
+- `dist/pinyin/published-manifest.mjs`:
+  - **one** anonymous Firestore REST `get` of `pinyinPublished/initials` (`credentials: omit`, `cache: no-store`);
+  - nothing else: no Firebase SDK, Auth, drafts, history or Functions.
+- **Validation:**
+  - chart-level problems make the chart unavailable: wrong `chartId`, `schemaVersion` other than 1, an invalid `revision`, or no `recordings`;
+  - each of the 46 registry slots needs `versionId` `v<13 digits>-<8 hex>`, `mimeType` `audio/webm;codecs=opus`, a positive `durationMs` and `sizeBytes`;
+  - its `url` must be exactly the object `pinyin/initials/<slot>/<versionId>.webm` in this project's bucket, with `alt=media` and a token;
+  - a bad or missing slot disables only that slot and is never substituted.
+  - The schema is the live one (checked read-only on 16 Dec: r8, 46/46 valid), not a new one.
+- **Refresh strategy:**
+  - a newly opened or reloaded page always reads the manifest;
+  - returning to the chart within 60 s in the same page session reuses it, and after that it is read again;
+  - network failures are not cached;
+  - no real-time listener.
+- `dist/pinyin/chart-audio.mjs`: one coordinated player.
+  - **Taps and gestures:** playback starts only from a tap, a click, or Enter/Space. When the manifest is already loaded, `play()` runs inside the tap, which iPad Safari needs.
+  - **One sound at a time:** one `Audio` element with `preload = none`. A new tap stops the previous sound.
+  - **Races:** a request counter ignores late answers, so a stale sound never plays.
+  - **Timeout:** 15 s for loading.
+  - **Leaving:** the sound stops and its source is released on route change, `pagehide` and hidden visibility.
+  - **No automatic playback:** none on load, after an error or after network recovery.
+
+**Interface:**
+- Targets become native `<button>`s, with accessible names "Initial b" and "Example word 爸爸 ba ba". With audio off, the output is byte-identical to Phase B.
+- The CSS reset keeps every Phase B box. A browser check confirms that every card and target has the same box as Phase B at 5 viewport sizes.
+- **Feedback:**
+  - an inset ring on the one active target: dashed while loading, solid with a light wash while playing;
+  - it clears on end or failure;
+  - the focus ring is visible;
+  - spoken status goes through the site's existing live region.
+- **Hint line:** the preview note becomes "Tap a letter or a word to listen."
+- **Errors:** short student messages, without URLs, IDs or raw errors.
+  - "Audio isn't available yet."
+  - "Audio couldn't load. Check the internet, then tap again."
+  - "This sound isn't available yet."
+  - "This sound couldn't play. Tap to try again."
+  - "This device can't play the recording."
+  - "Tap again to listen."
+
+**Gates:**
+- Staging: on.
+- Production build: `INITIALS_CHART_AVAILABLE = false`, so the chart stays Coming soon, and the manifest project is rewritten to Production, which has no `pinyinPublished`.
+- No CSP, CORS, rules, Auth, Functions or IAM change is needed.
+
+**Known limitations:**
+- Physical iPad playback (9 and 7) is untested.
+- The Staging chart is Chrome-encoded synthetic audio only; no WebKit-encoded recording is published.
+- Under test interception, replays were re-requested, so real browser caching of the `immutable` audio is to be confirmed on Staging.
+- iPad Safari may refuse a sound tapped before the manifest has loaded; the student is asked to tap again.
+
+**Evidence:** Codex workspace `outputs/pinyin-phase-e/local-development/`. **Proposal:** `STAGING-DEPLOYMENT-PROPOSAL.md` there; not deployed.
 
 ## 7. Testing and local review
 
