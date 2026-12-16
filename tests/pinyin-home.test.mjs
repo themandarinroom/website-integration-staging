@@ -53,11 +53,11 @@ test('Pinyin cards are whole-card links; no arrows, circles or extra decoration'
   }
 });
 
-test('the two-card grid is scoped to the Pinyin page; Hanzi keeps its six-card layout', () => {
+test('the two-card grid is scoped to the Pinyin page; Hanzi has its own four-card grid (Hanzi Redesign Phase A)', () => {
   assert.match(learningCards('pinyin'), /<div class="learning-grid pinyin-sections">/);
   const hanzi = learningCards('hanzi');
-  assert.match(hanzi, /<div class="learning-grid">/);
-  assert.equal(hanzi.split('<article class="learning-card ').length - 1, 6);
+  assert.match(hanzi, /<div class="learning-grid hanzi-sections">/);
+  assert.equal(hanzi.split('<article class="learning-card ').length - 1, 4);
   const css = read('dist/pinyin/pinyin.css');
   // Always two equal halves of the page width (owner, 16 Dec 2026): no cap, and no breakpoint changes the columns.
   assert.match(css, /\.learning-grid\.pinyin-sections\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);max-width:none\}/);
@@ -136,10 +136,10 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=pinyin-home-4/);
+  assert.match(index, /app\.mjs\?v=hanzi-a-3/);
   assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-4/);
   const app = read('dist/app.mjs');
-  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-4'/);
+  assert.match(app, /from '\.\/routing\.mjs\?v=hanzi-a-1'/);
   assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-4'/);
 });
 

@@ -1,5 +1,14 @@
 import {TOPICS,LEGACY_TOPIC_IDS} from './catalog.mjs';
 
+// Hanzi sub-page paths → app page names (see dist/hanzi/hanzi-view.mjs HANZI_ROUTES).
+export const HANZI_PAGES=Object.freeze({
+  '/hanzi/dictionary':'hanzi-dictionary',
+  '/hanzi/basics':'hanzi-basics','/hanzi/basics/strokes':'hanzi-strokes','/hanzi/basics/radicals':'hanzi-radicals',
+  '/hanzi/sight-characters':'hanzi-sight-characters','/hanzi/sight-characters/origins':'hanzi-origins',
+  '/hanzi/sight-characters/36-characters':'hanzi-36-characters',
+  '/hanzi/practice':'hanzi-practice','/hanzi/practice/typing':'hanzi-typing','/hanzi/practice/sorting':'hanzi-sorting',
+  '/hanzi/practice/character-builder':'hanzi-character-builder'
+});
 export function parseRoute(hash='') {
   const raw=hash.replace(/^#/,'')||'/';
   const split=raw.indexOf('?');
@@ -14,6 +23,10 @@ export function parseRoute(hash='') {
   if(path.replace(/\/$/,'')==='/pinyin/practice')return {page:'pinyin-practice',params,redirect:null};
   if(path.replace(/\/$/,'')==='/pinyin/initials-finals')return {page:'pinyin-initials-finals',params,redirect:null};
   if(path.replace(/\/$/,'')==='/pinyin/initials')return {page:'pinyin-initials',params,redirect:null};
+  // Sub-pages of Hanzi (Hanzi Redesign Phase A); the top-level navigation still marks Hanzi as current.
+  // Any other /hanzi/… path keeps opening the Hanzi page, as before.
+  const hanziPage=HANZI_PAGES[path.replace(/\/$/,'')];
+  if(hanziPage)return {page:hanziPage,params,redirect:null};
   if(name==='units')return {page:'home',params:new URLSearchParams(),redirect:'#/'};
   // Links to a pre-November 2026 topic (e.g. ?topic=family) open its new topic and keep working after refresh.
   const legacyTopic=LEGACY_TOPIC_IDS[params.get('topic')];
