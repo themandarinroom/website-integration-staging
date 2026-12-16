@@ -25,6 +25,7 @@
 | **6 Dec 2026** | **Phase D3: STAGING DEPLOYED, AWAITING OWNER ACCEPTANCE** | Functions VL `claude/pinyin-functions` `8585520` (revisions `publishpinyinchart-00001-xik`, `restorepinyinpublication-00001-jat`, `strippinyinuploadtoken-00001-nuc`); website `3858844` on channel **`pinyin-publish`** (expires 20 Dec 2026) | Developer checks A01–A03, A05–A16 PASS on real Staging (synthetic audio; Staging chart now r7). A04, A17 (save) and A18 (iPad 9) PENDING OWNER TEST (§6A) |
 | **6 Dec 2026** | **Phase D3: CORE WORKFLOWS OWNER VERIFIED; FINAL CLOSEOUT PENDING** | Owner physical-device acceptance on `pinyin-recorder` (`75d07d0`) and `pinyin-publish` (`3858844`) | **9 PASS, 0 FAIL, 2 N/A** (§6A.2). Missing iPad Review & Publish: the iPad was on the D2.8 URL (owner screenshot); the D3 page on the iPad and iPad publication are still unverified. D3.6 refinement: local only (§6A.3) |
 | 6 Dec 2026 | Phase D3.6: `pinyin-publish` redeployed (owner approved) | `dist/` of **`d51dcbf`** (wording only), Hosting version `a053e725182db314`, header set A, same URL; expires 20 Dec 2026 21:17 | 73/73 served files identical. `pinyin-recorder` (D2.8) unchanged 71/71. CLI pruned one stale Auth domain (expired `homepage-redesign` channel), restored. CORS, Functions, IAM, rules and Production unchanged. Live: "Active publication: r8", slot labels Published / Cloud draft |
+| 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -387,7 +388,7 @@ Recorded exactly as the owner submitted them:
 | D2.8 compatibility after the shared backend deployment | **Verified** |
 | Cross-device playback (iPad recording on MacBook) | **Verified** |
 | Owner restore of a historical revision | **Verified** (r8 = restore of r6) |
-| iPad 9 Review & Publish visibility | **Cause found** (the iPad was on the D2.8 page, §6A.3); the D3 page on the iPad is still untested |
+| iPad 9 Review & Publish visibility | **Closed, not a defect** (owner confirmed 16 Dec: the wrong preview was opened, §6A.3). Review & Publish on the D3 page has not yet been exercised on the iPad |
 | iPad 9 direct publication | **Unverified** |
 | Mac Safari recording | **Unverified** |
 | iPad 7 | **Deferred to Phase E** |
@@ -460,6 +461,13 @@ No save, sync or publication logic changed. The D2.8 preview is unchanged.
 
 ### 6A.4 Remaining owner acceptance (D3 closeout)
 
+**Owner clarification (16 Dec 2026).** The owner confirms that the missing Review & Publish on iPad 9 was caused by opening the wrong preview version (the D2.8 `pinyin-recorder` URL), not by an application defect.
+- The investigation is **closed**.
+- No responsive-layout or device-specific UI change is required.
+- B3 and B4 remain **N/A**. A read-only check on 16 Dec found no publish or restore request since 6 Dec, 21:00 AEDT; the live chart is still **r8** (restore of r6).
+- The physical iPad 9 has therefore **not yet** run Review & Publish or a direct publication on the correct D3 preview.
+
+
 Only the open items. The nine passed checks are not repeated.
 1. **iPad 9, identify the page:** open https://the-mandarin-room-staging--pinyin-publish-m3van7yk.web.app/pinyin-recorder.html.
    - The address bar must show **`pinyin-publish`**.
@@ -467,6 +475,7 @@ Only the open items. The nine passed checks are not repeated.
 2. **If they appear:** open Review & Publish, publish the waiting iPad drafts (the next revision is **r9**), then play one of them under "Published" on the MacBook. This settles B3, B4 and B5.
 3. **If they do not appear on that exact URL:** take a screenshot of the whole screen, including the address bar. That would be a WebKit defect to investigate before closeout.
 4. **The D3.6 build is deployed (6 Dec, 21:17):** check the new wording ("Recordings published successfully as r…", "Cloud draft" in the slot list).
+5. **Deadline:** both previews expire on **20 Dec 2026**: `pinyin-recorder` at 15:00 AEDT and `pinyin-publish` at 21:17 AEDT. Steps 1–4 need `pinyin-publish` before then; otherwise extending its expiry (one CLI command, no content change) needs owner approval.
 
 ## 7. Testing and local review
 
