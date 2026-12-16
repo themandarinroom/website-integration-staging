@@ -10,6 +10,8 @@ export function parseRoute(hash='') {
   if(path.replace(/\/$/,'')==='/activities/listening-games')return {page:'listening-games',params,redirect:null};
   if(path.replace(/\/$/,'')==='/activities/vocabulary-games')return {page:'vocabulary-games',params,redirect:null};
   // Sub-pages of Pinyin; the top-level navigation still marks Pinyin as current.
+  if(path.replace(/\/$/,'')==='/pinyin/basics')return {page:'pinyin-basics',params,redirect:null};
+  if(path.replace(/\/$/,'')==='/pinyin/practice')return {page:'pinyin-practice',params,redirect:null};
   if(path.replace(/\/$/,'')==='/pinyin/initials-finals')return {page:'pinyin-initials-finals',params,redirect:null};
   if(path.replace(/\/$/,'')==='/pinyin/initials')return {page:'pinyin-initials',params,redirect:null};
   if(name==='units')return {page:'home',params:new URLSearchParams(),redirect:'#/'};
