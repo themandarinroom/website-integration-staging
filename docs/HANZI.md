@@ -75,3 +75,9 @@ All seven activities are Coming soon.
 - **D1:** Character Library and Culture & Meaning are removed from the Hanzi page. Confirmed.
 - **D2:** the structure ships first. Typing Practice Level 1, the 36 Characters resources and other content will be added gradually later. Until then each page stays Coming soon.
 - **D5:** use the owner-supplied final illustrations.
+
+## Production release
+
+Released 16 Dec 2026 as Hosting `e105315a975ff760` from `production` `019a448` (PR #8, squash). All 92 files were verified byte-identical on themandarinroom.au and the-mandarin-room.web.app. Tag: `production/2026-12-16-e105315a975ff760`. Previous release: `4499ee81a83a9755` (`11cd006`).
+
+The browser check `tests/browser/hanzi-redesign.browser.mjs` waits a fixed 0.9 s after a cache-ignoring reload. On themandarinroom.au that was too short, and 3 refresh-dependent checks failed (378/381). With a 3 s wait, 381/381 passed, and a manual check confirmed the refresh behaviour. On the-mandarin-room.web.app it passed 381/381 unchanged.
