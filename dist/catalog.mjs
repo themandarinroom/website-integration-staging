@@ -51,6 +51,12 @@ export function selectResources(resources, {year=null,topic=null,query=''}={}) {
   return resources.filter(r => (year===null || r.year===year) && (!topic || r.topics.includes(topic)) &&
     (!term || `${r.title} ${r.chinese} ${r.description} ${yearLabel(r.year)}`.toLocaleLowerCase().includes(term)));
 }
+// Vocabulary page: sets in ANY of the chosen year levels (OR), using each set's own yearLevel. Keeps the existing
+// order; a set is listed once even if its ID appears twice in the input.
+export function selectByYears(resources, years, {topic=null,query=''}={}) {
+  const chosen=new Set(years), seen=new Set();
+  return selectResources(resources,{topic,query}).filter(r=>chosen.has(r.year) && !seen.has(r.id) && seen.add(r.id));
+}
 export function topicYears(resources, topic) {
   return [...new Set(selectResources(resources,{topic}).map(r=>r.year))].sort((a,b)=>a-b);
 }
