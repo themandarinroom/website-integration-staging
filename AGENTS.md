@@ -112,6 +112,7 @@ The **Source commit** column is the deployed revision. Later documentation-only 
 
 | Date | Hosting release | Source commit | Change |
 |---|---|---|---|
+| 2026-12-16 | `8cc0086e93cb5f65` | `5a8c1f7` | Vocabulary: multi-select **year-level filter** replaces "Show all" (All year levels, Prep–Year 6; OR on each set's `yearLevel`; selection kept in the URL hash), PR #3, squash merge. Hosting only. Owner accepted on Staging (Samsung phone PASS; iPad 7/9 Safari deferred). All 58 files verified on both production domains; tag `production/2026-12-16-8cc0086e93cb5f65`. |
 | 2026-11-28 | `58afa37fe2931016` | `66903c5` | Activities: fourth card **Vocabulary Games** (whole-card link, no arrow) and its page with **Tarsia Puzzle** (opens `themandarinroom.github.io/vocabularylibrary/tools/tarsia-puzzle/`, Vocabulary Library `e589848` / #9). Hosting only. All 57 files verified on both production domains. |
 | 2026-11-27 | `626fde920169049c` | `f4f2d81` | Activities and Listening Games card arrows removed, Topics index heading simplified. Hosting only. All 55 files verified on both production domains. |
 | 2026-11-26 | `4d312a0c5ff6a8e0` | `fa016d2` | Learning References: Numbers chart, anonymous enlarged/full-window viewing and printable PDF; reused original SVG/PNG/PDF assets; Hosting only |
