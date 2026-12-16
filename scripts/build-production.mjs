@@ -55,6 +55,11 @@ const REWRITES = [
   ['app.mjs', LIVE_PREVIEW, '', 1],
   ['catalog.mjs', `  // Staging Tarsia (temporary GitHub Pages repo, D3); build-production.mjs rewrites it to the Vocabulary Library path.\n`, '', 1],
   ['catalog.mjs', 'https://themandarinroom.github.io/tarsia-staging/tools/tarsia-puzzle/', 'https://themandarinroom.github.io/vocabularylibrary/tools/tarsia-puzzle/', 1],
+  // Pinyin release gate: Initials stays Coming soon on Production until all 46 recordings are published and tested.
+  // Pinyin recorder gate: the live site keeps microphone=() until the reviewed header change; the page and its link stay off.
+  ['pinyin-recorder/availability.mjs', 'export const PINYIN_RECORDER_AVAILABLE = true; // Staging preview build only (recorder).', 'export const PINYIN_RECORDER_AVAILABLE = false; // Production: not available until the recorder header change is approved.', 1],
+  ['pinyin-recorder.html', AUTH_HOST_STAGING, AUTH_HOST, 2],
+  ['pinyin/availability.mjs', 'export const INITIALS_CHART_AVAILABLE = true; // Staging preview build only.', 'export const INITIALS_CHART_AVAILABLE = false; // Production: Coming soon until the audio release gate is met.', 1],
 ];
 
 function count(text, from) { return from instanceof RegExp ? (text.match(new RegExp(from.source, 'g')) || []).length : text.split(from).length - 1; }
@@ -81,7 +86,7 @@ for (const file of walk(out).filter(f => /\.(html|mjs|js|css|txt)$/.test(f))) {
   if (/Integration preview|word-randomiser-staging|firebase=staging/.test(text)) problems.push(`${rel}: preview-only content`);
   if (/PRIVATE KEY|service_account|client_secret|refresh_token|gh[pousr]_[A-Za-z0-9]{20,}/.test(text)) problems.push(`${rel}: secret pattern`);
 }
-for (const page of ['unit-management.html', 'journey-admin.html', 'unit-publication.html', 'units/index.html'])
+for (const page of ['unit-management.html', 'journey-admin.html', 'unit-publication.html', 'pinyin-recorder.html', 'units/index.html'])
   if (!fs.readFileSync(path.join(out, page), 'utf8').includes('<meta name="robots" content="noindex,nofollow">')) problems.push(`${page}: page lost noindex`);
 if (/name="robots"/.test(fs.readFileSync(path.join(out, 'index.html'), 'utf8'))) problems.push('index.html: homepage must be indexable');
 if (!fs.readFileSync(path.join(out, 'app.mjs'), 'utf8').includes('setRouteRobots(robotsFor(page))')) problems.push('app.mjs: route noindex missing');

@@ -1,0 +1,223 @@
+// STAGING ONLY: firebase.staging.json references this ruleset.
+// Production firestore.rules remains unchanged.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthorisedTeacher() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/authorizedTeachers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/authorizedTeachers/$(request.auth.uid)).data.active == true;
+    }
+    // Feedback is accessed through staging callable functions only.
+    match /feedbackSubmissions/{id} { allow read, write: if false; }
+    match /publicFeedback/{id} { allow read, write: if false; }
+    match /feedbackRateLimits/{id} { allow read, write: if false; }
+
+    function validVocabularyVoice(data, setId, itemId) {
+      return data.keys().hasOnly(['setId', 'itemId', 'teacherAudioUrl', 'storagePath', 'contentType', 'revision', 'updatedAt']) &&
+        data.setId == setId &&
+        data.itemId == itemId &&
+        data.teacherAudioUrl is string &&
+        data.storagePath.matches('vocabulary/' + setId + '/' + itemId + '/teacher-voice-[0-9]+') &&
+        data.contentType is string &&
+        data.contentType.matches('audio/.*') &&
+        data.revision is int &&
+        data.updatedAt == request.time;
+    }
+    // Topics (24 Nov 2026; v1.1 25 Nov 2026: 13 topics): canonical IDs = TOPIC_IDS in vocabularylibrary js/topic-taxonomy.js.
+    function validTopicId(value) { return value is string && value in ['numbers', 'colours', 'people', 'animals', 'social-interactions', 'food-drinks', 'school', 'free-time', 'countries', 'time-weather', 'culture', 'nature', 'community']; }
+    // Multi-topic: topicIds lists 0-13 distinct canonical IDs; when topicId is also present it must be one of them.
+    function validTopicIds(value) { return value is list && value.size() <= 13 && value.hasOnly(['numbers', 'colours', 'people', 'animals', 'social-interactions', 'food-drinks', 'school', 'free-time', 'countries', 'time-weather', 'culture', 'nature', 'community']) && value.toSet().size() == value.size(); }
+    // topicId is optional while legacy sets are migrated, but must be valid when present.
+    function validVocabularySet(data, setId) {
+      return data.keys().hasOnly(['id', 'yearLevel', 'title', 'chineseTitle', 'description', 'coverImage', 'coverImageStoragePath', 'coverImageGenerated', 'topicId', 'topicIds', 'items', 'published', 'updatedAt', 'updatedBy']) &&
+        (!data.keys().hasAny(['topicId']) || validTopicId(data.topicId)) && (!data.keys().hasAny(['topicIds']) || validTopicIds(data.topicIds)) && (!data.keys().hasAll(['topicId', 'topicIds']) || data.topicIds.hasAny([data.topicId])) &&
+        data.id == setId &&
+        setId.matches('[a-z0-9]+(-[a-z0-9]+)*') &&
+        data.yearLevel is int && data.yearLevel >= 0 && data.yearLevel <= 6 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+        data.chineseTitle is string && data.chineseTitle.size() <= 100 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.coverImageGenerated is bool &&
+        (data.coverImage == null || (data.coverImage is string && data.coverImage.size() <= 2000)) &&
+        (data.coverImageStoragePath == null || (data.coverImageStoragePath is string && data.coverImageStoragePath.matches('vocabulary/' + setId + '/cover/image-[0-9]+\\.webp'))) &&
+        (!data.coverImageGenerated || (data.coverImage is string && data.coverImageStoragePath is string)) &&
+        data.items is list && data.items.size() <= 100 &&
+        data.published == true &&
+        data.updatedAt == request.time &&
+        data.updatedBy == request.auth.uid;
+    }
+    function validDeletedVocabularySet(data, setId) {
+      return data.keys().hasOnly(['id', 'deleted', 'published', 'updatedAt', 'updatedBy']) &&
+        data.id == setId &&
+        setId.matches('[a-z0-9]+(-[a-z0-9]+)*') &&
+        data.deleted == true &&
+        data.published == true &&
+        data.updatedAt == request.time &&
+        data.updatedBy == request.auth.uid;
+    }
+    function isSessionTeacher(sessionId) {
+      return isAuthorisedTeacher() &&
+        get(/databases/$(database)/documents/liveGameSessions/$(sessionId)).data.teacherUid == request.auth.uid;
+    }
+
+    // All mutations go through Admin SDK callable functions. The unguessable
+    // session ID is a read capability returned only after a valid join-code call.
+    match /liveGameSessions/{sessionId} {
+      allow read, write: if false;
+
+      match /public/state {
+        allow get: if resource.data.status in ['active', 'ended'] && resource.data.expiresAt > request.time;
+        allow list, create, update, delete: if false;
+      }
+
+      match /groups/{groupId} {
+        allow get: if
+          get(/databases/$(database)/documents/liveGameSessions/$(sessionId)/public/state).data.expiresAt > request.time;
+        allow list: if isSessionTeacher(sessionId) &&
+          get(/databases/$(database)/documents/liveGameSessions/$(sessionId)/public/state).data.expiresAt > request.time;
+        allow write: if false;
+      }
+
+      // A student receives one unguessable view ID from the join callable.
+      // Views expose only current group assignment and cannot be enumerated.
+      match /deviceViews/{viewId} {
+        allow get: if resource.data.expiresAt > request.time;
+        allow list, create, update, delete: if false;
+      }
+
+      // Names/group assignments are visible only to an authorised teacher.
+      // Device tokens and hashes live in deviceSecrets and are never readable.
+      match /devices/{deviceId} {
+        allow get, list: if isSessionTeacher(sessionId);
+        allow write: if false;
+      }
+      match /deviceSecrets/{deviceId} { allow read, write: if false; }
+      match /groupStates/{groupId} { allow read, write: if false; }
+      match /drawRequests/{requestId} { allow read, write: if false; }
+    }
+
+    match /liveGameJoinCodes/{joinCode} { allow read, write: if false; }
+    match /liveGameJoinRateLimits/{limitId} { allow read, write: if false; }
+
+    // Minimum existing Vocabulary Library access required by the staging UI.
+    match /authorizedTeachers/{teacherId} {
+      allow get: if request.auth != null && request.auth.uid == teacherId;
+      allow list, create, update, delete: if false;
+    }
+    match /vocabularySets/{setId} {
+      allow get: if true;
+      allow list: if resource.data.published == true || isAuthorisedTeacher();
+      allow create: if isAuthorisedTeacher() &&
+        (validVocabularySet(request.resource.data, setId) || validDeletedVocabularySet(request.resource.data, setId));
+      // An edit may change a set's topics but never drop them; once a set has topicIds, every edit must carry topicIds (protects against stale editors that do not know topicId).
+      allow update: if isAuthorisedTeacher() &&
+        ((validVocabularySet(request.resource.data, setId) && (!resource.data.keys().hasAny(['topicId', 'topicIds']) || request.resource.data.keys().hasAny(['topicIds']) || (!resource.data.keys().hasAny(['topicIds']) && request.resource.data.keys().hasAny(['topicId'])))) ||
+         validDeletedVocabularySet(request.resource.data, setId));
+      allow delete: if isAuthorisedTeacher();
+    }
+    match /vocabularyTeacherVoices/{voiceId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAuthorisedTeacher() &&
+        validVocabularyVoice(request.resource.data, request.resource.data.setId, request.resource.data.itemId) &&
+        voiceId == request.resource.data.setId + '--' + request.resource.data.itemId;
+      allow delete: if isAuthorisedTeacher();
+    }
+
+    // Publication management can read source Units but never mutate them here.
+    match /units/{unitId} {
+      allow read: if isAuthorisedTeacher();
+      allow write: if false;
+    }
+    // Metadata only; callable transaction owns all writes.
+    match /unitLibraryOrder/{yearLevel} {
+      allow read: if isAuthorisedTeacher();
+      allow write: if false;
+    }
+    match /publicUnits/{unitId} {
+      allow read: if isAuthorisedTeacher() ||
+        (resource.data.schemaVersion == 1 && resource.data.published == true && resource.data.approvedForStudents == true);
+      allow write: if false;
+    }
+
+    // Journey drafts and history are private. Callable functions alone publish
+    // safe projections; none of these grants changes Unit Library access.
+    match /learningJourneys/{journeyId} {
+      allow read: if isAuthorisedTeacher();
+      allow write: if false;
+    }
+    match /journeySettings/{yearLevelId} {
+      allow get: if yearLevelId in ['prep', 'year-1', 'year-2', 'year-3', 'year-4', 'year-5', 'year-6'];
+      allow list: if isAuthorisedTeacher();
+      allow write: if false;
+    }
+    match /publishedJourneys/{journeyId} {
+      allow get: if isAuthorisedTeacher() || (
+        resource.data.yearLevel is int && resource.data.yearLevel >= 0 && resource.data.yearLevel <= 6 &&
+        get(/databases/$(database)/documents/journeySettings/$(resource.data.yearLevel == 0 ? 'prep' : 'year-' + string(resource.data.yearLevel))).data.journeyId == journeyId &&
+        get(/databases/$(database)/documents/journeySettings/$(resource.data.yearLevel == 0 ? 'prep' : 'year-' + string(resource.data.yearLevel))).data.revision == resource.data.revision
+      );
+      allow list: if isAuthorisedTeacher();
+      allow write: if false;
+    }
+
+    // ---- Pinyin v0.1 (Phase D2.5: STAGING, 4 Dec 2026; approved by owner) -----------------------------------------
+    // Append inside `match /databases/{database}/documents`, before the final catch-all deny.
+    // Uses the existing isAuthorisedTeacher(). Drafts are private to each teacher; the published chart is written only
+    // by trusted Functions (publishPinyinChart, restorePinyinPublication). Students can only `get` the published manifest.
+    function validPinyinChart(chartId) { return chartId in ['initials']; }
+    function validPinyinSlotId(slotId, chartId) { return slotId is string && slotId.matches(chartId + '--[a-z0-9]{1,6}--(initial|example)'); }
+    function validPinyinVersionId(versionId) { return versionId is string && versionId.matches('v[0-9]{13}-[0-9a-f]{8}'); }
+    function pinyinAudioPath(chartId, slotId, versionId) { return 'pinyin/' + chartId + '/' + slotId + '/' + versionId + '.webm'; }
+    function validPinyinAudioMeta(d) {
+      return d.mimeType is string && d.mimeType.matches('audio/webm(;codecs=opus)?') && d.container == 'webm' && d.codec == 'opus'
+        && d.sizeBytes is int && d.sizeBytes > 0 && d.sizeBytes <= 1048576
+        && d.durationMs is int && d.durationMs >= 300 && d.durationMs <= 11500;
+    }
+    function validPinyinVersion(d, versionId) {
+      return d.keys().hasOnly(['schemaVersion', 'versionId', 'chartId', 'slotId', 'storagePath', 'mimeType', 'container', 'codec', 'sizeBytes', 'durationMs', 'ownerUid', 'createdAt'])
+        && d.schemaVersion == 1 && d.versionId == versionId && validPinyinVersionId(versionId)
+        && validPinyinChart(d.chartId) && validPinyinSlotId(d.slotId, d.chartId)
+        && d.storagePath == pinyinAudioPath(d.chartId, d.slotId, versionId)
+        && validPinyinAudioMeta(d) && d.ownerUid == request.auth.uid && d.createdAt == request.time;
+    }
+    function validPinyinDraft(d, uid, slotId) {
+      return d.keys().hasOnly(['schemaVersion', 'chartId', 'slotId', 'versionId', 'storagePath', 'mimeType', 'container', 'codec', 'sizeBytes', 'durationMs', 'contentVersion', 'ownerUid', 'updatedAt'])
+        && d.schemaVersion == 1 && d.slotId == slotId && validPinyinChart(d.chartId) && validPinyinSlotId(slotId, d.chartId)
+        && validPinyinVersionId(d.versionId) && d.storagePath == pinyinAudioPath(d.chartId, slotId, d.versionId)
+        && validPinyinAudioMeta(d) && d.contentVersion is string && d.contentVersion.size() <= 40
+        && d.ownerUid == uid && d.updatedAt == request.time
+        // the draft may only point at the teacher's OWN version of the SAME slot (created in the same batch or earlier)
+        && getAfter(/databases/$(database)/documents/pinyinAudioVersions/$(d.versionId)).data.ownerUid == uid
+        && getAfter(/databases/$(database)/documents/pinyinAudioVersions/$(d.versionId)).data.slotId == slotId;
+    }
+    // Immutable registry of every uploaded audio version: created by the uploader, never changed or deleted by clients.
+    match /pinyinAudioVersions/{versionId} {
+      // `resource == null`: a teacher may learn that a version does NOT exist yet (needed for safe upload retries).
+      allow get: if isAuthorisedTeacher() && (resource == null || resource.data.ownerUid == request.auth.uid);
+      allow list: if isAuthorisedTeacher() && resource.data.ownerUid == request.auth.uid;   // queries must filter ownerUid == uid
+      allow create: if isAuthorisedTeacher() && validPinyinVersion(request.resource.data, versionId);
+      allow update, delete: if false;
+    }
+    // Private drafts: one current draft per slot, per teacher. Deleting a draft removes only this pointer.
+    match /pinyinDrafts/{uid}/slots/{slotId} {
+      allow read: if isAuthorisedTeacher() && request.auth.uid == uid;
+      allow create, update: if isAuthorisedTeacher() && request.auth.uid == uid && validPinyinDraft(request.resource.data, uid, slotId);
+      allow delete: if isAuthorisedTeacher() && request.auth.uid == uid;
+    }
+    // Published chart manifest: anyone may `get` it (students); only the publication Functions (Admin SDK) write it.
+    match /pinyinPublished/{chartId} {
+      allow get: if validPinyinChart(chartId);
+      allow list, create, update, delete: if false;
+    }
+    // Publication history (immutable): teachers may read; only the Functions write.
+    match /pinyinPublications/{publicationId} {
+      allow read: if isAuthorisedTeacher();
+      allow create, update, delete: if false;
+    }
+    // ---- end Pinyin v0.1 ----
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,21 @@
+    // ---- Pinyin v0.1 (PROPOSED in Phase D1, 4 Dec 2026; NOT DEPLOYED) ----------------------------------------------
+    // Append inside `match /b/{bucket}/o`, before the final catch-all deny. Uses the existing isAuthorisedTeacher().
+    // Immutable WebM/Opus objects: pinyin/{chartId}/{slotId}/v{13-digit ms}-{8 hex}.webm, owner uid in custom metadata.
+    // Clients can create but never overwrite or delete. Teachers read only their own objects through the SDK (rules
+    // enforced, no token). Students play PUBLISHED versions through token URLs issued by the publication Function.
+    match /pinyin/{chartId}/{slotId}/{fileName} {
+      function isPinyinAudio() {
+        return chartId in ['initials'] && slotId.matches(chartId + '--[a-z0-9]{1,6}--(initial|example)')
+          && fileName.matches('v[0-9]{13}-[0-9a-f]{8}[.]webm');
+      }
+      // `resource == null`: a retry may see 'object not found' for its own new path (versionIds are random).
+      allow read: if isPinyinAudio() && isAuthorisedTeacher() && (resource == null || resource.metadata.ownerUid == request.auth.uid);
+      // `resource == null`: never overwrite an existing object (also verified in the emulator, where a create-only
+      // rule alone did not stop a second upload to the same path).
+      allow create: if isPinyinAudio() && isAuthorisedTeacher() && resource == null
+        && request.resource.metadata.ownerUid == request.auth.uid
+        && request.resource.size > 0 && request.resource.size <= 1024 * 1024
+        && request.resource.contentType.matches('audio/webm(;codecs=opus)?');
+      allow update, delete: if false;
+    }
+    // ---- end Pinyin v0.1 ----

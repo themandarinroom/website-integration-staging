@@ -1,0 +1,28 @@
+{
+  "firestore": {
+    "rules": "firestore.production.proposed.rules",
+    "predeploy": [
+      "echo PROPOSAL-ONLY-Pinyin-D1-emulator-config-do-not-deploy && exit 1"
+    ]
+  },
+  "storage": {
+    "rules": "storage.production.proposed.rules",
+    "predeploy": [
+      "echo PROPOSAL-ONLY-Pinyin-D1-emulator-config-do-not-deploy && exit 1"
+    ]
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8095
+    },
+    "storage": {
+      "port": 9195
+    },
+    "ui": {
+      "enabled": false
+    },
+    "auth": {
+      "port": 9099
+    }
+  }
+}

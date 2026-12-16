@@ -15,9 +15,9 @@ const read = file => fs.readFileSync(path.join(out, file), 'utf8');
 const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 test.after(() => fs.rmSync(out, {recursive: true, force: true}));
 
-test('production build passes the same 57-file payload allowlist and secret scan', () => {
+test('production build passes the same 73-file payload allowlist and secret scan', () => {
   const result = execFileSync(process.execPath, [path.join(root, 'scripts/verify-payload.mjs'), out], {encoding: 'utf8'});
-  assert.match(result, /57 allowlisted static files/);
+  assert.match(result, /73 allowlisted static files/);
 });
 
 test('every Firebase target is the production project and no staging reference remains', () => {
@@ -32,7 +32,7 @@ test('every Firebase target is the production project and no staging reference r
 
 test('Public Beta indexing: homepage indexable with canonical domain; teacher pages and /units/ noindex', () => {
   const pages = walk(out).filter(f => f.endsWith('.html')).map(f => path.relative(out, f)).sort();
-  assert.deepEqual(pages, ['index.html', 'journey-admin.html', 'unit-management.html', 'unit-publication.html', 'units/index.html']);
+  assert.deepEqual(pages, ['index.html', 'journey-admin.html', 'pinyin-recorder.html', 'unit-management.html', 'unit-publication.html', 'units/index.html']);
   const index = read('index.html');
   assert(!/name="robots"/.test(index) && index.includes('<link rel="canonical" href="https://themandarinroom.au/">'));
   for (const page of pages.slice(1)) assert(read(page).includes('<meta name="robots" content="noindex,nofollow">'), page);
