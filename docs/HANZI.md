@@ -62,10 +62,12 @@ Section-card illustrations H01–H07 are the **owner-supplied final set** (16 De
 
 | Date | Milestone | Commit / environment | Result |
 |---|---|---|---|
-| 16 Dec 2026 | Phase A: Hanzi page, Basics, Sight Characters, Practice, routes | `c9cff6f`, branch `claude/hanzi-redesign-phase-a` (stacked on `claude/pinyin-home-basics-practice` `b6980d9`) | Local commit; owner review package delivered |
+| 16 Dec 2026 | Phase A: Hanzi page, Basics, Sight Characters, Practice, routes | `c9cff6f`, branch `claude/hanzi-redesign-phase-a` (first stacked on the then-unmerged `claude/pinyin-home-basics-practice` `b6980d9`) | Local commit; owner review package delivered |
 | 16 Dec 2026 | Phase A: Staging preview (owner approved) | `dist/` of `c9cff6f` on channel **`hanzi-redesign`** (the-mandarin-room-staging), version `2aa7956bcd1605ce`, expires 30 Dec 2026 | 88/88 served files identical; other channels unchanged; Auth: only this channel's domain added. Branch not pushed. Awaiting owner device acceptance |
 | 16 Dec 2026 | **Owner device test on the preview (`c9cff6f`)** | MacBook, phone | **PASS** (owner). iPad testing **skipped** by the owner |
 | 16 Dec 2026 | Owner-supplied illustrations: 4 Hanzi cards (`1e243bc`), H01–H07 final set | branch `claude/hanzi-redesign-phase-a` | Local commit; not yet on the preview |
+| 16 Dec 2026 | **Moved onto Production** after #5/#6 were merged (owner approved) | branch **`claude/hanzi-redesign`** = the four Hanzi commits cherry-picked onto `origin/production` `a67a0e3` (no conflicts) | 248/248 unit; payload 92; production build PASS |
+| 16 Dec 2026 | Preview redeployed with the final illustrations (owner approved) | `dist/` of `3112df3` on channel `hanzi-redesign` (same URL), version `ba58c5e26083285a`, expires 30 Dec 2026 21:36 | 92/92 served files identical; other channels and Auth domains unchanged. Branch not pushed |
 
 All seven activities are Coming soon.
 
