@@ -335,12 +335,13 @@ test('authentication boundary: the microphone is reachable only after authorised
 });
 
 test('student pages stay microphone-free and unchanged from the accepted Phase B files', () => {
+  // pinyin-view.mjs and pinyin.css re-pinned for the Pinyin home restructure (Basics / Practice, card illustrations; 16 Dec 2026).
   const sha = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
   assert.deepEqual(Object.fromEntries(['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css'].map(f => [f, sha(`dist/pinyin/${f}`)])), {
     'availability.mjs': 'd9f171e667b4ef3ea558bc2d30022bcfa7642bb54d02261bfa3bd2eca6f8b5f6',
     'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58',
-    'pinyin-view.mjs': '5f4ebcb8091734969bb78850cc08777af619c8df36f56543f0576a9f8bced839',
-    'pinyin.css': '91607756e19ba57b2b07288ac5c1bc3e2888907abc89a105244c1bb218882601'
+    'pinyin-view.mjs': 'dc4ad7fb88fc3f8612cc802647944d2563945831a88bbb00d40c6f5383486558',
+    'pinyin.css': 'cdb32538fd9187e3e07b50087e757252451e69a80c84a43753ffd7f117609c6e'
   });
   const walk = dir => fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
   const outside = walk('dist').filter(f => /\.(mjs|js|html)$/.test(f) && !f.startsWith('dist/pinyin-recorder'));
