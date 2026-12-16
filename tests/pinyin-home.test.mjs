@@ -49,7 +49,7 @@ test('Pinyin cards are whole-card links; no arrows, circles or extra decoration'
   assert.match(html, /<a class="catalog-resource-open" href="#\/pinyin\/practice" aria-label="Open Practice"><\/a>/);
   assert(!/→|class="circle"|Introduction|badge/.test(html));
   for (const page of [basicsPage({chartAvailable: true}), basicsPage({chartAvailable: false}), practicePage()]) {
-    assert(!/[→←‹›]/.test(page)); assert(!/class="[^"]*\bcircle\b/.test(page)); assert(!/<img|<svg/.test(page));
+    assert(!/[→←‹›]/.test(page)); assert(!/class="[^"]*\bcircle\b/.test(page)); assert(!/<svg/.test(page));
   }
 });
 
@@ -132,9 +132,48 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=pinyin-home-1/);
-  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-1/);
+  assert.match(index, /app\.mjs\?v=pinyin-home-2/);
+  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-2/);
   const app = read('dist/app.mjs');
-  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-1'/);
-  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-1'/);
+  assert.match(app, /from '\.\/routing\.mjs\?v=pinyin-home-2'/);
+  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-2'/);
+});
+
+// ---- Card illustrations (owner approved "使用插图", 16 Dec 2026) ----
+const ART_FILES = {'basics-initials': [640, 557], 'basics-finals': [640, 541], 'basics-tones': [640, 552],
+  'practice-sorting': [640, 488], 'practice-syllable-builder': [640, 419], 'practice-tongue-twisters': [640, 517]};
+
+function webpSize(file) {   // VP8 (lossy) frame header: 14-bit width/height after the start code
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('ascii', 0, 4), 'RIFF'); assert.equal(b.toString('ascii', 8, 12), 'WEBP');
+  const at = b.indexOf(Buffer.from([0x9d, 0x01, 0x2a]), 12);
+  return [b.readUInt16LE(at + 3) & 0x3fff, b.readUInt16LE(at + 5) & 0x3fff];
+}
+
+test('six owner-supplied illustrations: same-site WebP, declared sizes, small, allowlisted', () => {
+  assert.deepEqual(fs.readdirSync(path.join(root, 'dist/assets/pinyin')).sort(), Object.keys(ART_FILES).map(f => `${f}.webp`).sort());
+  const allow = read('scripts/verify-payload.mjs');
+  for (const [name, size] of Object.entries(ART_FILES)) {
+    const file = path.join(root, `dist/assets/pinyin/${name}.webp`);
+    assert.deepEqual(webpSize(file), size, name);
+    assert(fs.statSync(file).size < 80000, `${name} under 80 KB`);
+    assert(allow.includes(`'assets/pinyin/${name}.webp'`), `${name} allowlisted`);
+  }
+});
+
+test('each Basics and Practice card shows its illustration, decorative, with declared dimensions', () => {
+  const expect = [[basicsPage({chartAvailable: true}), ['basics-initials', 'basics-finals', 'basics-tones']],
+    [basicsPage({chartAvailable: false}), ['basics-initials', 'basics-finals', 'basics-tones']],
+    [practicePage(), ['practice-sorting', 'practice-syllable-builder', 'practice-tongue-twisters']]];
+  for (const [html, names] of expect) {
+    const imgs = [...html.matchAll(/<img class="pinyin-nav-art" src="assets\/pinyin\/([\w-]+)\.webp" width="(\d+)" height="(\d+)" alt="" loading="lazy" decoding="async">/g)];
+    assert.deepEqual(imgs.map(m => m[1]), names);
+    for (const [, name, w, h] of imgs) assert.deepEqual([Number(w), Number(h)], ART_FILES[name]);
+    assert(!html.includes('pinyin-nav-sample'), 'illustration replaces the sample letters');
+    assert.equal((html.match(/<img/g) || []).length, 3);
+  }
+  // The Pinyin home cards keep the original Pinyin Chart and Games artwork (no new image there).
+  assert(!learningCards('pinyin').includes('assets/pinyin/'));
+  const css = read('dist/pinyin/pinyin.css');
+  assert.match(css, /\.pinyin-nav-art\{display:block;width:100%;height:auto;aspect-ratio:4\/3;object-fit:contain;mix-blend-mode:multiply;margin:0 0 6px\}/);
 });

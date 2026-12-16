@@ -186,7 +186,7 @@ test('website wiring: the Initials & Finals dialog stays replaced by a page; Ton
   assert.match(app, /page\.startsWith\('pinyin-'\)\?'pinyin'/);
   assert.match(app, /'pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials'/);
   assert.match(app, /history\.replaceState\(history\.state,'',hanzi\?'#\/pinyin\/initials\?hanzi=1':'#\/pinyin\/initials'\)/);
-  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-home-1">/);
+  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-home-2">/);
 });
 
 test('static-only boundary: no microphone, audio, speech, Firebase, network, storage or image assets', () => {
@@ -194,10 +194,14 @@ test('static-only boundary: no microphone, audio, speech, Firebase, network, sto
   assert.deepEqual(files, ['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css']);
   // Code only: comments may name what is deliberately absent.
   const source = files.map(f => read(`dist/pinyin/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/; \/\/.*$/gm, ';')).join('\n');
+  // Only exception (owner approved 16 Dec 2026): the Basics/Practice card illustration, one exact same-site template.
+  const ART_IMG = '<img class="pinyin-nav-art" src="assets/pinyin/${file}.webp" width="${width}" height="${height}" alt="" loading="lazy" decoding="async">';
+  assert.equal(source.split(ART_IMG).length - 1, 1, 'the card illustration template appears exactly once');
+  const scanned = source.replace(ART_IMG, '');
   for (const pattern of [/getUserMedia/, /MediaRecorder/, /mediaDevices/, /new Audio|<audio|\.play\(/, /speechSynthesis|SpeechSynthesisUtterance/,
     /firebase|firestore|storage\b|gstatic/i, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/, /localStorage|sessionStorage|indexedDB/,
     /<img|url\(|\.png|\.webp|\.svg|\.jpe?g|\.gif/i, /https?:\/\//, /import\(/])
-    assert(!pattern.test(source), `pinyin files must not contain ${pattern}`);
+    assert(!pattern.test(scanned), `pinyin files must not contain ${pattern}`);
   const pinyinApp = read('dist/app.mjs').match(/function wirePinyinModes\(\)\{[\s\S]*?\n\}/)[0];
   assert(!/fetch|firebase|Audio|getUserMedia|localStorage/.test(pinyinApp));
   for (const file of ['dist/app.mjs', 'dist/index.html']) assert(!/getUserMedia|MediaRecorder/.test(read(file)), file);
