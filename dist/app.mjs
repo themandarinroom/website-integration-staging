@@ -3,9 +3,9 @@ import {loadJourney} from './journey-data.mjs';
 import {renderJourney} from './journey-view.mjs';
 import {renderUnit,focusLesson} from './unit-viewer/unit-renderer.mjs';
 import {getStudentUnit} from './unit-viewer/student-data.mjs';
-import {LINKS,TOPICS,yearLabel,selectResources,topicYears,sortTopicResources} from './catalog.mjs';
+import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopicResources} from './catalog.mjs';
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
-import {parseRoute,readFilters,resourceRoute,robotsFor} from './routing.mjs?v=pinyin-2';
+import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=pinyin-year-1';
 import {initialsFinalsPage,initialsChartPage} from './pinyin/pinyin-view.mjs?v=pinyin-e1';
 import {wireChartAudio} from './pinyin/chart-audio.mjs?v=pinyin-e1';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
@@ -141,8 +141,29 @@ function home(params) {
   <nav class="year-cards" aria-label="Choose your year level">${YEAR_CARDS.map((icon,y)=>`<a class="year-level-card year-${y}" href="#/journey?year=${y}" ${selected===y?'aria-current="true"':''}><svg class="year-level-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg><span class="year-level-name">${yearLabel(y)}</span></a>`).join('')}</nav>
   ${selected!==null?`<section class="resource-area"><h2 id="year-resource-heading" tabindex="-1">${yearLabel(selected)} resources</h2><p class="muted">Published vocabulary and public units for this year.</p><div class="resource-columns"><section class="resource-panel"><h3>Vocabulary</h3>${vocab.length?vocab.map(resourceCard).join(''):loadingOrEmpty('vocabulary','No published vocabulary for this year yet.')}<a class="button secondary panel-action" href="#/vocabulary?year=${selected}">Explore Vocabulary ${arrow}</a></section><section class="resource-panel"><h3>Activities</h3>${yearActivities(selected)}<a class="button secondary panel-action" href="#/activities">Explore Activities ${arrow}</a></section></div></section>`:''}`;
 }
+// Vocabulary year-level filter: a disclosure button and a panel of checkboxes ("All year levels", then Prep → Year 6).
+// The cards update on every change; the panel stays open until Done, Escape or a click outside it.
+let yearFilterOpen=false;
+function vocabularyCards(params) {
+  const years=readYears(params);
+  if(!years.length)return '<p class="empty-state">Select a year level to explore vocabulary.</p>';
+  const {topic,query}=readFilters(params);
+  const shown=selectByYears(state.vocabulary,years,{topic,query});
+  return shown.length?shown.map(resource=>topicCard(TOPICS.find(topic=>resource.topics.includes(topic.id))||{colour:'aqua'},resource)).join(''):loadingOrEmpty('vocabulary',years.length===1?'No published vocabulary for this year level yet.':'No published vocabulary for these year levels yet.');
+}
+function yearFilter(params) {
+  const years=readYears(params), all=years.length===ALL_YEARS.length;
+  const chevron='<svg class="year-filter-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>';
+  return `<div class="year-filter" data-year-filter><button type="button" class="year-filter-button" id="year-filter-button" aria-haspopup="true" aria-expanded="${yearFilterOpen}" aria-controls="year-filter-panel"><span class="sr-only">Year levels: </span><span id="year-filter-label">${yearFilterLabel(years)}</span>${chevron}</button>
+  <div class="year-filter-panel" id="year-filter-panel" role="group" aria-label="Filter vocabulary by year level"${yearFilterOpen?'':' hidden'}>
+  <label class="year-filter-option year-filter-all"><input type="checkbox" id="year-filter-all" data-year-all${all?' checked':''}><span>All year levels</span></label>
+  <div class="year-filter-years">${ALL_YEARS.map(y=>`<label class="year-filter-option"><input type="checkbox" id="year-filter-${y}" value="${y}" data-year${years.includes(y)?' checked':''}><span class="year-filter-dot year-${y}" aria-hidden="true"></span><span>${yearLabel(y)}</span></label>`).join('')}</div>
+  <div class="year-filter-actions"><button type="button" class="year-filter-clear" data-year-clear>Clear</button><button type="button" class="button year-filter-done" data-year-done>Done</button></div></div></div>`;
+}
 function catalogPage(type,params) {
   const vocabulary=type==='vocabulary';
+  if(vocabulary)return `<div class="catalog-heading vocabulary-heading"><h1>Vocabulary</h1>${yearFilter(params)}</div>
+  <div class="topic-grid catalog-cards" id="vocabulary-cards" aria-live="polite">${vocabularyCards(params)}</div>`;
   const resources=vocabulary?state.vocabulary:state.units;
   const shown=selectResources(resources,readFilters(params));
   return `<div class="catalog-heading"><h1>${vocabulary?'Vocabulary':'Units'}</h1><a class="inline-link" href="${resourceRoute(type)}">Show all</a></div>
@@ -278,6 +299,59 @@ function wireCatalogCovers(){
 }
 // Route-level robots meta (#route-robots); a page's own static robots meta is never removed.
 function setRouteRobots(value){let m=document.getElementById('route-robots');if(!value){m?.remove();return;}if(!m){m=document.createElement('meta');m.name='robots';m.id='route-robots';document.head.append(m);}m.content=value;}
+function setYearFilterOpen(open,{focusButton=false,reveal=true}={}){
+  const filter=main.querySelector('[data-year-filter]');yearFilterOpen=open&&!!filter;if(!filter)return;
+  const button=filter.querySelector('#year-filter-button'),panel=filter.querySelector('#year-filter-panel');
+  button.setAttribute('aria-expanded',String(yearFilterOpen));panel.hidden=!yearFilterOpen;
+  if(yearFilterOpen){
+    // Keep the panel inside the viewport: use the room below the button, or on short screens (phone landscape)
+    // cap it and scroll the page just enough to show it whole. The list scrolls inside the panel if needed.
+    const room=window.innerHeight-panel.getBoundingClientRect().top-12;
+    panel.style.maxHeight=`${Math.min(520,room>=240?room:Math.max(160,Math.min(300,window.innerHeight-24)))}px`;
+    const overflow=panel.getBoundingClientRect().bottom-(window.innerHeight-12);
+    if(reveal&&overflow>0)window.scrollBy(0,overflow);
+  }
+  if(focusButton)button.focus();
+}
+function syncYearFilter(years){
+  const filter=main.querySelector('[data-year-filter]');if(!filter)return;
+  const all=filter.querySelector('[data-year-all]');
+  all.checked=years.length===ALL_YEARS.length;all.indeterminate=years.length>0&&years.length<ALL_YEARS.length;
+  filter.querySelectorAll('[data-year]').forEach(box=>{box.checked=years.includes(Number(box.value));});
+  filter.querySelector('#year-filter-label').textContent=yearFilterLabel(years);
+}
+function applyYears(years){
+  const {topic,query}=readFilters(route().params);
+  // replaceState: no hashchange, so the page (and the open panel) is not re-rendered; Back from a set restores this URL.
+  history.replaceState(history.state,'',vocabularyRoute(years,{topic,query}));
+  syncYearFilter(years);
+  const cards=main.querySelector('#vocabulary-cards');if(cards){cards.innerHTML=vocabularyCards(route().params);wireCatalogCovers();}
+}
+function wireYearFilter(){
+  const filter=main.querySelector('[data-year-filter]');if(!filter)return;
+  syncYearFilter(readYears(route().params));
+  if(yearFilterOpen)setYearFilterOpen(true,{reveal:false});
+  filter.querySelector('#year-filter-button').addEventListener('click',()=>{setYearFilterOpen(!yearFilterOpen);if(yearFilterOpen)filter.querySelector('#year-filter-all').focus();});
+  filter.addEventListener('change',event=>{
+    const box=event.target;
+    if(box.matches('[data-year-all]'))applyYears(box.checked?[...ALL_YEARS]:[]);
+    else if(box.matches('[data-year]'))applyYears([...filter.querySelectorAll('[data-year]:checked')].map(b=>Number(b.value)));
+  });
+  filter.querySelector('[data-year-clear]').addEventListener('click',()=>applyYears([]));
+  filter.querySelector('[data-year-done]').addEventListener('click',()=>setYearFilterOpen(false,{focusButton:true}));
+  filter.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&yearFilterOpen){event.preventDefault();setYearFilterOpen(false,{focusButton:true});return;}
+    if((event.key==='ArrowDown'||event.key==='ArrowUp')&&yearFilterOpen){
+      const items=[...filter.querySelectorAll('#year-filter-panel input,#year-filter-panel button')];const at=items.indexOf(document.activeElement);
+      if(at<0&&document.activeElement!==filter.querySelector('#year-filter-button'))return;
+      event.preventDefault();items[(at+(event.key==='ArrowDown'?1:items.length-1))%items.length]?.focus();
+    }
+  });
+  // Keyboard users tabbing out of the panel close it (relatedTarget is null for taps on iPad, so taps never close it here).
+  filter.addEventListener('focusout',event=>{if(yearFilterOpen&&event.relatedTarget&&!filter.contains(event.relatedTarget))setYearFilterOpen(false);});
+}
+document.addEventListener('pointerdown',event=>{const filter=main.querySelector('[data-year-filter]');if(yearFilterOpen&&filter&&!filter.contains(event.target))setYearFilterOpen(false);});
+window.addEventListener('resize',()=>{if(yearFilterOpen)setYearFilterOpen(true,{reveal:false});});
 function render({focus=false}={}){
   releaseReferenceView();releaseReferenceView=()=>{};
   releasePinyinAudio();releasePinyinAudio=()=>{};
@@ -301,7 +375,7 @@ function render({focus=false}={}){
     if(unit)document.title=`${unit.englishTitle} · The Mandarin Room`;
     focusLesson(container,params.get('lesson'));
   });
-  if(page==='vocabulary')wireAudio();
+  if(page==='vocabulary'){wireAudio();wireYearFilter();}
   if(page==='reference'){releaseReferenceView=wireReferenceView(main)||(()=>{});const item=publishedReferences().find(item=>item.id===params.get('id'));if(item)document.title=`${item.title} · The Mandarin Room`;}
   if(page==='pinyin-initials'){wirePinyinModes();if(INITIALS_CHART_AVAILABLE)releasePinyinAudio=wireChartAudio(main,{announce});}
   wireCatalogCovers();
@@ -355,7 +429,7 @@ main.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]');if(action){if(action.dataset.action==='retry')refreshData();return;}
   const learningButton=event.target.closest('[data-learning]');if(learningButton)openLearning(learningButton.dataset.learning);
 });
-window.addEventListener('hashchange',()=>{stopAudio();closeModal();render({focus:true});});
+window.addEventListener('hashchange',()=>{stopAudio();closeModal();yearFilterOpen=false;render({focus:true});});
 let refreshVersion=0;
 async function refreshData(){
   const version=++refreshVersion;state.vocabularyStatus='loading';state.unitsStatus='loading';render();

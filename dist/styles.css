@@ -195,3 +195,26 @@ h1,h2,h3{font-weight:600}.brand strong{font-weight:600}
 .game-card[data-game=tarsia] .game-copy{background:var(--pink)}
 @media(max-width:1100px){.activities-page .activity-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.activities-page .activity-grid{grid-template-columns:1fr}}
+/* Vocabulary year-level filter (multi-select, replaces "Show all"): compact button, checkbox panel under its right edge. */
+.vocabulary-heading{position:relative;z-index:5;flex-wrap:wrap;row-gap:12px}
+.year-filter{position:relative;flex:none;margin-left:auto}
+.year-filter-button{display:inline-flex;align-items:center;gap:8px;min-height:var(--tmr-control-height,44px);padding:10px 14px 10px 16px;border:1px solid #dce5e0;border-radius:var(--tmr-radius-button,10px);background:#fff;color:var(--ink);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}
+.year-filter-button:hover{border-color:#b6d4c5}
+.year-filter-button[aria-expanded="true"]{border-color:var(--green)}
+.year-filter-button:focus-visible,.year-filter-panel :focus-visible{outline:3px solid #216daf;outline-offset:2px}
+.year-filter-chevron{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.year-filter-button[aria-expanded="true"] .year-filter-chevron{transform:rotate(180deg)}
+.year-filter-panel{position:absolute;right:0;top:calc(100% + 6px);width:min(260px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 140px));overflow-y:auto;overscroll-behavior:contain;padding:6px;background:#fff;border:1px solid var(--line);border-radius:var(--tmr-radius-card,16px);box-shadow:0 10px 28px #1422391f}
+.year-filter-panel[hidden]{display:none}
+.year-filter-option{display:flex;align-items:center;gap:12px;min-height:var(--tmr-control-height,44px);padding:4px 12px;border-radius:var(--tmr-radius-button,10px);font-size:15px;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.year-filter-option:hover{background:#f4f8f5}
+.year-filter-option input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--green);cursor:pointer}
+.year-filter-all{font-weight:600}
+.year-filter-years{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.year-filter-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.year-filter-dot.year-0{background:var(--tmr-year-0,#c32f68)}.year-filter-dot.year-1{background:var(--tmr-year-1,#b65500)}.year-filter-dot.year-2{background:var(--tmr-year-2,#946500)}.year-filter-dot.year-3{background:var(--tmr-year-3,#168449)}.year-filter-dot.year-4{background:var(--tmr-year-4,#087d8c)}.year-filter-dot.year-5{background:var(--tmr-year-5,#0868d3)}.year-filter-dot.year-6{background:var(--tmr-year-6,#7b42d0)}
+.year-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:4px;padding:8px 6px 4px}
+.year-filter-clear{min-height:var(--tmr-control-height,44px);padding:0 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.year-filter-done{min-width:96px}
+#vocabulary-cards>.empty-state{grid-column:1/-1;margin:0;font-size:16px}
+@media(max-width:520px){.year-filter-button{font-size:14px;padding:10px 12px}}
