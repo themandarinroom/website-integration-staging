@@ -136,11 +136,11 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=hanzi-a-3/);
-  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-4/);
+  assert.match(index, /app\.mjs\?v=pinyin-e2/);
+  assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-e2/);
   const app = read('dist/app.mjs');
   assert.match(app, /from '\.\/routing\.mjs\?v=hanzi-a-1'/);
-  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-home-4'/);
+  assert.match(app, /from '\.\/pinyin\/pinyin-view\.mjs\?v=pinyin-e2'/);
 });
 
 // ---- Card illustrations (owner approved "使用插图", 16 Dec 2026) ----

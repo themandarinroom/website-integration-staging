@@ -334,14 +334,32 @@ test('authentication boundary: the microphone is reachable only after authorised
   assert.match(cloud, /httpsCallable\(services\.functions, name/, 'publishing goes through the trusted callables');
 });
 
-test('student pages stay microphone-free and unchanged from the accepted Phase B files', () => {
-  // pinyin-view.mjs and pinyin.css re-pinned for the Pinyin home restructure (Basics / Practice, card illustrations; 16 Dec 2026).
+test('student pages stay microphone-free; chart content and the audio-off pages are unchanged from the accepted Pinyin home', async () => {
   const sha = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
-  assert.deepEqual(Object.fromEntries(['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css'].map(f => [f, sha(`dist/pinyin/${f}`)])), {
+  const hash = text => crypto.createHash('sha256').update(text).digest('hex');
+  // Content and release gate: byte-identical to Phase B (23 initials, emoji, words, groups, slot IDs).
+  assert.deepEqual(Object.fromEntries(['availability.mjs', 'initials-content.mjs'].map(f => [f, sha(`dist/pinyin/${f}`)])), {
     'availability.mjs': 'd9f171e667b4ef3ea558bc2d30022bcfa7642bb54d02261bfa3bd2eca6f8b5f6',
-    'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58',
-    'pinyin-view.mjs': 'dc4ad7fb88fc3f8612cc802647944d2563945831a88bbb00d40c6f5383486558',
-    'pinyin.css': 'cdb32538fd9187e3e07b50087e757252451e69a80c84a43753ffd7f117609c6e'
+    'initials-content.mjs': '0deeade5609a0ae0ee204b847caafd65ef639fffd8284fdda0bc0d6d7fc60c58'
+  });
+  // Phase E (student audio) changes pinyin-view.mjs and pinyin.css. With audio off, every rendered page is
+  // byte-identical to the accepted Pinyin home module (production fc961b7, pinyin-view.mjs sha dc4ad7fb…,
+  // owner accepted 16 Dec 2026); the chart and Initials & Finals renders are also unchanged from Phase B.
+  const view = await import('../dist/pinyin/pinyin-view.mjs');
+  assert.deepEqual({
+    chart: hash(view.initialsChart()), chartHanzi: hash(view.initialsChart({showHanzi: true})),
+    page: hash(view.initialsChartPage({chartAvailable: true})), pageOff: hash(view.initialsChartPage({chartAvailable: false})),
+    nav: hash(view.initialsFinalsPage({chartAvailable: true})), basics: hash(view.basicsPage({chartAvailable: true})),
+    basicsOff: hash(view.basicsPage({chartAvailable: false})), practice: hash(view.practicePage())
+  }, {
+    chart: '762e8ac1d6d0856b737848ae89f66de58dc0c4aeb9da7c667704a975ab106cd6',
+    chartHanzi: '5de98d5a79d89211dcb22dc422a4d1a7eeddf9a3ccc8533afa0f1b93ac509258',
+    page: '56eef8907cd193bfecc4cebe8b457f6c848dfcac808decda5f294182acf85c14',
+    pageOff: '3a2ea0c087faaaebc4ce39dca83d98833b9b497d0ea5be196f61b9546b8fe2a3',
+    nav: '90e9cd78067b0e8f2ea6fbc2f366b2535db0604ecd5a4b544ddc6dba8128a352',
+    basics: 'b5cddde75ea6552a09abb0387af6bf92932a15aff551ad28fce0b671ce5eb561',
+    basicsOff: '908a3136a6909a54dba6692938fb594f40b10a35a9a2417ca2a1ad94e45d60d6',
+    practice: '9d805a1fbf7140e00c84bd4960ae0e9e9e71f6a01adc19124a1696c866083af6'
   });
   const walk = dir => fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
   const outside = walk('dist').filter(f => /\.(mjs|js|html)$/.test(f) && !f.startsWith('dist/pinyin-recorder'));

@@ -59,6 +59,8 @@ const REWRITES = [
   // Pinyin recorder gate: the live site keeps microphone=() until the reviewed header change; the page and its link stay off.
   ['pinyin-recorder/availability.mjs', 'export const PINYIN_RECORDER_AVAILABLE = true; // Staging preview build only (recorder).', 'export const PINYIN_RECORDER_AVAILABLE = false; // Production: not available until the recorder header change is approved.', 1],
   ['pinyin-recorder.html', AUTH_HOST_STAGING, AUTH_HOST, 2],
+  // Student Pinyin audio reads the published chart of the Production project (gated off until the release gate is met).
+  ['pinyin/published-manifest.mjs', `const PINYIN_PROJECT = '${STAGING}';`, `const PINYIN_PROJECT = '${PRODUCTION}';`, 1],
   ['pinyin/availability.mjs', 'export const INITIALS_CHART_AVAILABLE = true; // Staging preview build only.', 'export const INITIALS_CHART_AVAILABLE = false; // Production: Coming soon until the audio release gate is met.', 1],
 ];
 

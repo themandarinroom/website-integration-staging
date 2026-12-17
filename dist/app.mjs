@@ -7,13 +7,15 @@ import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopi
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
 import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=hanzi-a-1';
 import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=hanzi-a-2';
-import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-home-4';
+import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-e2';
+import {wireChartAudio} from './pinyin/chart-audio.mjs?v=pinyin-e1';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
 
 const main=document.querySelector('#main');
 const state={vocabulary:[],units:[],vocabularyStatus:'loading',unitsStatus:'loading'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let releaseReferenceView=()=>{};
+let releasePinyinAudio=()=>{};
 const allResources=()=>[...state.vocabulary,...state.units];
 const arrow='<span aria-hidden="true">→</span>';
 const icons={book:'<path d="M12 5C8 2 4 3 2 4v16c3-2 7-2 10 0 3-2 7-2 10 0V4c-3-1-7-2-10 1ZM12 5v15"/>',
@@ -356,10 +358,11 @@ document.addEventListener('pointerdown',event=>{const filter=main.querySelector(
 window.addEventListener('resize',()=>{if(yearFilterOpen)setYearFilterOpen(true,{reveal:false});});
 function render({focus=false}={}){
   releaseReferenceView();releaseReferenceView=()=>{};
+  releasePinyinAudio();releasePinyinAudio=()=>{};
   const {page,params}=route();
   const viewRequest=++studentViewRequest;
   main.classList.toggle('year-level-page',page==='home');
-  const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-basics':()=>basicsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-practice':practicePage,'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1'}),hanzi:()=>learningPage('hanzi'),'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,...Object.fromEntries(HANZI_COMING_SOON_PAGES.map(name=>[name,()=>hanziComingSoonPage(name)])),about,search:()=>searchPage(params)};
+  const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-basics':()=>basicsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-practice':practicePage,'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1',audio:INITIALS_CHART_AVAILABLE}),hanzi:()=>learningPage('hanzi'),'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,...Object.fromEntries(HANZI_COMING_SOON_PAGES.map(name=>[name,()=>hanziComingSoonPage(name)])),about,search:()=>searchPage(params)};
   main.innerHTML=renderers[page]?renderers[page]():`<section class="banner green"><div><h1>Page not found</h1><p class="subtitle"><a class="inline-link" href="#/">Return Home</a></p></div></section>`;
   document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Games','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-basics':'Basics','pinyin-practice':'Practice','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',...HANZI_TITLES,about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
   setRouteRobots(robotsFor(page));
@@ -378,7 +381,7 @@ function render({focus=false}={}){
   });
   if(page==='vocabulary'){wireAudio();wireYearFilter();}
   if(page==='reference'){releaseReferenceView=wireReferenceView(main)||(()=>{});const item=publishedReferences().find(item=>item.id===params.get('id'));if(item)document.title=`${item.title} · The Mandarin Room`;}
-  if(page==='pinyin-initials')wirePinyinModes();
+  if(page==='pinyin-initials'){wirePinyinModes();if(INITIALS_CHART_AVAILABLE)releasePinyinAudio=wireChartAudio(main,{announce});}
   wireCatalogCovers();
   const activeNav=document.querySelector('.site-header nav [aria-current=page]');
   if(activeNav){const nav=activeNav.parentElement,linkRect=activeNav.getBoundingClientRect(),navRect=nav.getBoundingClientRect();if(linkRect.left<navRect.left)nav.scrollLeft-=navRect.left-linkRect.left+8;else if(linkRect.right>navRect.right)nav.scrollLeft+=linkRect.right-navRect.right+8;}
