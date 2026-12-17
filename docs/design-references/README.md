@@ -46,7 +46,7 @@
   - 56 px logo (44 px at ≤ 700 px), 22 px navy title, 14 px muted subtitle;
   - an 84 px bar, becoming 112 px on touch devices because every link gets a 44 px target;
   - the logo and title link to themandarinroom.au.
-- **Listening Games headers** read "Listening Games · <game>" and link to `https://themandarinroom.au/#/activities/listening-games`. This supersedes the header standard's original `#/activities` subtitle link for Bingo.
+- **Listening Masters headers** read "Listening Masters · <game>" and link to `https://themandarinroom.au/#/activities/listening-games`. This supersedes the header standard's original `#/activities` subtitle link for Bingo.
 
 **Cards and links**
 - **Standard (forward):** a navigation card is one whole-card `<a>` (or button), with no right-arrow icon, no arrow circle and no "Introduction" badge.

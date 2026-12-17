@@ -85,10 +85,10 @@ function wordCards() {
 function activityTiles() {
   return `<div class="activity-grid"><a class="activity-card yellow" href="${LINKS.randomiser}" aria-label="Open Word Randomiser Local Mode"><span class="symbol">${icon('shuffle')}</span><h3>Word Randomiser</h3><p>Turn vocabulary into fun classroom activities.</p></a>
   <a class="activity-card lavender" href="${LINKS.speaking}" aria-label="Open Speaking Practice"><span class="symbol">${icon('mic')}</span><h3>Speaking Practice</h3><p>Build confidence with listening and speaking practice.</p></a>
-  <a class="activity-card green" href="#/activities/listening-games" aria-label="Open Listening Games"><span class="symbol">${icon('headphones')}</span><h3>Listening Games</h3><p>Play Bingo and Build The Great Wall by listening to Chinese words.</p></a>
+  <a class="activity-card green" href="#/activities/listening-games" aria-label="Open Listening Masters"><span class="symbol">${icon('headphones')}</span><h3>Listening Masters</h3><p>Develop your Mandarin listening skills through games and practice.</p></a>
   <a class="activity-card pink" href="#/activities/vocabulary-games" aria-label="Open Vocabulary Games"><span class="symbol">${icon('puzzle')}</span><h3>Vocabulary Games</h3><p>Match Chinese words with their pinyin, English and pictures.</p></a></div>`;
 }
-// Listening Games: each game is one link covering the whole card. Titles and descriptions are HTML text; covers carry no lettering.
+// Listening Masters: each game is one link covering the whole card. Titles and descriptions are HTML text; covers carry no lettering.
 const LISTENING_GAMES=[
   {id:'bingo',title:'Bingo',href:LINKS.bingo,description:'Listen to a Chinese word, find it on your board and make a Bingo!',
     cover:'bingo-cover',alt:'Two smiling children beside a red Bingo board of picture cards (apple, panda, football, car, sun, flower, fish, book and house) labelled with Chinese words, surrounded by gold stars.'},
@@ -114,13 +114,13 @@ function vocabularyGamesPage() {
   return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Vocabulary Games</h1></header><section class="game-grid" aria-label="Vocabulary games">${VOCABULARY_GAMES.map(vocabularyGameCard).join('')}</section>`;
 }
 function listeningGamesPage() {
-  return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Listening Games</h1></header><section class="game-grid" aria-label="Listening games">${LISTENING_GAMES.map(gameCard).join('')}</section>`;
+  return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Listening Masters</h1><p>Develop your Mandarin listening skills through games and practice.</p></header><section class="game-grid" aria-label="Listening Masters">${LISTENING_GAMES.map(gameCard).join('')}</section>`;
 }
 function yearActivities(year) {
   const vocab=selectResources(state.vocabulary,{year});
   return `<a class="resource-link" href="${LINKS.speaking}?year=${year===0?'prep':'year-'+year}"><strong>Speaking Practice ${arrow}</strong><p>Open this year’s published practice channel. The app will explain if no practice is published.</p></a>
     ${vocab.length?`<a class="resource-link" href="${LINKS.randomiser}?set=${encodeURIComponent(vocab[0].id)}"><strong>Word Randomiser ${arrow}</strong><p>Start with ${escape(vocab[0].title)} in Local Mode.</p></a>`:'<p class="muted">Word Randomiser will be available here when vocabulary for this year is published.</p>'}
-    <a class="resource-link" href="#/activities/listening-games"><strong>Listening Games ${arrow}</strong><p>Play Bingo and Build The Great Wall.</p></a>`;
+    <a class="resource-link" href="#/activities/listening-games"><strong>Listening Masters ${arrow}</strong><p>Play Bingo and Build The Great Wall.</p></a>`;
 }
 // Homepage year-level card line icons (24px grid, stroked in the year colour): Prep → Year 6.
 const YEAR_CARDS=[
@@ -361,7 +361,7 @@ function render({focus=false}={}){
   main.classList.toggle('year-level-page',page==='home');
   const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-basics':()=>basicsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-practice':practicePage,'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1'}),hanzi:()=>learningPage('hanzi'),'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,...Object.fromEntries(HANZI_COMING_SOON_PAGES.map(name=>[name,()=>hanziComingSoonPage(name)])),about,search:()=>searchPage(params)};
   main.innerHTML=renderers[page]?renderers[page]():`<section class="banner green"><div><h1>Page not found</h1><p class="subtitle"><a class="inline-link" href="#/">Return Home</a></p></div></section>`;
-  document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Games','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-basics':'Basics','pinyin-practice':'Practice','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',...HANZI_TITLES,about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
+  document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Masters','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-basics':'Basics','pinyin-practice':'Practice','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',...HANZI_TITLES,about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
   setRouteRobots(robotsFor(page));
   document.querySelectorAll('nav [data-page]').forEach(a=>{if(a.dataset.page===(page==='unit'||page==='journey'?'home':page==='listening-games'||page==='vocabulary-games'?'activities':page==='reference'?'topics':page.startsWith('pinyin-')?'pinyin':page.startsWith('hanzi-')?'hanzi':page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   if(page==='journey'){

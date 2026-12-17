@@ -1,4 +1,4 @@
-// D3: Activities → Vocabulary Games → Tarsia Puzzle. Bingo and Build The Great Wall stay only under Listening Games.
+// D3: Activities → Vocabulary Games → Tarsia Puzzle. Bingo and Build The Great Wall stay only under Listening Masters.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,12 +11,12 @@ import {parseRoute,robotsFor} from '../dist/routing.mjs';
 
 const read=file=>fs.readFileSync(new URL(`../dist/${file}`,import.meta.url),'utf8');
 const app=read('app.mjs');
-const tiles=app.slice(app.indexOf('function activityTiles()'),app.indexOf('// Listening Games:'));
+const tiles=app.slice(app.indexOf('function activityTiles()'),app.indexOf('// Listening Masters:'));
 const vocabularyCard=tiles.slice(tiles.indexOf('<a class="activity-card pink"'));
 const games=app.slice(app.indexOf('// Vocabulary Games:'),app.indexOf('function listeningGamesPage()'));
 
-test('Activities has a Vocabulary Games card next to Listening Games, whole-card link, no arrow, circle or badge',()=>{
- assert(tiles.indexOf('<h3>Listening Games</h3>')<tiles.indexOf('<h3>Vocabulary Games</h3>'),'Vocabulary Games follows Listening Games');
+test('Activities has a Vocabulary Games card next to Listening Masters, whole-card link, no arrow, circle or badge',()=>{
+ assert(tiles.indexOf('<h3>Listening Masters</h3>')<tiles.indexOf('<h3>Vocabulary Games</h3>'),'Vocabulary Games follows Listening Masters');
  assert.match(vocabularyCard,/^<a class="activity-card pink" href="#\/activities\/vocabulary-games" aria-label="Open Vocabulary Games"><span class="symbol">/);
  assert(!/\$\{arrow\}|class="circle"|Introduction|badge/i.test(vocabularyCard),'no arrow, circle or badge');
  assert(!tiles.includes('<article'),'all four cards are whole-card links of the same kind');
@@ -29,7 +29,7 @@ test('Vocabulary Games route: sub-page of Activities, noindex, back link, top na
  assert(app.includes(`page==='listening-games'||page==='vocabulary-games'?'activities'`));
  assert.match(app,/function vocabularyGamesPage\(\) \{\n  return `<a class="back-link" href="#\/activities">← Back to Activities<\/a><header class="page-intro activities-intro"><h1>Vocabulary Games<\/h1>/);
 });
-test('Vocabulary Games lists only Tarsia Puzzle; Bingo and Great Wall stay exclusively under Listening Games',()=>{
+test('Vocabulary Games lists only Tarsia Puzzle; Bingo and Great Wall stay exclusively under Listening Masters',()=>{
  assert.deepEqual([...games.matchAll(/id:'([^']+)'/g)].map(m=>m[1]),['tarsia']);
  assert(!/bingo|great-wall|greatWall/i.test(games));
  assert.match(games,/title:'Tarsia Puzzle',href:LINKS\.tarsia,/);
