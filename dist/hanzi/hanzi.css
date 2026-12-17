@@ -1,0 +1,31 @@
+/* Hanzi Redesign Phase A. The section pages reuse the Pinyin card components (pinyin.css); this file only adds
+   the Hanzi grids. Cards have no fixed width: they share the page width equally at every screen size, as on the
+   Pinyin pages (owner, Dec 2026). Hanzi page: four quarters. Basics and Sight Characters: two halves. Practice
+   uses the Pinyin three-thirds grid (pinyin-nav-grid-3). */
+.learning-grid.hanzi-sections{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}
+/* Owner-supplied transparent WebP illustrations: fit the card's illustration box without distortion. */
+.learning-card .learning-art{object-fit:contain;display:block}
+.pinyin-nav-grid.hanzi-nav-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+
+/* Narrower screens only tighten spacing and type; the number of columns never changes. */
+@media(max-width:999px){
+  .hanzi-sections{gap:12px}
+  .hanzi-sections .learning-card{padding:14px 14px 16px;min-height:0}
+  .hanzi-sections .learning-card .clip-art{height:96px}
+  .hanzi-sections .learning-card p{padding-right:0}
+  .hanzi-nav-grid-2{gap:14px}
+  .hanzi-nav-grid-2 .pinyin-nav-card{padding:16px 16px 18px;min-height:0}
+  .hanzi-nav-grid-2 .pinyin-nav-card h2{font-size:20px}
+}
+@media(max-width:700px){
+  .hanzi-sections{gap:8px}
+  .hanzi-sections .learning-card{padding:10px 8px 12px;border-radius:12px}
+  .hanzi-sections .learning-card .clip-art{height:64px;margin-bottom:6px}
+  .hanzi-sections .learning-card h2{font-size:15px;line-height:1.25;margin-bottom:4px}
+  .hanzi-sections .learning-card p{font-size:12px;line-height:1.35}
+  .hanzi-nav-grid-2{gap:10px}
+  .hanzi-nav-grid-2 .pinyin-nav-card{padding:12px 10px 14px;border-radius:12px;gap:4px}
+  .hanzi-nav-grid-2 .pinyin-nav-card h2{font-size:17px;line-height:1.25}
+  .hanzi-nav-grid-2 .pinyin-nav-card p{font-size:13px;line-height:1.35}
+  .hanzi-nav-grid-2 .pinyin-nav-card .badge{font-size:10px;padding:3px 6px}
+}

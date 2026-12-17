@@ -133,7 +133,7 @@ try {
 
   // ---- 2. Layout: buttons keep the accepted Phase B boxes ----
   const withAudio = await rects(b);
-  await b.evaluate(`import('./pinyin/pinyin-view.mjs?v=pinyin-e1').then(v => { document.querySelector('#pinyin-chart').outerHTML = v.initialsChart({audio: false}); })`);
+  await b.evaluate(`import('./pinyin/pinyin-view.mjs?v=pinyin-e2').then(v => { document.querySelector('#pinyin-chart').outerHTML = v.initialsChart({audio: false}); })`);
   const phaseB = await rects(b);
   check('desktop: every card and target has the same box as the Phase B chart', sameRects(withAudio, phaseB), {n: withAudio.length});
   await b.goto(`${base}#/pinyin/initials`); await until(b, `document.querySelectorAll('#pinyin-chart button[data-slot]').length === 46`); await sleep(400);
@@ -247,7 +247,7 @@ try {
   for (const [name, w, h, mobile] of [['ipad-landscape-1080x810', 1080, 810, true], ['ipad-portrait-810x1080', 810, 1080, true], ['ipad7-landscape-1024x768', 1024, 768, true], ['phone-390x844', 390, 844, true], ['desktop-1280x800', 1280, 800, false]]) {
     await b.viewport(w, h, mobile); await b.goto(`${base}#/pinyin/initials`); await sleep(500);
     const audioBoxes = await rects(b);
-    await b.evaluate(`import('./pinyin/pinyin-view.mjs?v=pinyin-e1').then(v => { document.querySelector('#pinyin-chart').outerHTML = v.initialsChart({audio: false}); })`);
+    await b.evaluate(`import('./pinyin/pinyin-view.mjs?v=pinyin-e2').then(v => { document.querySelector('#pinyin-chart').outerHTML = v.initialsChart({audio: false}); })`);
     const phaseBBoxes = await rects(b);
     check(`${name}: layout identical to Phase B`, sameRects(audioBoxes, phaseBBoxes));
     await b.goto(`${base}#/pinyin/initials`); await sleep(500);

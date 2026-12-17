@@ -102,14 +102,14 @@ test('Pinyin routes resolve to their pages; existing routes are unchanged', () =
   assert.equal(withMode.page, 'pinyin-initials'); assert.equal(withMode.params.get('hanzi'), '1'); assert.equal(withMode.redirect, null);
   assert.equal(parseRoute('#/activities/listening-games').page, 'listening-games');
   for (const page of ['home', 'vocabulary', 'activities', 'topics', 'pinyin', 'hanzi', 'about']) assert.equal(parseRoute(resourceRoute(page)).page, page);
-  assert.deepEqual(PINYIN_ROUTES, {pinyin: '#/pinyin', initialsFinals: '#/pinyin/initials-finals', initials: '#/pinyin/initials'});
+  assert.deepEqual(PINYIN_ROUTES, {pinyin: '#/pinyin', basics: '#/pinyin/basics', practice: '#/pinyin/practice', initialsFinals: '#/pinyin/initials-finals', initials: '#/pinyin/initials'});
 });
 
 test('parent-page titles link back; no arrows or circular buttons are introduced', () => {
   const nav = initialsFinalsPage({chartAvailable: true});
   const chart = initialsChartPage({chartAvailable: true});
   assert.match(nav, /<nav class="pinyin-trail" aria-label="Breadcrumb"><a href="#\/pinyin">Pinyin<\/a><\/nav>/);
-  assert.match(chart, /<a href="#\/pinyin">Pinyin<\/a><span class="pinyin-trail-sep" aria-hidden="true">\/<\/span><a href="#\/pinyin\/initials-finals">Initials &amp; Finals<\/a>/);
+  assert.match(chart, /<a href="#\/pinyin">Pinyin<\/a><span class="pinyin-trail-sep" aria-hidden="true">\/<\/span><a href="#\/pinyin\/basics">Basics<\/a>/);
   for (const html of [nav, chart, initialsFinalsPage({chartAvailable: false}), initialsChartPage({chartAvailable: false})]) {
     assert(!/[→←‹›]/.test(html)); assert(!/class="[^"]*\bcircle\b/.test(html)); assert(!/back-link/.test(html));
   }
@@ -176,16 +176,17 @@ test('release gate: the Staging payload shows the chart; the Production build ke
   assert.match(app, /'pinyin-initials':\(\)=>initialsChartPage\(\{chartAvailable:INITIALS_CHART_AVAILABLE,/);
 });
 
-test('website wiring: the Initials & Finals dialog is replaced by a page; Tones is unchanged; nav marks Pinyin', () => {
+test('website wiring: the Initials & Finals dialog stays replaced by a page; Tones is unchanged; nav marks Pinyin', () => {
   const app = read('dist/app.mjs');
   assert(!app.includes("key==='pinyin:initials'"));
-  assert.match(app, /const LEARNING_LINKS=\{'pinyin:initials':'#\/pinyin\/initials-finals'\};/);
+  assert.match(app, /const LEARNING_LINKS=\{'pinyin:basics':'#\/pinyin\/basics','pinyin:practice':'#\/pinyin\/practice',\n/);
+  assert.match(app, /'pinyin-initials-finals':\(\)=>initialsFinalsPage/);   // old route kept, no longer linked from the Pinyin page
   assert.match(app, /<a class="catalog-resource-open" href="\$\{LEARNING_LINKS/);
   assert.match(app, /if\(key==='pinyin:tones'\)showModal/);
   assert.match(app, /page\.startsWith\('pinyin-'\)\?'pinyin'/);
   assert.match(app, /'pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials'/);
   assert.match(app, /history\.replaceState\(history\.state,'',hanzi\?'#\/pinyin\/initials\?hanzi=1':'#\/pinyin\/initials'\)/);
-  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-e1">/);
+  assert.match(read('dist/index.html'), /<link rel="stylesheet" href="pinyin\/pinyin\.css\?v=pinyin-e2">/);
 });
 
 test('static-only boundary: no microphone, audio, speech, Firebase, network, storage or image assets', () => {
@@ -195,10 +196,14 @@ test('static-only boundary: no microphone, audio, speech, Firebase, network, sto
   const files = ['availability.mjs', 'initials-content.mjs', 'pinyin-view.mjs', 'pinyin.css'];
   // Code only: comments may name what is deliberately absent.
   const source = files.map(f => read(`dist/pinyin/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/; \/\/.*$/gm, ';')).join('\n');
+  // Only exception (owner approved 16 Dec 2026): the Basics/Practice card illustration, one exact same-site template.
+  const ART_IMG = '<img class="pinyin-nav-art" src="assets/pinyin/${file}.webp" width="${width}" height="${height}" alt="" loading="lazy" decoding="async">';
+  assert.equal(source.split(ART_IMG).length - 1, 1, 'the card illustration template appears exactly once');
+  const scanned = source.replace(ART_IMG, '');
   for (const pattern of [/getUserMedia/, /MediaRecorder/, /mediaDevices/, /new Audio|<audio|\.play\(/, /speechSynthesis|SpeechSynthesisUtterance/,
     /firebase|firestore|storage\b|gstatic/i, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon/, /localStorage|sessionStorage|indexedDB/,
     /<img|url\(|\.png|\.webp|\.svg|\.jpe?g|\.gif/i, /https?:\/\//, /import\(/])
-    assert(!pattern.test(source), `pinyin files must not contain ${pattern}`);
+    assert(!pattern.test(scanned), `pinyin files must not contain ${pattern}`);
   const pinyinApp = read('dist/app.mjs').match(/function wirePinyinModes\(\)\{[\s\S]*?\n\}/)[0];
   assert(!/fetch|firebase|Audio|getUserMedia|localStorage/.test(pinyinApp));
   for (const file of ['dist/app.mjs', 'dist/index.html']) assert(!/getUserMedia|MediaRecorder/.test(read(file)), file);
@@ -254,11 +259,11 @@ function learningCards(page) {
 test('Pinyin learning cards: whole-card navigation, no arrows or Introduction badges, destinations kept', () => {
   const html = learningCards('pinyin');
   const cards = html.split('<article class="learning-card ').slice(1);
-  assert.equal(cards.length, 6);
-  assert(!html.includes('class="circle"') && !html.includes('→') && !html.includes('Introduction'));
-  assert.match(cards[0], /<h2>Initials & Finals<\/h2>.*<a class="catalog-resource-open" href="#\/pinyin\/initials-finals" aria-label="Open Initials & Finals"><\/a>/s);
-  assert.match(cards[1], /<h2>Tones<\/h2>.*<button type="button" class="catalog-resource-open learning-card-open" data-learning="pinyin:tones" aria-label="Open Tones"><\/button>/s);
-  for (const card of cards.slice(2)) { assert.match(card, /<span class="badge">Coming soon<\/span>/); assert(!/<a |<button/.test(card)); }
+  // Pinyin home restructure (16 Dec 2026): two sections, Basics then Practice; Tones moved into Basics.
+  assert.equal(cards.length, 2);
+  assert(!html.includes('class="circle"') && !html.includes('→') && !html.includes('Introduction') && !html.includes('Coming soon'));
+  assert.match(cards[0], /^yellow">.*<h2>Basics<\/h2>.*<a class="catalog-resource-open" href="#\/pinyin\/basics" aria-label="Open Basics"><\/a>/s);
+  assert.match(cards[1], /^blue">.*<h2>Practice<\/h2>.*<a class="catalog-resource-open" href="#\/pinyin\/practice" aria-label="Open Practice"><\/a>/s);
   for (const card of cards) assert.match(card, /<svg class="clip-art"/);           // illustrations kept
   const app = read('dist/app.mjs');
   assert.match(app, /if\(key==='pinyin:tones'\)showModal\('Four Tones & Neutral Tone'/);  // Tones dialog unchanged
@@ -268,10 +273,11 @@ test('Pinyin learning cards: whole-card navigation, no arrows or Introduction ba
   assert.match(read('dist/styles.css'), /\.catalog-resource-open:focus-visible\{outline:3px solid/);   // visible focus
 });
 
-test('cards outside the Pinyin section are unchanged (Hanzi keeps its arrow and Introduction badge)', () => {
+// Hanzi Redesign Phase A: the Hanzi cards now follow the same whole-card style (no arrow, no Introduction badge).
+test('Hanzi cards are whole-card links like the Pinyin cards (Hanzi Redesign Phase A)', () => {
   const html = learningCards('hanzi');
-  assert.match(html, /<button class="circle" data-learning="hanzi:basic" aria-label="Explore Basic Characters"><span aria-hidden="true">→<\/span><\/button><span class="badge">Introduction<\/span>/);
-  assert(!html.includes('catalog-resource-open'));
+  assert.match(html, /<a class="catalog-resource-open" href="#\/hanzi\/basics" aria-label="Open Basics"><\/a>/);
+  assert(!/class="circle"|→|Introduction|badge/.test(html));
 });
 
 test('approved content is preserved, including t, l, ch and z', () => {

@@ -5,8 +5,9 @@ import {renderUnit,focusLesson} from './unit-viewer/unit-renderer.mjs';
 import {getStudentUnit} from './unit-viewer/student-data.mjs';
 import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopicResources} from './catalog.mjs';
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
-import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=pinyin-year-1';
-import {initialsFinalsPage,initialsChartPage} from './pinyin/pinyin-view.mjs?v=pinyin-e1';
+import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=hanzi-a-1';
+import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=hanzi-a-2';
+import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-e2';
 import {wireChartAudio} from './pinyin/chart-audio.mjs?v=pinyin-e1';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
 
@@ -208,26 +209,27 @@ function topics(params) {
 }
 const learning={
   pinyin:{title:'Pinyin',colour:'pink',description:'Pinyin (<span lang="zh-Hans">拼音</span>) is the official system for writing Mandarin sounds with the English alphabet, using tone marks to show how each syllable is said.',banner:[1015,130,460,105],items:[
-    ['initials','Initials & Finals','Learn the building blocks of Pinyin.',70,298,178,76,'pink',true],
-    ['tones','Tones','Learn the four tones and the neutral tone.',319,300,178,74,'peach',true],
-    ['chart','Pinyin Chart','View the complete Pinyin chart.',566,281,166,102,'yellow',false],
-    ['practice','Practice','Listen and repeat common syllables.',834,280,126,107,'green',false],
-    ['games','Games','Fun activities to build confidence.',1060,281,141,105,'blue',false],
-    ['words','Useful Words','Practise with common words.',1310,281,149,107,'lavender',false]
+    // Two sections (owner decision, 16 Dec 2026). Each keeps the illustration and colour of the card it
+    // replaces: Basics was Pinyin Chart (yellow), Practice was Games (blue).
+    ['basics','Basics','Initials, finals and tones.',566,281,166,102,'yellow',true],
+    ['practice','Practice','Sorting, syllable building and tongue twisters.',1060,281,141,105,'blue',true]
   ]},
-  hanzi:{title:'Hanzi',colour:'green',description:'Hanzi (<span lang="zh-Hans">汉字</span>) are Chinese characters. Each one has a shape, a sound and a meaning — learn them step by step.',banner:[1000,121,442,116],items:[
-    ['basic','Basic Characters','Learn high-frequency characters.',100,289,109,92,'pink',true],
-    ['strokes','Stroke Order','Watch and practise the correct strokes.',330,281,145,112,'peach',false],
-    ['library','Character Library','Explore characters with meanings.',585,281,120,112,'yellow',false],
-    ['writing','Writing Practice','Trace and write step by step.',815,281,177,112,'green',false],
-    ['games','Character Games','Fun activities to recognise characters.',1080,278,135,114,'blue',false],
-    ['culture','Culture & Meaning','Discover the stories behind characters.',1338,280,101,104,'lavender',false]
+  // Hanzi Redesign Phase A (owner-approved information architecture, Dec 2026): four sections, keeping the
+  // colours of the cards they replace (Character Games blue, Stroke Order peach → site yellow, Basic Characters
+  // pink, Writing Practice green). Illustrations: owner-supplied transparent WebP set (16 Dec 2026); the optional
+  // 10th value is an image file (x and y unused, w and h its pixel size) or the name of a sprite sheet.
+  hanzi:{title:'Hanzi',colour:'green',description:'Explore, recognise and use Chinese characters.',banner:[1000,121,442,116],items:[
+    ['dictionary','Dictionary','Look up Chinese characters.',0,0,446,457,'blue',true,'assets/hanzi/home-dictionary.webp'],
+    ['basics','Basics','Explore strokes and radicals.',0,0,431,436,'yellow',true,'assets/hanzi/home-basics.webp'],
+    ['sight-characters','Sight Characters','Learn to recognise Chinese characters.',0,0,511,430,'pink',true,'assets/hanzi/home-sight-characters.webp'],
+    ['practice','Practice','Practise typing, sorting and building characters.',0,0,494,385,'green',true,'assets/hanzi/home-practice.webp']
   ]}
 };
 // Learning cards that open a page (one full-card link, no arrow) instead of an introduction dialog.
-const LEARNING_LINKS={'pinyin:initials':'#/pinyin/initials-finals'};
+const LEARNING_LINKS={'pinyin:basics':'#/pinyin/basics','pinyin:practice':'#/pinyin/practice',
+  'hanzi:dictionary':'#/hanzi/dictionary','hanzi:basics':'#/hanzi/basics','hanzi:sight-characters':'#/hanzi/sight-characters','hanzi:practice':'#/hanzi/practice'};
 // Pinyin learning cards follow the site card-navigation style: the whole card is one native link or
-// button (no arrow, no Introduction badge). Hanzi cards are outside this change and keep their arrow.
+// button (no arrow, no Introduction badge). Hanzi cards follow the same style (Hanzi Redesign Phase A).
 function learningAction(page,id,title,ready) {
   const key=`${page}:${id}`;
   if(LEARNING_LINKS[key])return `<a class="catalog-resource-open" href="${LEARNING_LINKS[key]}" aria-label="Open ${title}"></a>`;
@@ -235,9 +237,11 @@ function learningAction(page,id,title,ready) {
   if(ready)return `<button class="circle" data-learning="${key}" aria-label="Explore ${title}">${arrow}</button><span class="badge">Introduction</span>`;
   return '<span class="badge">Coming soon</span>';
 }
+// Decorative card illustration: a whole image file, or a region of a sprite sheet.
+const cardArt=(sheet,x,y,w,h)=>sheet.endsWith('.webp')?`<img class="clip-art learning-art" src="${sheet}" width="${w}" height="${h}" alt="" decoding="async">`:art(sheet,x,y,w,h);
 function learningPage(page) {
   const config=learning[page];
-  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid">${config.items.map(([id,title,description,x,y,w,h,colour,ready])=>`<article class="learning-card ${colour}">${art(page,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${learningAction(page,id,title,ready)}</article>`).join('')}</div>`;
+  return `<section class="banner learning-banner ${config.colour}"><div><h1>${config.title}</h1><p>${config.description}</p></div>${art(page,...config.banner,'banner-art')}</section><div class="learning-grid${page==='pinyin'?' pinyin-sections':page==='hanzi'?' hanzi-sections':''}">${config.items.map(([id,title,description,x,y,w,h,colour,ready,sheet=page])=>`<article class="learning-card ${colour}">${cardArt(sheet,x,y,w,h)}<h2>${title}</h2><p>${description}</p>${learningAction(page,id,title,ready)}</article>`).join('')}</div>`;
 }
 function about() {
   return `<section class="about-intro"><div><h1>About</h1><h2>The Mandarin Room</h2><p>The Mandarin Room is a free educational platform created by a primary school Mandarin teacher in Australia. It brings together vocabulary, structured lessons, interactive activities, Pinyin and Chinese character learning resources to make Mandarin learning engaging, accessible and enjoyable.</p></div><div class="about-chinese" lang="zh-Hans"><h2>关于我们</h2><p>The Mandarin Room 是一个由澳大利亚小学中文教师创建的免费中文学习平台，汇集中文词汇、教学单元、互动活动、汉语拼音及汉字学习资源，致力于让中文学习变得有趣、轻松且富有意义。</p></div>${art('about',980,109,519,261)}</section>
@@ -358,11 +362,11 @@ function render({focus=false}={}){
   const {page,params}=route();
   const viewRequest=++studentViewRequest;
   main.classList.toggle('year-level-page',page==='home');
-  const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1',audio:INITIALS_CHART_AVAILABLE}),hanzi:()=>learningPage('hanzi'),about,search:()=>searchPage(params)};
+  const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-basics':()=>basicsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-practice':practicePage,'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1',audio:INITIALS_CHART_AVAILABLE}),hanzi:()=>learningPage('hanzi'),'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,...Object.fromEntries(HANZI_COMING_SOON_PAGES.map(name=>[name,()=>hanziComingSoonPage(name)])),about,search:()=>searchPage(params)};
   main.innerHTML=renderers[page]?renderers[page]():`<section class="banner green"><div><h1>Page not found</h1><p class="subtitle"><a class="inline-link" href="#/">Return Home</a></p></div></section>`;
-  document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Games','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
+  document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Games','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-basics':'Basics','pinyin-practice':'Practice','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',...HANZI_TITLES,about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
   setRouteRobots(robotsFor(page));
-  document.querySelectorAll('nav [data-page]').forEach(a=>{if(a.dataset.page===(page==='unit'||page==='journey'?'home':page==='listening-games'||page==='vocabulary-games'?'activities':page==='reference'?'topics':page.startsWith('pinyin-')?'pinyin':page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  document.querySelectorAll('nav [data-page]').forEach(a=>{if(a.dataset.page===(page==='unit'||page==='journey'?'home':page==='listening-games'||page==='vocabulary-games'?'activities':page==='reference'?'topics':page.startsWith('pinyin-')?'pinyin':page.startsWith('hanzi-')?'hanzi':page))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   if(page==='journey'){
     const raw=params.get('year'), grade=/^[0-6]$/.test(raw||'')?Number(raw):null;
     if(grade===null)document.querySelector('#journey-view').innerHTML='<h1>Choose your year level</h1><p><a href="#/">Return to the homepage</a></p>';

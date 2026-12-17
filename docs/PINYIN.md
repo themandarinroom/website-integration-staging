@@ -28,8 +28,10 @@
 | 16 Dec 2026 | Phase D3.6: owner clarification; missing-interface investigation **CLOSED** | Read-only check of live Staging | The owner confirms the missing iPad 9 Review & Publish was caused by opening the wrong preview (D2.8 `pinyin-recorder`), **not an application defect**. No layout or device-specific change. B3/B4 stay **N/A**: no publish or restore request since 6 Dec 21:00 AEDT; live chart still **r8**. Both previews expire **20 Dec 2026** |
 | 16 Dec 2026 | Phase D3.6: **retrospective owner confirmation** of B3, B4, B5 | Owner statement (no date, revision or evidence supplied) | Consolidated **owner-confirmed** result: **11 PASS, 0 FAIL, 0 N/A** (§6A.2a). The original 9 PASS / 2 N/A record is preserved. **Server evidence does not corroborate B4/B5**: no revision after r8, and no publish request from Safari or an iPad in the retained logs |
 | **16 Dec 2026** | **Phase D3: OWNER ACCEPTED; CLOSED** | Owner decision: close on the owner's confirmation | Consolidated **11 PASS, 0 FAIL, 0 N/A** (owner-confirmed). The B4/B5 server-evidence gap is recorded and accepted by the owner (§6A.2a). The owner's visual check of the D3.6 wording was not done; that wording was deployed and verified live by the developer. Phase E not started; it needs its own approval |
-| 16 Dec 2026 | D3 owner decisions executed (D3 branch unchanged at `62dd43f`) | Staging admin operations; pushes; PRs | Expiries: `pinyin-publish` extended to **3 Jan 2027, 21:17 AEDT** (content unchanged); `pinyin-recorder` expires naturally 20 Dec. The stale `homepage-redesign` Auth domain had already been pruned by another session's CLI deploy, so no Auth write was made. The D3.6b test WebP was deleted (generation precondition, unreferenced). PRs: website#5 (`62dd43f`, conflicts with `production` noted) and vocabularylibrary#14 (`8585520`). Not merged (§6A.5) |
-| **16 Dec 2026** | **Phase E — LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW** | Branch `claude/pinyin-phase-e-student-audio` (base `62dd43f`), local only | Student audio on the Initials chart, from the active published manifest only. Unit and browser tests: §6B. Not pushed, not deployed |
+| 16 Dec 2026 | Pinyin home restructure: **Basics** and **Practice** | branch `claude/pinyin-home-basics-practice` (base `ca37f86`): `2dbd371` structure, `d26770b` illustrations, `573763b` label-free Basics art, `b6980d9` 1/2 and 1/3 widths; channel **`pinyin-home`** (expires 30 Dec 2026) | 239 unit tests; recorder browser 41/41; 79/79 served files identical; Auth domains unchanged (§6B) |
+| **16 Dec 2026** | **Pinyin home: OWNER ACCEPTED on Staging; iPad 7/9 deferred** | preview `pinyin-home` at **`b6980d9`** | **10 PASS, 0 FAIL, 1 N/A, 8 deferred** (§6B.1). The owner chose to skip the iPad tests for now; they are **not** passes. Not pushed; Production needs separate approval |
+| 16 Dec 2026 | D3 owner decisions executed (D3 branch `62dd43f`; conflicts later resolved in `ca37f86`) | Staging admin operations; pushes; PRs | Expiries: `pinyin-publish` extended to **3 Jan 2027, 21:17 AEDT** (content unchanged); `pinyin-recorder` expires naturally 20 Dec. The stale `homepage-redesign` Auth domain had already been pruned by another session's CLI deploy, so no Auth write was made. The D3.6b test WebP was deleted (generation precondition, unreferenced). PRs: website#5 and vocabularylibrary#14 (§6A.5); merged by the owner 16 Dec as `2d4abe4` and `c413602` |
+| **16 Dec 2026** | **Phase E — LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW** | Branch `claude/pinyin-phase-e-student-audio` (base `62dd43f`; synchronised with `production` `fc961b7` on 17 Dec), local only | Student audio on the Initials chart, from the active published manifest only. Unit and browser tests: §6C. Not pushed, not deployed |
 
 ### 1.1 Phase C local recording acceptance (owner, 4 Dec 2026)
 
@@ -191,7 +193,7 @@ This is **separate** from the accepted desktop D2.7 results (§1.4), which are u
 **Rendering and layout**
 - Renderer: `dist/pinyin/pinyin-view.mjs`.
 - Styles: `dist/pinyin/pinyin.css`. Single-line labels use container-query sizing. The wide screen layout is the PDF's 9-column grid. Narrower screens use grouped rows.
-- Phase B: the two audio regions per card were inert `<div>`s carrying `data-slot`. Phase E renders them as native buttons when student audio is on (§6B). With audio off, the output is byte-identical to Phase B.
+- Phase B: the two audio regions per card were inert `<div>`s carrying `data-slot`. Phase E renders them as native buttons when student audio is on (§6C). With audio off, the output is byte-identical to Phase B.
 
 Student modules never touch the microphone; a test scans every file outside `dist/pinyin-recorder/`.
 
@@ -514,7 +516,7 @@ Only the open items. The nine passed checks are not repeated.
 
 ### 6A.5 D3 owner decisions executed (16 Dec 2026)
 
-These operations run under the owner's "D3 Final Owner Decisions & Phase E Development Authorisation" (16 Dec 2026). The D3 branch itself stays at the accepted tip `62dd43f`; this record lives on the Phase E branch.
+These operations run under the owner's "D3 Final Owner Decisions & Phase E Development Authorisation" (16 Dec 2026). The D3 branch stayed at the accepted tip `62dd43f` until the owner-approved conflict resolution `ca37f86` (a merge of `production` 7cb50c5; cache keys only). This record lives on the Phase E branch.
 
 | Decision | Result |
 |---|---|
@@ -524,11 +526,58 @@ These operations run under the owner's "D3 Final Owner Decisions & Phase E Devel
 | Upload-token exposure | **Accepted as a residual risk** for non-sensitive teacher-recorded instructional audio only; not for student voices, personal or sensitive information, confidential material or other workflows. Drafts are not private from the instant of upload. Future work stays recorded: remove the window; dedicated least-privilege service account |
 | Test account (`ifz1…aDe2`) | Retained, with unchanged permissions, for Pinyin Staging testing. **Phase E closeout requirement:** set its `authorizedTeachers` entry to `active: false`, verify access is revoked, and keep the account and its data |
 | D3.6b test WebP | Identity verified against the D3.6b evidence. 0 references in all 197 Staging Firestore documents. Deleted with `ifGenerationMatch=1796557681018653` (204, then 404). Evidence kept |
-| Pushes and PRs | website-integration-staging#5 (`62dd43f` → `production`; 3 cache-busting conflicts with the year-filter release to resolve before merge, which needs approval) and vocabularylibrary#14 (`8585520` → `main`, mergeable). Pushed by explicit URL; push guards unchanged; no workflow triggered. **Proposed merge order:** #14, then #5. Neither is merged |
+| Pushes and PRs | website-integration-staging#5 and vocabularylibrary#14. Pushed by explicit URL; push guards unchanged; no workflow triggered. The 3 cache-busting conflicts in #5 were resolved with the owner's approval (merge commit `ca37f86`, full regression passed). **Merged by the owner on 16 Dec:** #14 as `c413602`, then #5 as `2d4abe4` (squash; tree identical to `ca37f86`) |
 
 **Rules authority gap (follow-up):** the Pinyin rules deployed to Staging are recorded only in this repository (`docs/proposals/pinyin-phase-d/staging-deployed/`). The Vocabulary Library root `firestore.rules`/`storage.rules` (the rules authority) do not contain them, so deploying those root rules to Staging as they are would remove the Pinyin rules.
 
-## 6B. Phase E: student audio playback (LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW)
+## 6B. Pinyin home: Basics and Practice (16 Dec 2026)
+
+The owner asked for the Pinyin page to show two sections instead of six cards.
+
+- **Pinyin page** (`#/pinyin`): two whole-card links, Basics first, then Practice. Each takes half the page width at every screen size.
+  - **Basics** keeps the former Pinyin Chart illustration and colour (yellow).
+  - **Practice** keeps the former Games illustration and colour (blue).
+  - Initials & Finals, Tones, the old Practice card and Useful Words no longer appear on the Pinyin page.
+- **Basics** (`#/pinyin/basics`):
+  - **Initials** links to the chart. The Production gate is unchanged, so Production shows Coming soon.
+  - **Finals** is Coming soon.
+  - **Tones** opens the existing Four Tones & Neutral Tone dialog.
+- **Practice** (`#/pinyin/practice`): Sorting, Syllable Builder and Tongue Twisters, all Coming soon, with no controls.
+- **Both pages:**
+  - each card takes a third of the page width at every screen size;
+  - the illustrations are owner-supplied: six WebP files in `dist/assets/pinyin/`, decorative (`alt=""`), blended into the card colour with `mix-blend-mode: multiply`.
+- **Kept:**
+  - every earlier route, including `#/pinyin/initials-finals` (no longer linked);
+  - the Initials chart, whose breadcrumb is now Pinyin / Basics;
+  - the recorder, publication, Firebase data, rules and audio.
+- **Deliberate guard changes:**
+  - the Pinyin static-only test now allows one exact same-site image template;
+  - the payload allowlist grows from 73 to 79 files;
+  - the sha pins on `pinyin-view.mjs` and `pinyin.css` are updated;
+  - cache key `pinyin-home-4`.
+- **Merge order:** this branch is built on PR #5 (`ca37f86`). It conflicts with Phase E (`546d405`) in `app.mjs` and `pinyin-view.mjs`.
+
+### 6B.1 Owner acceptance (16 Dec 2026, preview `b6980d9`)
+
+| Device | Check | Result |
+|---|---|---|
+| MacBook | Pinyin page shows only Basics and Practice | PASS |
+| MacBook | Pinyin page keeps the original colours and illustrations | PASS |
+| MacBook | Basics: three new illustrations display correctly | PASS |
+| MacBook | Practice: three illustrations display correctly | PASS |
+| MacBook | Card proportions, type size and spacing | PASS |
+| MacBook | Initials, Tones and breadcrumb navigation | PASS |
+| Mobile | Pinyin page two-column layout | PASS |
+| Mobile | Sub-pages three-column layout readable | PASS |
+| Mobile | Long titles do not overflow or wrap badly | PASS |
+| Mobile | No horizontal scrolling | PASS |
+| iPad 9 Safari | Initials audio plays | **N/A**: this preview has no Phase E audio; the owner confirmed N/A |
+| iPad 9 Safari | Landscape layout; portrait layout; all six illustrations complete; card taps and Back | **Deferred** (owner, 16 Dec) |
+| iPad 7 Safari | Pages load; WebP illustrations and backgrounds; card taps and Back; existing Initials features | **Deferred** (owner, 16 Dec) |
+
+The deferred iPad checks and the Initials audio check (after Phase E is merged) remain open. They are not passes.
+
+## 6C. Phase E: student audio playback (LOCAL IMPLEMENTATION COMPLETE, AWAITING PRE-DEPLOYMENT REVIEW)
 
 **Scope:**
 - The Initials chart plays the active published teacher recordings: 46 independent targets (23 initials and 23 example words).
@@ -536,10 +585,11 @@ These operations run under the owner's "D3 Final Owner Decisions & Phase E Devel
 - No new audio system, format, fallback (AI Voice or speech synthesis) or voice control.
 
 **Branch:**
-- `claude/pinyin-phase-e-student-audio`, base `62dd43f` (the D3 PR tip).
+- `claude/pinyin-phase-e-student-audio`, base `62dd43f` (the D3 PR tip). On 17 Dec it was synchronised with `production` `fc961b7` by normal merges (no rebase): the resolved D3 tip `ca37f86`, the squash commit `2d4abe4` (recorded with strategy `ours`; its tree is identical to `ca37f86`), then `production`.
 - Worktree: `../website-pinyin-e`.
 - Local only.
-- It depends on website#5 (D3 client and chart) and on vocabularylibrary#14 (the Functions that write the manifest). If #5 changes before merge, rebase or merge Phase E onto the merged result through its own approved PR.
+- Its dependencies, website#5 (D3 client and chart) and vocabularylibrary#14 (the Functions that write the manifest), were merged on 16 Dec (`2d4abe4`, `c413602`).
+- It includes the Pinyin home restructure (§6B): the chart breadcrumb is Pinyin / Basics, and with audio off every Pinyin page renders byte-identically to the accepted Pinyin home.
 
 **Modules (new):**
 - `dist/pinyin/published-manifest.mjs`:
@@ -565,7 +615,7 @@ These operations run under the owner's "D3 Final Owner Decisions & Phase E Devel
   - **No automatic playback:** none on load, after an error or after network recovery.
 
 **Interface:**
-- Targets become native `<button>`s, with accessible names "Initial b" and "Example word 爸爸 ba ba". With audio off, the output is byte-identical to Phase B.
+- Targets become native `<button>`s, with accessible names "Initial b" and "Example word 爸爸 ba ba". With audio off, the output is byte-identical to the accepted Pinyin home (§6B), whose chart is unchanged from Phase B.
 - The CSS reset keeps every Phase B box. A browser check confirms that every card and target has the same box as Phase B at 5 viewport sizes.
 - **Feedback:**
   - an inset ring on the one active target: dashed while loading, solid with a light wash while playing;
