@@ -219,8 +219,6 @@ h1,h2,h3{font-weight:600}.brand strong{font-weight:600}
 #vocabulary-cards>.empty-state{grid-column:1/-1;margin:0;font-size:16px}
 @media(max-width:520px){.year-filter-button{font-size:14px;padding:10px 12px}}
 
-/* Listening Masters: three cards (Dictation added). One row from iPad portrait up, always cover above text (Owner, 19 Dec); stacked on phones. */
+/* Listening Masters: Dictation card colours. Cards stay two to a row; the free place is for a later activity (Owner, 19 Dec). */
 .game-card[data-game=dictation] .game-cover{background:#bfe4ff}
 .game-card[data-game=dictation] .game-copy{background:var(--aqua)}
-@media(min-width:701px){.listening-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:701px) and (max-width:900px){.listening-grid .game-copy{padding:14px 14px 15px}.listening-grid .game-copy h2{font-size:20px}}

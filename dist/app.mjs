@@ -117,7 +117,7 @@ function vocabularyGamesPage() {
   return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Vocabulary Games</h1></header><section class="game-grid" aria-label="Vocabulary games">${VOCABULARY_GAMES.map(vocabularyGameCard).join('')}</section>`;
 }
 function listeningGamesPage() {
-  return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Listening Masters</h1><p>Develop your Mandarin listening skills through games and practice.</p></header><section class="game-grid listening-grid" aria-label="Listening Masters">${LISTENING_GAMES.map(gameCard).join('')}</section>`;
+  return `<a class="back-link" href="#/activities">← Back to Activities</a><header class="page-intro activities-intro"><h1>Listening Masters</h1><p>Develop your Mandarin listening skills through games and practice.</p></header><section class="game-grid" aria-label="Listening Masters">${LISTENING_GAMES.map(gameCard).join('')}</section>`;
 }
 function yearActivities(year) {
   const vocab=selectResources(state.vocabulary,{year});
