@@ -94,7 +94,9 @@ const LISTENING_GAMES=[
   {id:'bingo',title:'Bingo',href:LINKS.bingo,description:'Listen to a Chinese word, find it on your board and make a Bingo!',
     cover:'bingo-cover',alt:'Two smiling children beside a red Bingo board of picture cards (apple, panda, football, car, sun, flower, fish, book and house) labelled with Chinese words, surrounded by gold stars.'},
   {id:'great-wall',title:'Build The Great Wall',href:LINKS.greatWall,description:'Listen, answer and build the Great Wall brick by brick!',
-    cover:'great-wall-cover',alt:'The Great Wall winding over green mountains to a stone watchtower, with a red dragon banner and a trowel resting on a stack of bricks.'}
+    cover:'great-wall-cover',alt:'The Great Wall winding over green mountains to a stone watchtower, with a red dragon banner and a trowel resting on a stack of bricks.'},
+  {id:'dictation',title:'Dictation',href:LINKS.dictation,description:'Listen, write, check and improve.',
+    cover:'dictation-cover',alt:'Two children wearing headphones write on paper pads beside a notebook of dictation answers: hong se, red; lan se, blue; 十二, twelve; and a question mark for number four.'}
 ];
 function gameCard(game) {
   return `<a class="game-card" href="${game.href}" target="_blank" rel="noopener noreferrer" data-game="${game.id}" aria-labelledby="game-${game.id}-title game-${game.id}-hint" aria-describedby="game-${game.id}-description">
@@ -121,7 +123,7 @@ function yearActivities(year) {
   const vocab=selectResources(state.vocabulary,{year});
   return `<a class="resource-link" href="${LINKS.speaking}?year=${year===0?'prep':'year-'+year}"><strong>Speaking Practice ${arrow}</strong><p>Open this year’s published practice channel. The app will explain if no practice is published.</p></a>
     ${vocab.length?`<a class="resource-link" href="${LINKS.randomiser}?set=${encodeURIComponent(vocab[0].id)}"><strong>Word Randomiser ${arrow}</strong><p>Start with ${escape(vocab[0].title)} in Local Mode.</p></a>`:'<p class="muted">Word Randomiser will be available here when vocabulary for this year is published.</p>'}
-    <a class="resource-link" href="#/activities/listening-games"><strong>Listening Masters ${arrow}</strong><p>Play Bingo and Build The Great Wall.</p></a>`;
+    <a class="resource-link" href="#/activities/listening-games"><strong>Listening Masters ${arrow}</strong><p>Play Bingo and Build The Great Wall, or practise with Dictation.</p></a>`;
 }
 // Homepage year-level card line icons (24px grid, stroked in the year colour): Prep → Year 6.
 const YEAR_CARDS=[

@@ -218,3 +218,7 @@ h1,h2,h3{font-weight:600}.brand strong{font-weight:600}
 .year-filter-done{min-width:96px}
 #vocabulary-cards>.empty-state{grid-column:1/-1;margin:0;font-size:16px}
 @media(max-width:520px){.year-filter-button{font-size:14px;padding:10px 12px}}
+
+/* Listening Masters: Dictation card colours. Cards stay two to a row; the free place is for a later activity (Owner, 19 Dec). */
+.game-card[data-game=dictation] .game-cover{background:#bfe4ff}
+.game-card[data-game=dictation] .game-copy{background:var(--aqua)}
