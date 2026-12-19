@@ -17,7 +17,7 @@ test.after(() => fs.rmSync(out, {recursive: true, force: true}));
 
 test('production build passes the same 95-file payload allowlist and secret scan', () => {
   const result = execFileSync(process.execPath, [path.join(root, 'scripts/verify-payload.mjs'), out], {encoding: 'utf8'});
-  assert.match(result, /95 allowlisted static files/);
+  assert.match(result, /97 allowlisted static files/);
 });
 
 test('every Firebase target is the production project and no staging reference remains', () => {

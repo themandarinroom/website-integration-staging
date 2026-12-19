@@ -29,7 +29,7 @@
 | Units and Journey | Published Unit and Journey data. Teacher pages use the Firebase SDK with Auth | Unit publication uses the `publishPublicUnit` Function |
 | Learning References | `learning-references.mjs` with assets in `dist/assets/learning-references/` | Anonymous viewing and printable PDF |
 
-The games and tools (Word Randomiser, Bingo, Build the Great Wall, Tarsia Puzzle) are **not** in this repository. Activities links to them on `themandarinroom.github.io/vocabularylibrary/tools/…`. They are never iframed.
+The games and tools (Word Randomiser, Bingo, Build the Great Wall, Dictation, Tarsia Puzzle) are **not** in this repository. Activities links to them on `themandarinroom.github.io/vocabularylibrary/tools/…`. They are never iframed.
 
 ## Build and environments
 

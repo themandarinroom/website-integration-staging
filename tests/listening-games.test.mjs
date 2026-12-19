@@ -1,7 +1,11 @@
-// Activities (four cards since D3) and the Listening Masters sub-page (Bingo, Build The Great Wall). Replaces bingo-games.test.mjs.
+// Activities (four cards since D3) and the Listening Masters sub-page (Bingo, Build The Great Wall, Dictation). Replaces bingo-games.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {LINKS} from '../dist/catalog.mjs';
 import {parseRoute,robotsFor} from '../dist/routing.mjs';
 
@@ -38,7 +42,7 @@ test('Bingo and Build The Great Wall cards: approved text, verified links, whole
  assert(!/bingo[^<]{0,40}live|live[^<]{0,40}bingo/i.test(app),'no Bingo Live Mode link or text');
 });
 test('covers are separate optimised 16:9 WebP files with alt text and no layout shift',()=>{
- for(const name of ['bingo-cover','great-wall-cover'])for(const [size,max] of [[800,90_000],[1600,200_000]]){
+ for(const name of ['bingo-cover','great-wall-cover','dictation-cover'])for(const [size,max] of [[800,90_000],[1600,200_000]]){
   const bytes=fs.readFileSync(new URL(`../dist/assets/listening-games/${name}-${size}.webp`,import.meta.url));
   assert.equal(bytes.subarray(0,4).toString(),'RIFF');assert.equal(bytes.subarray(8,12).toString(),'WEBP');
   assert(bytes.length<max,`${name}-${size}: ${bytes.length} bytes`);
@@ -67,4 +71,25 @@ test('Listening Masters uses the approved subtitle and accessible section name',
  assert(app.includes(`<h1>Listening Masters</h1><p>${subtitle}</p>`));
  assert(app.includes('aria-label="Open Listening Masters"'));
  assert(app.includes('aria-label="Listening Masters"'));
+});
+
+test('Dictation is the third Listening Masters card, with the approved description, and nowhere else',()=>{
+ assert.deepEqual([...games.slice(0,games.indexOf('];')).matchAll(/id:'([^']+)'/g)].map(m=>m[1]),['bingo','great-wall','dictation']);
+ assert(games.includes(`title:'Dictation',href:LINKS.dictation,description:'Listen, write, check and improve.'`));
+ assert(!/dictation/i.test(tiles),'no separate Activities card');
+ assert(app.includes('<p>Play Bingo and Build The Great Wall, or practise with Dictation.</p>'));
+});
+test('staging links the staging Dictation; the production build rewrites it to the Vocabulary Library path',()=>{
+ assert.equal(LINKS.dictation,'https://themandarinroom.github.io/dictation-staging/tools/dictation/');
+ const out=fs.mkdtempSync(path.join(os.tmpdir(),'dictation-build-'));
+ execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/build-production.mjs',import.meta.url)),out],{stdio:'pipe'});
+ const built=fs.readFileSync(path.join(out,'catalog.mjs'),'utf8');
+ assert(built.includes(`dictation: 'https://themandarinroom.github.io/vocabularylibrary/tools/dictation/'`));
+ assert(!/staging/i.test(built));
+ fs.rmSync(out,{recursive:true,force:true});
+});
+test('three cards share one row on wide screens; an odd last card fills its row on iPad portrait',()=>{
+ const css=read('styles.css');
+ assert(css.includes('@media(min-width:1001px){.listening-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}'));
+ assert.match(css,/\.listening-grid \.game-card:last-child:nth-child\(odd\)\{grid-column:1\/-1/);
 });

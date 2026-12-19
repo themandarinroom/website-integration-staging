@@ -55,6 +55,8 @@ const REWRITES = [
   ['app.mjs', LIVE_PREVIEW, '', 1],
   ['catalog.mjs', `  // Staging Tarsia (temporary GitHub Pages repo, D3); build-production.mjs rewrites it to the Vocabulary Library path.\n`, '', 1],
   ['catalog.mjs', 'https://themandarinroom.github.io/tarsia-staging/tools/tarsia-puzzle/', 'https://themandarinroom.github.io/vocabularylibrary/tools/tarsia-puzzle/', 1],
+  ['catalog.mjs', `  // Staging Dictation (temporary GitHub Pages repo); build-production.mjs rewrites it to the Vocabulary Library path.\n`, '', 1],
+  ['catalog.mjs', 'https://themandarinroom.github.io/dictation-staging/tools/dictation/', 'https://themandarinroom.github.io/vocabularylibrary/tools/dictation/', 1],
   // Pinyin release gate: Initials stays Coming soon on Production until all 46 recordings are published and tested.
   // Pinyin recorder gate: the live site keeps microphone=() until the reviewed header change; the page and its link stay off.
   ['pinyin-recorder/availability.mjs', 'export const PINYIN_RECORDER_AVAILABLE = true; // Staging preview build only (recorder).', 'export const PINYIN_RECORDER_AVAILABLE = false; // Production: not available until the recorder header change is approved.', 1],
