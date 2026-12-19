@@ -105,7 +105,7 @@ test('topic illustrations never follow a vocabulary set cover',()=>{
 
 test('Vocabulary cards without a saved cover keep their previous artwork',()=>{
   const {SPRITE,SET_FALLBACK_ART}=artMaps();
-  assert.deepEqual(SET_FALLBACK_ART,{'prep-numbers':SPRITE.numbers,'year1-body-parts':SPRITE['body-parts'],'year2-family':SPRITE.family,'year3-age':SPRITE.numbers});
+  assert.deepEqual(SET_FALLBACK_ART,{'prep-numbers':'assets/vocabulary-covers/numbers.webp','year1-body-parts':SPRITE['body-parts'],'year2-family':'assets/vocabulary-covers/family.webp','year3-age':'assets/vocabulary-covers/age.webp'});
 });
 
 function renderTopics(query,vocabulary,status='ready'){

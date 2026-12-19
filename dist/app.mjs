@@ -42,7 +42,8 @@ const TOPIC_ART={numbers:['topic-covers-transparent',...SPRITE.numbers],colours:
   countries:['topic-covers-transparent',...SPRITE.countries],'time-weather':['topic-time-weather',240,50,1035,955],
   culture:['topic-covers-transparent',...SPRITE.culture],nature:['topic-nature',0,20,1536,984],community:['topic-community',0,40,1536,970]};
 // Vocabulary cards without a saved cover keep the artwork they showed before the topic restructure.
-const SET_FALLBACK_ART={'prep-numbers':SPRITE.numbers,'year1-body-parts':SPRITE['body-parts'],'year2-family':SPRITE.family,'year3-age':SPRITE.numbers};
+// Numbers 0-10, Family and Age use the owner's own pictures (19 Dec 2026): image paths instead of sprite bounds.
+const SET_FALLBACK_ART={'prep-numbers':'assets/vocabulary-covers/numbers.webp','year1-body-parts':SPRITE['body-parts'],'year2-family':'assets/vocabulary-covers/family.webp','year3-age':'assets/vocabulary-covers/age.webp'};
 // Landscape-shaped artworks (wider than 1.3:1, i.e. the v1.1 scenes) get a wider box so they read at the same visual size.
 const topicArt=id=>{const a=TOPIC_ART[id];return a?art(...a,a[3]/a[4]>1.3?'wide-art':''):'';};
 const yearBadge=year=>`<span class="year-badge year-${year}">${yearLabel(year)}</span>`;
@@ -176,7 +177,7 @@ function topicCard(topic,resource=null) {
   if(resource && typeof resource==='object') {
     const title=escape(resource.title);
     const legacy=SET_FALLBACK_ART[resource.id];
-    const defaultArt=resource.id==='year4-australian-states'?'<img class="clip-art catalog-cover" src="assets/australia-states.png" alt="Australian states and territories with a red location pin at Melbourne" loading="lazy">':legacy?art('topic-covers-transparent',...legacy):topicArt(topic.id)||'<span class="clip-art catalog-placeholder" lang="zh-Hans" aria-hidden="true">文</span>';
+    const defaultArt=resource.id==='year4-australian-states'?'<img class="clip-art catalog-cover" src="assets/australia-states.png" alt="Australian states and territories with a red location pin at Melbourne" loading="lazy">':typeof legacy==='string'?`<img class="clip-art catalog-cover" src="${legacy}" alt="" loading="lazy" decoding="async">`:legacy?art('topic-covers-transparent',...legacy):topicArt(topic.id)||'<span class="clip-art catalog-placeholder" lang="zh-Hans" aria-hidden="true">文</span>';
     // A saved Vocabulary Set cover (uploaded, URL or AI-generated) takes the artwork slot; if it fails to load,
     // wireCatalogCovers() swaps in the card's previous default artwork.
     const artwork=resource.coverImage?`<img class="clip-art catalog-cover catalog-saved-cover" src="${escape(resource.coverImage)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-catalog-cover><template data-cover-fallback>${defaultArt}</template>`:defaultArt;

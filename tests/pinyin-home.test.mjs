@@ -136,7 +136,7 @@ test('page styles: whole-card buttons look like the link cards; hover never unde
 
 test('cache keys: changed modules and styles are re-fetched', () => {
   const index = read('dist/index.html');
-  assert.match(index, /app\.mjs\?v=listening-masters-1/);
+  assert.match(index, /app\.mjs\?v=set-covers-1/);
   assert.match(index, /pinyin\/pinyin\.css\?v=pinyin-home-4/);
   const app = read('dist/app.mjs');
   assert.match(app, /from '\.\/routing\.mjs\?v=hanzi-a-1'/);
