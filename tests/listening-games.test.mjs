@@ -88,8 +88,8 @@ test('staging links the staging Dictation; the production build rewrites it to t
  assert(!/staging/i.test(built));
  fs.rmSync(out,{recursive:true,force:true});
 });
-test('three cards share one row on wide screens; an odd last card fills its row on iPad portrait',()=>{
+test('three cards share one row from iPad portrait up, with the cover always above the text (Owner, 19 Dec)',()=>{
  const css=read('styles.css');
- assert(css.includes('@media(min-width:1001px){.listening-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}'));
- assert.match(css,/\.listening-grid \.game-card:last-child:nth-child\(odd\)\{grid-column:1\/-1/);
+ assert(css.includes('@media(min-width:701px){.listening-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}'));
+ assert.match(css,/\.game-card\{display:flex;flex-direction:column/);assert.doesNotMatch(css,/\.listening-grid[^{]*\{[^}]*flex-direction:row/);
 });
