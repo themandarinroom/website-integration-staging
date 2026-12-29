@@ -90,6 +90,7 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 | 29 Dec 2026 | Phase B on branch `claude/chinese-typing` | Local tests and emulated browser checks pass. Owner device acceptance pending. Not in Production |
 | 29 Dec 2026 | Staging preview, channel `chinese-typing`, `dist/` of `5aa50e1`, expires 12 Jan 2027 | 107/107 files identical; 120/120 emulated browser checks on the preview. Auth domains unchanged |
 | 29 Dec 2026 | B1: diagnostics, Phase C content adapter | Unit 296/296; Chrome 132/132; WebKit view 18/18; iPad 9 **simulator** with the system Pinyin keyboard: 7 checks as expected |
+| 29 Dec 2026 | Preview updated: `dist/` of `a589920`, expires 28 Jan 2027 | 109/109 files identical; Chrome 132/132 and WebKit view 18/18 on the preview. B2 (owner, Mac Safari and Chrome) and B3 pending |
 
 ## 7. Phase C preparation
 
