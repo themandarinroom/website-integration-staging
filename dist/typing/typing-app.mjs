@@ -3,17 +3,21 @@ import {createSession, isHan} from './session.mjs';
 import {createNativeInput} from './native-input.mjs';
 import {createWebKeyboard} from './web-keyboard.mjs';
 import {LESSONS} from './lessons.mjs';
+import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
 import {levelsPage, practicePage, readTypingParams, typingRoute} from './typing-view.mjs';
 
 const MIN_HANZI = 32;                                       // px; pinyin is always half
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
+export const BUILD = 'typing-b-2';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
+
+let diagnosticsStore = null;                                // kept while the tester moves between levels; never saved
 
 /** Shows the page for these route parameters inside `root`. Returns a function that removes everything again. */
 export function mountTyping(root, params, {win = window} = {}) {
   const doc = root.ownerDocument;
-  const options = readTypingParams(params, win.navigator);
+  const options = readTypingParams(params, win.navigator, diagnosticsAllowed(win.location.hostname));
   if (!options.level) { root.innerHTML = levelsPage(options); return () => {}; }
 
   root.innerHTML = practicePage(options);
@@ -27,6 +31,8 @@ export function mountTyping(root, params, {win = window} = {}) {
   const results = lessons.map(() => ({points: 0, bonus: 0})); // one slot per exercise: repeating one replaces its score
   let index = 0, session, input, keyboard, engine = null, shown = null, note = '', cells = [];
   doc.documentElement.classList.add('typing-active');
+  const diagnostics = options.log ? diagnosticsStore ||= createDiagnostics({now: () => win.performance.now()}) : null;
+  const record = (type, detail) => diagnostics?.record(type, detail);
 
   // ---- Model text --------------------------------------------------------------------------------------------
   function buildPrompt(lesson) {
@@ -109,16 +115,48 @@ export function mountTyping(root, params, {win = window} = {}) {
     });
   }
 
+  // ---- Diagnostics (testers only; see diagnostics.mjs) ---------------------------------------------------------
+  // Watches the session from outside, so scoring runs the same code with or without it.
+  function observeSession(lesson) {
+    record('exercise', {level: options.level, number: index + 1, keyboard: options.mode, text: lesson.text});
+    for (const name of ['edit', 'restore']) {
+      const original = session[name];
+      session[name] = function (...args) {
+        const before = session.snapshot(), after = original.apply(session, args);
+        if (name === 'edit') record('confirmed', {text: args[2] || '', at: args[0], removed: args[1], entry: args[2] ? args[3] || 'typed' : 'delete'});
+        else record('undo-redo', {text: after.value});
+        record('score', scoreChange(before, after));
+        return after;
+      };
+    }
+  }
+  function wireDiagnostics() {
+    const text = () => JSON.stringify(diagnostics.report({build: BUILD, exportedAt: new Date().toISOString(), level: options.level, keyboard: options.mode, device: deviceInfo(win)}), null, 1);
+    const show = open => { $('log').hidden = !open; keyboard?.releaseAll(); if (open) { if (native) field.blur(); $('log-text').value = text(); } };
+    on($('log-open'), 'click', () => show(true)); on($('log-close'), 'click', () => { show(false); field.focus({preventScroll: true}); });
+    on($('log-clear'), 'click', () => { diagnostics.clear(); show(true); });
+    on($('log-copy'), 'click', async () => { const t = $('log-text'); try { await win.navigator.clipboard.writeText(t.value); } catch { t.select(); doc.execCommand('copy'); } });
+    on($('log-export'), 'click', () => {
+      const url = win.URL.createObjectURL(new win.Blob([text()], {type: 'application/json'})), a = doc.createElement('a');
+      a.href = url; a.download = `typing-diagnostics-L${options.level}-${options.mode}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      a.click(); win.setTimeout(() => win.URL.revokeObjectURL(url), 60000);
+    });
+    const key = e => record(e.type, {key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat, isComposing: e.isComposing, ...(native ? {} : {pinyin: keyboard.state().buffer, lit: [...keyboard.state().held]})});
+    for (const type of ['keydown', 'keyup']) on(doc, type, key);
+    if (!native) on($('keyboard'), 'pointerdown', e => { const k = e.target.closest('[data-code],[data-choice]'); if (k) record('screen-key', k.dataset.code ? {code: k.dataset.code} : {choice: Number(k.dataset.choice) + 1, text: k.lastChild.textContent}); });
+  }
+
   // ---- Exercises ---------------------------------------------------------------------------------------------
   function load() {
     const lesson = lessons[index];
     session = createSession(lesson); shown = null; note = '';
+    if (diagnostics) observeSession(lesson);
     $('count').textContent = `${index + 1} / ${lessons.length}`;
     $('next').textContent = index === lessons.length - 1 ? 'Finish' : 'Next';
     buildPrompt(lesson);
     if (native) {
       field.value = '';
-      input = createNativeInput(session, {onChange: draw, log: (kind, detail) => record(kind, detail),
+      input = createNativeInput(session, {onChange: draw, log: record,
         onBlocked: () => { note = 'Please type the text yourself.'; status.textContent = note; }});
     } else keyboard = createWebKeyboard({session, engine: {candidates: b => engine ? engine.candidates(b) : [], segment: b => engine ? engine.segment(b) : b}, onChange: draw});
     layout(); draw();
@@ -146,26 +184,21 @@ export function mountTyping(root, params, {win = window} = {}) {
     page.style.setProperty('--typing-height', `${Math.round(view ? view.height : win.innerHeight)}px`);
     page.style.setProperty('--typing-top', `${Math.round(view ? view.offsetTop : 0)}px`);
     fitPrompt(); if (shown) followPrompt(shown.next);
+    if (view) record('viewport', viewportInfo(win));
   }
   on(win, 'resize', layout);
   if (win.visualViewport) { on(win.visualViewport, 'resize', layout); on(win.visualViewport, 'scroll', layout); }
   doc.fonts?.ready.then(() => { if (!stop.signal.aborted) layout(); });
 
   // ---- Native keyboard -----------------------------------------------------------------------------------------
-  const entries = [];
-  function record(kind, detail = {}) {
-    if (!options.log) return;
-    entries.push(JSON.stringify({ms: Math.round(win.performance.now()), kind, ...detail}));
-    if (entries.length > 2000) entries.shift();
-  }
   if (native) {
     const state = () => ({value: field.value, caret: field.selectionStart});
-    const note_ = e => record(e.type, {inputType: e.inputType, data: e.data, composing: e.isComposing, value: field.value, start: field.selectionStart, end: field.selectionEnd, view: Math.round(win.visualViewport?.height || 0)});
-    on(field, 'compositionstart', e => { note_(e); input.compositionStart(); });
-    on(field, 'compositionupdate', note_);
-    on(field, 'compositionend', e => { note_(e); input.compositionEnd(e.data, state()); });
-    on(field, 'beforeinput', e => { note_(e); if (!input.beforeInput(e.inputType)) e.preventDefault(); });
-    on(field, 'input', e => { note_(e); input.input({inputType: e.inputType, data: e.data, isComposing: e.isComposing}, state()); });
+    const seen = e => record(e.type, {inputType: e.inputType, data: e.data, isComposing: e.isComposing, value: field.value, selection: [field.selectionStart, field.selectionEnd]});
+    on(field, 'compositionstart', e => { seen(e); input.compositionStart(); });
+    on(field, 'compositionupdate', seen);
+    on(field, 'compositionend', e => { seen(e); input.compositionEnd(e.data, state()); });
+    on(field, 'beforeinput', e => { seen(e); if (!input.beforeInput(e.inputType)) e.preventDefault(); });
+    on(field, 'input', e => { seen(e); input.input({inputType: e.inputType, data: e.data, isComposing: e.isComposing}, state()); });
     for (const type of ['paste', 'drop']) on(field, type, e => { e.preventDefault(); note = 'Please type the text yourself.'; status.textContent = note; record(type); });
   }
 
@@ -176,7 +209,7 @@ export function mountTyping(root, params, {win = window} = {}) {
       engine = createCandidateEngine(parseLexicon(text));
     }).catch(() => { engine = false; }).then(() => { if (!stop.signal.aborted) { keyboard.refresh(); } });
 
-    const ours = e => !finished && !(e.target.closest?.('input,textarea,select,[contenteditable]')) &&
+    const ours = e => !finished && !($('log') && !$('log').hidden) && !(e.target.closest?.('input,textarea,select,[contenteditable]')) &&
       // Space and Enter keep working on a focused button or link.
       !((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('a,button'));
     on(doc, 'keydown', e => {
@@ -225,12 +258,7 @@ export function mountTyping(root, params, {win = window} = {}) {
     });
   }
 
-  if (options.log) {
-    const show = open => { $('log').hidden = !open; $('log-text').value = [`${win.navigator.userAgent}`, ...entries].join('\n'); };
-    on($('log-open'), 'click', () => show(true)); on($('log-close'), 'click', () => show(false));
-    on($('log-clear'), 'click', () => { entries.length = 0; show(true); });
-    on($('log-copy'), 'click', async () => { const t = $('log-text'); try { await win.navigator.clipboard.writeText(t.value); } catch { t.select(); doc.execCommand('copy'); } });
-  }
+  if (diagnostics) wireDiagnostics();
 
   load();
   return () => { stop.abort(); doc.documentElement.classList.remove('typing-active'); };

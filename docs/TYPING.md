@@ -2,6 +2,8 @@
 
 **Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards, with sample content only.
 
+**Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. **Production needs B3.** A simulator or emulated viewport is never a B3 pass.
+
 ## 1. Structure
 
 ```text
@@ -19,6 +21,8 @@ typing-app.mjs draws the session              candidates.mjs ◄── lexicon-d
 | `candidates.mjs` | Pinyin → Chinese. Takes letters only; it never sees the exercise or the bonus units |
 | `lexicon-data.mjs` | Generated word list. Do not edit; see §4 |
 | `lessons.mjs` | Levels, sample lessons, `validateLesson` |
+| `diagnostics.mjs` | IME Diagnostics for testers (§3) |
+| `content.mjs` | Phase C preparation: published content → lessons (§7). Not used by the page yet |
 | `typing-view.mjs`, `typing-app.mjs`, `typing.css` | HTML, behaviour, styles |
 
 The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The word list loads only for the page keyboard. Nothing is stored or sent. Level and keyboard are in the address: `?level=4&keyboard=native|interactive`.
@@ -37,8 +41,17 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 - One `compositionend`, or one text insertion outside a composition (for example a predicted word).
 - The browser's reported text must match the field. If it does not, the characters count but there is no bonus.
 - Paste, drop and unknown sources are refused, or earn nothing.
-- **Limit:** if a student picks 我喜欢 and then 打篮球 from one unbroken run of pinyin, the system keyboard may report one submission (the whole sentence), so no bonus. Confirming each word separately avoids this.
-- **Input log:** add `&log=1` to the address for a button that shows every event. Use it to record real iPad behaviour.
+- **iPad, one unbroken run of pinyin** (seen in the iPad 9 simulator, iPadOS 27.3, 29 Dec 2026; device check is B3): after `woxihuandalanqiu`, choosing 我喜欢 keeps the composition open (`我喜欢da lan qiu`). Choosing 打篮球 then sends one `compositionend` with the whole text. Result: 6 points, no bonus. Confirming each group before typing the next gives the bonus.
+- The step `我喜欢da lan qiu` is visible in `compositionupdate`. Using it as a boundary is possible but is a rule change: **owner decision, not implemented**.
+- A predicted word (tapped without pinyin) arrives as its own composition and counts as one submission.
+
+### IME Diagnostics
+
+- Add `&log=1` to the address. It works only on preview channels, `localhost` and `127.0.0.1` (`diagnosticsAllowed`); the public website ignores it.
+- **Records:** composition, beforeinput, input and key events; confirmed text; position; point and bonus changes; the reason for every submission; visible-area changes; browser and device facts.
+- **Export JSON**, Copy, Clear. The record is in page memory only: never saved in the browser, never sent. No name or account is recorded.
+- It observes the session from outside. A browser test compares text, points and messages with and without it.
+- Reasons come from the scoring code itself (`submissions` in `snapshot()`), so they cannot disagree with the score.
 
 ## 4. Candidate engine decision
 
@@ -52,12 +65,23 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 - **Source:** Google Pinyin dictionary, Android Open Source Project, Apache-2.0 (`LICENSE-lexicon.txt`). 15,000 most common words and 5,000 character readings.
 - `scripts/typing-lexicon/supplement.txt` adds primary-school words, numbers and ages. `denylist.txt` removes words unsuitable for students.
 - **Rebuild:** command at the top of `scripts/typing-lexicon/build.mjs`. The source file's SHA-256 is pinned.
-- **Coverage (29 Dec 2026, 444 published vocabulary items):** 438 on the first page of choices; all 503 characters can be typed.
+- **Coverage (29 Dec 2026, 444 published vocabulary items):** 438 on the first page of choices; all 503 characters can be typed. The other six can all be typed:
+
+| Item | Now | Cause |
+|---|---|---|
+| 鸡 `ji`, 杏 `xing` | 12th choice (page 2) | ranked by adult web text |
+| 梨 `li` | 15th choice (page 2) | same |
+| 合上书 | in parts: 合上 (2nd), 书 (1st) | not a dictionary word |
+| 忍者赛道 | in parts: 忍者 (1st), 赛道 (5th) | not a dictionary word; 赛道 rare |
+| 我可以借一支铅笔吗 | in parts: 我可以, 借, 一支 (4th), 铅笔, 吗 | whole sentence; no bonus is lost |
+
+- **Proposal (tried, not applied):** (1) a reviewed list of everyday nouns by category (animals, fruit, body, nature…) ranked higher for all exercises; (2) general additions 合上书, 赛道, 一支. Trial result: 442 of 444. 鸡 moved to 10th and needs a slightly higher rank. Both lists are general, never read from the current exercise.
 
 ## 5. Tests
 
 - `tests/typing-engine.test.mjs`: engine, IME events, keyboard, candidates, lessons, wiring.
-- `tests/browser/typing.browser.mjs`: headless Chrome with real key and composition events, all levels, Chromebook and iPad sizes. Parts can run at the same time. Emulation is not a device test.
+- `scripts/typing-content/audit.mjs`: read-only count of published content for Phase C.
+- `tests/browser/typing.browser.mjs`: headless Chrome with real key and composition events, all levels, Chromebook and iPad sizes, diagnostics. Parts can run at the same time. Emulation is not a device test.
 
 ## 6. Status
 
@@ -65,3 +89,25 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 |---|---|---|
 | 29 Dec 2026 | Phase B on branch `claude/chinese-typing` | Local tests and emulated browser checks pass. Owner device acceptance pending. Not in Production |
 | 29 Dec 2026 | Staging preview, channel `chinese-typing`, `dist/` of `5aa50e1`, expires 12 Jan 2027 | 107/107 files identical; 120/120 emulated browser checks on the preview. Auth domains unchanged |
+| 29 Dec 2026 | B1: diagnostics, Phase C content adapter | Unit 296/296; Chrome 132/132; WebKit view 18/18; iPad 9 **simulator** with the system Pinyin keyboard: 7 checks as expected |
+
+## 7. Phase C preparation
+
+| Level | Source | Found on 29 Dec 2026 (published, read-only) |
+|---|---|---|
+| 1 | Hanzi: Sight Characters, 36 Characters | **None yet:** both pages are still being prepared. The Vocabulary Library has 49 single characters |
+| 2 | Vocabulary Library | 366 words and phrases; the item itself is the bonus unit |
+| 3 | Reviewed sample phrases | The 3 Phase B samples. More need the owner's review |
+| 4 | Speaking Practice, Vocabulary sentences | 31: 22 vocabulary + 9 speaking lines |
+| 5 | Speaking Practice short texts, dialogues | **None yet:** each practice has only two separate lines |
+
+- `content.mjs` returns a normal lesson or a reason. It never repairs text, adds punctuation or guesses pinyin.
+- Speaking word boxes are **not** bonus units. Units in sentences come only from reviewed positions (`withReviewedUnits`).
+- Speaking Practice cannot be listed without a teacher account. Only each year's current practice (Years 2–6) is public.
+- One line is left out: 我叫Charlie (Latin letters cannot be typed on the page keyboard).
+
+## 8. Staging preview until B3
+
+- Firebase preview channels last at most 30 days. Redeploying to the same channel before it expires keeps the address and restarts the 30 days.
+- If it does expire, the channel is deleted and a new deploy gets a **new address**. The checklist must then be updated.
+- Deploy: `firebase hosting:channel:deploy chinese-typing --expires 30d --no-authorized-domains --config firebase.card-navigation-staging.json --project the-mandarin-room-staging`

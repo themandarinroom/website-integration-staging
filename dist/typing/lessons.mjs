@@ -13,12 +13,12 @@ export const LEVELS = Object.freeze([
 ]);
 
 // Units and sentences are written as [position, text]. validateLesson checks every one against the text.
-function lesson(level, text, pinyin, units = [], sentences = []) {
-  const syllables = pinyin.split(' ');
+export function lesson(level, text, pinyin, units = [], sentences = [], source = 'phase-b-sample') {
+  const syllables = pinyin.split(' ').filter(Boolean);
   const spans = list => list.map(([start, span]) => Object.freeze({start, text: span}));
   return Object.freeze({
     level, text, pinyin: Array.from(text).map(c => /\p{Script=Han}/u.test(c) ? syllables.shift() ?? '' : ''),
-    units: spans(units), sentences: spans(sentences), source: 'phase-b-sample', unusedPinyin: syllables.length
+    units: spans(units), sentences: spans(sentences), source, unusedPinyin: syllables.length
   });
 }
 

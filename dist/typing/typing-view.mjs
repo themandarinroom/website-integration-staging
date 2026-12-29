@@ -13,10 +13,10 @@ export function recommendedMode({userAgent = '', platform = '', maxTouchPoints =
 }
 
 /** The choices live in the address (no browser storage): ?level=4&keyboard=native */
-export function readTypingParams(params, device) {
+export function readTypingParams(params, device, allowLog = false) {
   const level = Number(params.get('level'));
   const keyboard = params.get('keyboard');
-  return {level: LEVELS.some(l => l.id === level) ? level : null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: params.get('log') === '1'};
+  return {level: LEVELS.some(l => l.id === level) ? level : null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: allowLog && params.get('log') === '1'};
 }
 export function typingRoute({level = null, mode = null, log = false} = {}) {
   const query = [level && `level=${level}`, mode && `keyboard=${mode}`, log && 'log=1'].filter(Boolean).join('&');
@@ -50,7 +50,7 @@ export function practicePage({level, mode, log}) {
   <header class="typing-bar">
     <a class="typing-back" href="${typingRoute({mode, log})}">Levels</a>
     <h1>${name} <span id="typing-count"></span></h1>
-    ${log ? '<button type="button" id="typing-log-open">Input log</button>' : ''}
+    ${log ? '<button type="button" id="typing-log-open">Diagnostics</button>' : ''}
     <dl class="typing-score"><div><dt>Character Points</dt><dd id="typing-points">0</dd></div><div><dt>Word &amp; Phrase Bonus</dt><dd id="typing-bonus">0</dd></div></dl>
   </header>
   <div class="typing-stage">
@@ -68,6 +68,6 @@ export function practicePage({level, mode, log}) {
     <div class="typing-candidates"><button type="button" tabindex="-1" id="typing-prev" aria-label="Previous choices">‹</button><div id="typing-candidates" lang="zh-Hans"></div><button type="button" tabindex="-1" id="typing-more" aria-label="More choices">›</button></div>
     ${ROWS.map(row => `<div class="typing-row">${row.map(keyButton).join('')}</div>`).join('\n    ')}
   </div>` : ''}
-  ${log ? '<div class="typing-log" id="typing-log" hidden><p>Input log. It stays on this device.</p><textarea id="typing-log-text" readonly aria-label="Input log"></textarea><div><button type="button" id="typing-log-copy">Copy</button><button type="button" id="typing-log-clear">Clear</button><button type="button" id="typing-log-close">Close</button></div></div>' : ''}
+  ${log ? '<div class="typing-log" id="typing-log" role="dialog" aria-label="IME Diagnostics" hidden><h2>IME Diagnostics</h2><p>For testing only. The record stays on this device until you export it. Do not type names.</p><textarea id="typing-log-text" readonly aria-label="Diagnostics record"></textarea><div><button type="button" id="typing-log-export" class="primary">Export JSON</button><button type="button" id="typing-log-copy">Copy</button><button type="button" id="typing-log-clear">Clear</button><button type="button" id="typing-log-close">Close</button></div></div>' : ''}
   </section>`;
 }

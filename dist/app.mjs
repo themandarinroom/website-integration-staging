@@ -17,7 +17,7 @@ let releaseReferenceView=()=>{};
 // Typing Practice loads only when its page opens; leaving the page removes its key listeners.
 let releaseTyping=()=>{};
 function openTyping(params,isCurrent){
-  import('./typing/typing-app.mjs?v=typing-b-1').then(({mountTyping})=>{if(isCurrent())releaseTyping=mountTyping(main,params);})
+  import('./typing/typing-app.mjs?v=typing-b-2').then(({mountTyping})=>{if(isCurrent())releaseTyping=mountTyping(main,params);})
     .catch(()=>{if(isCurrent())main.innerHTML='<p role="alert">Typing Practice could not load. Please reload the page.</p>';});
 }
 const allResources=()=>[...state.vocabulary,...state.units];

@@ -44,8 +44,9 @@ export function createSession(lesson, rules = DEFAULT_RULES) {
       points += isHan(visible[i].ch) ? rules.pointsPerHan : rules.pointsPerPunctuation;
     }
 
-    const bonusUnits = [];
-    for (let i = 0; i < progress;) {
+    // Every submission still in the text, with the one reason it does or does not earn the bonus.
+    const submissions = [], bonusUnits = [];
+    for (let i = 0; i < visible.length;) {
       const {commit} = visible[i];
       let end = i;
       while (end < visible.length && visible[end].commit === commit) end++;
@@ -53,20 +54,22 @@ export function createSession(lesson, rules = DEFAULT_RULES) {
       const run = visible.slice(i, end);
       // Whole submission still present, in order and in one piece?
       const intact = run.length === size && run.every((t, n) => t.order === n);
-      if (entry === ENTRY.typed && intact) {
-        // Some input methods submit "word + punctuation" together; the unit is the text before that punctuation.
-        let last = run.length;
-        while (last > 0 && isPunctuation(run[last - 1].ch)) last--;
-        const text = run.slice(0, last).map(t => t.ch).join('');
-        if (last > 1 && i + last <= progress && units.has(`${i}|${text}`)) bonusUnits.push({start: target[i].at, text});
-      }
+      // Some input methods submit "word + punctuation" together; the unit is the text before that punctuation.
+      let last = run.length;
+      while (last > 0 && isPunctuation(run[last - 1].ch)) last--;
+      const text = run.slice(0, last).map(t => t.ch).join(''), key = `${i}|${text}`;
+      const reason = entry === ENTRY.blocked ? 'blocked' : last === 0 ? 'no-hanzi' : i + last > progress ? 'after-mistake' : !intact ? 'changed'
+        : last === 1 ? 'single-character' : entry !== ENTRY.typed ? 'unclear' : units.has(key) ? 'awarded' : sentences.has(key) ? 'complete-sentence' : 'not-approved';
+      const start = target[i]?.at ?? null;
+      submissions.push({start, text: run.map(t => t.ch).join(''), reason});
+      if (reason === 'awarded') bonusUnits.push({start, text});
       i = end;
     }
 
     const done = target.slice(0, progress).map(t => t.at);
     return {
       value: value(), length: typed.length, progress, total: target.length, done, next: target[progress]?.at ?? null,
-      points, bonus: bonusUnits.length * rules.bonusPerUnit, bonusUnits,
+      points, bonus: bonusUnits.length * rules.bonusPerUnit, bonusUnits, submissions,
       wrong: visible.length > progress ? visible[progress].ch : '',
       expected: target[progress]?.ch ?? '',
       complete: progress === target.length && visible.length === target.length

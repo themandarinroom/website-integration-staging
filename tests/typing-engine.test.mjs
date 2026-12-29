@@ -7,6 +7,8 @@ import {createNativeInput, diffEdit, reportedEdit} from '../dist/typing/native-i
 import {parseLexicon, createCandidateEngine} from '../dist/typing/candidates.mjs';
 import {createWebKeyboard, ROWS, PUNCTUATION} from '../dist/typing/web-keyboard.mjs';
 import {LEVELS, LESSONS, validateLesson} from '../dist/typing/lessons.mjs';
+import {createDiagnostics, diagnosticsAllowed, scoreChange, REASONS} from '../dist/typing/diagnostics.mjs';
+import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, collect} from '../dist/typing/content.mjs';
 import lexiconText from '../dist/typing/lexicon-data.mjs';
 import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage} from '../dist/typing/typing-view.mjs';
 import {parseRoute} from '../dist/routing.mjs';
@@ -308,6 +310,8 @@ test('keyboard choice: recommended by device, always changeable, kept in the add
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0}), 'interactive');
   assert.deepEqual(readTypingParams(p('level=4&keyboard=interactive'), {userAgent: 'iPad'}), {level: 4, mode: 'interactive', log: false});
   assert.equal(readTypingParams(p('level=9&keyboard=x'), {userAgent: 'iPad'}).level, null);
+  assert.equal(readTypingParams(p('level=4&log=1'), {}).log, false); // needs a place where diagnostics are allowed
+  assert.equal(readTypingParams(p('level=4&log=1'), {}, true).log, true);
   assert.equal(parseRoute(typingRoute({level: 4, mode: 'native'})).page, 'hanzi-typing');
   assert.equal((levelsPage({mode: 'native'}).match(/data-typing-mode/g) || []).length, 2);
 });
@@ -331,4 +335,55 @@ test('app wiring: loaded on demand, cleaned up on leaving, not re-rendered when 
   assert.match(app, /if\(route\(\)\.page==='hanzi-typing'\)return;/);
   for (const f of fs.readdirSync(new URL('../dist/typing/', import.meta.url))) if (/mjs$/.test(f) && f !== 'lexicon-data.mjs')
     assert(!/fetch\(|XMLHttpRequest|localStorage|sessionStorage|firebase|googleapis/i.test(read(`dist/typing/${f}`)), f);
+});
+
+// ---- Diagnostics ------------------------------------------------------------------------------------------------------
+test('every submission has one reason, and the bonus is exactly the awarded ones', () => {
+  const reasons = (parts, change = s => s) => { const s = type(parts); change(s); const a = s.snapshot(); assert.equal(a.bonus, a.submissions.filter(x => x.reason === 'awarded').length); return a.submissions.map(x => `${x.text}:${x.reason}`); };
+  assert.deepEqual(reasons(['我喜欢', '打篮球。']), ['我喜欢:awarded', '打篮球。:awarded']);
+  assert.deepEqual(reasons(['我', '喜欢打', '篮球', '。']), ['我:single-character', '喜欢打:not-approved', '篮球:awarded', '。:no-hanzi']);
+  assert.deepEqual(reasons(['我喜欢打篮球。']), ['我喜欢打篮球。:complete-sentence']);
+  assert.deepEqual(reasons(['我喜欢', '大篮球']), ['我喜欢:awarded', '大篮球:after-mistake']);
+  assert.deepEqual(reasons(['我喜欢'], s => { s.backspace(); s.append('欢'); }), ['我喜:changed', '欢:single-character']);
+  const s = createSession(SENTENCE); s.append('我喜欢', ENTRY.unclear); s.append('打篮球', ENTRY.blocked);
+  assert.deepEqual(s.snapshot().submissions.map(x => x.reason), ['unclear', 'blocked']);
+  for (const r of ['awarded', 'unclear', 'blocked', 'changed', 'after-mistake', 'not-approved', 'complete-sentence', 'no-hanzi', 'single-character']) assert(REASONS[r], r);
+});
+test('diagnostics: hidden on the public website, limited in size, exportable, and never able to break the exercise', () => {
+  for (const h of ['localhost', '127.0.0.1', 'some-site--chinese-typing-abc123.web.app']) assert(diagnosticsAllowed(h), h);
+  for (const h of ['themandarinroom.au', 'www.themandarinroom.au', 'the-mandarin-room.web.app', 'the-mandarin-room.firebaseapp.com', 'themandarinroom.github.io', 'x--y.web.app.evil.com']) assert(!diagnosticsAllowed(h), h);
+  let t = 0; const d = createDiagnostics({now: () => ++t, limit: 3});
+  for (let i = 0; i < 5; i++) d.record('input', {i});
+  const r = JSON.parse(JSON.stringify(d.report({build: 'x'})));
+  assert.deepEqual([r.format, r.version, r.dropped, r.events.map(e => e.i)], ['tmr-typing-diagnostics', 1, 2, [2, 3, 4]]);
+  d.clear(); assert.equal(d.size, 0);
+  const broken = createDiagnostics({now: () => { throw new Error('x'); }}); assert.doesNotThrow(() => broken.record('input'));
+  assert(!/id="typing-log/.test(practicePage({level: 4, mode: 'native'}))); assert.match(practicePage({level: 4, mode: 'native', log: true}), /Export JSON/);
+});
+test('diagnostics: score changes show points, bonus and the decision', () => {
+  const s = createSession(SENTENCE), a = s.snapshot(), b = s.append('我喜欢'), c = s.backspace();
+  assert.deepEqual(scoreChange(a, b), {text: '我喜欢', position: 3, total: 7, points: 3, pointsChange: 3, bonus: 1, bonusChange: 1, submissions: [{text: '我喜欢', at: 0, bonus: true, reason: 'awarded'}]});
+  assert.deepEqual([scoreChange(b, c).pointsChange, scoreChange(b, c).bonusChange], [-1, -1]);
+});
+
+// ---- Phase C preparation: content sources ----------------------------------------------------------------------------
+test('published content becomes ordinary lessons; what does not fit is left out with a reason, never repaired', () => {
+  assert.equal(plainPinyin("Lǜ sè"), 'lü se'); assert.equal(plainPinyin("nǚ'ér"), 'nü er');
+  const v = (chinese, pinyin) => fromVocabularyItem({id: 'x', chinese, pinyin}, 'set');
+  assert.deepEqual([v('鸡', 'ji'), v('绿色', 'lü se'), v('你几岁？', 'ni ji sui')].map(r => r.lesson.level), [1, 2, 4]);
+  assert.deepEqual(v('绿色', 'lü se').lesson.units, [{start: 0, text: '绿色'}]);
+  assert.match(v('绿色', 'lü').problem, /pinyin/); assert.match(v('A 班', 'a ban').problem, /letters/);
+  const line = words => fromSpeakingLine({words}, 'year-6', 'core');
+  const ok = line([{hanzi: '我', pinyin: 'wo'}, {hanzi: '有', pinyin: 'you'}, {hanzi: '妈妈、', pinyin: 'ma ma'}, {hanzi: '爸爸', pinyin: 'ba ba'}]);
+  assert.deepEqual([ok.lesson.text, ok.lesson.level, ok.lesson.units], ['我有妈妈、爸爸', 4, []]); // word boxes are not bonus units
+  assert.match(line([{hanzi: '我叫', pinyin: 'wo jiao'}, {hanzi: 'Charlie', pinyin: ''}]).problem, /letters/);
+  assert.match(line([]).problem, /no Chinese/);
+  assert.deepEqual(withReviewedUnits(ok, [[2, '妈妈']]).lesson.units, [{start: 2, text: '妈妈'}]);
+  assert.match(withReviewedUnits(ok, [[3, '妈妈']]).problem, /not in the text/);
+  const all = collect([v('鸡', 'ji'), v('鸡', 'ji'), v('A', 'a'), ok]);
+  assert.deepEqual([all.levels[1].length, all.levels[4].length, all.skipped.length], [1, 1, 2]);
+});
+test('engines stay independent of the content source', () => {
+  for (const f of ['session', 'native-input', 'web-keyboard', 'candidates']) assert(!/lessons|content/.test((read(`dist/typing/${f}.mjs`).match(/^import .*$/gm) || []).join()), f);
+  assert(!/from '\.\/(session|candidates|native-input|web-keyboard)/.test(read('dist/typing/content.mjs')));
 });

@@ -101,6 +101,10 @@ try {
   await down('Shift', {modifiers: 8}); check('Shift lights and switches the labels', await evaluate(`document.querySelector('[data-code=ShiftLeft]').classList.contains('active')&&document.querySelector('[data-code=Slash] .typing-key-main').textContent==='？'`));
   await down('?', {modifiers: 8}); same('Shift + / gives ？', (await read()).text, '？'); await evaluate(`window.dispatchEvent(new Event('blur'))`); same('losing focus clears every highlight', (await read()).active, []);
   await release('?'); await release('Shift'); await tap('Backspace');
+  // every letter, digit and mark: physical key lights exactly its own screen key
+  const wrong = []; for (const k of [...'qwertyuiopasdfghjklzxcvbnm1234567890,.;\\']) { await down(k); const a = (await read()).active; await release(k); if (a.join() !== codeOf(k) || (await read()).active.length) wrong.push([k, a]); }
+  same('all 40 keys: physical and screen key in step', wrong, []); await click('#typing-restart');
+  await down('n'); await down('i'); same('two keys held at once both light', (await read()).active.sort(), ['KeyI', 'KeyN']); await release('n'); await release('i'); await tap('Escape');
   // screen keys and choices with the mouse, then the physical keyboard again
   const w = await centre('[data-code=KeyW]'); await mouse('mousePressed', w); same('pressing a screen key lights it', (await read()).active, ['KeyW']); await mouse('mouseReleased', w); same('releasing it clears it', (await read()).active, []);
   await click('[data-code=KeyO]'); same('screen keys type the same pinyin once each', (await read()).buffer, 'wo');
@@ -139,11 +143,31 @@ try {
   const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
   s = await read(); same('paste is refused', [pasted, s.text, s.points, s.status], [true, '', 0, 'Please type the text yourself.']);
 
-  // Input log (for recording what a real iPad does)
-  await open('#/hanzi/practice/typing?level=3&keyboard=native&log=1'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuan', '我喜欢'); await click('#typing-log-open');
-  const log = await evaluate(`document.querySelector('#typing-log-text').value`); await shot('input-log');
-  check('input log lists the composition events and the submission', ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', '"input"', '"kind":"commit","text":"我喜欢"'].every(x => log.includes(x)), {log: log.slice(0, 400)});
-  await click('#typing-log-close'); check('input log closes', await evaluate(`document.querySelector('#typing-log').hidden`));
+  // Diagnostics: same scores with and without; every event recorded; JSON export; hidden by default
+  const run = async log => { await open(`#/hanzi/practice/typing?level=4&keyboard=native${log ? '&log=1' : ''}`); await evaluate(`document.querySelector('#typing-field').focus()`);
+    const steps = []; for (const [py, zh] of [['woxihuan', '我喜欢'], ['da', '大'], [null, null], ['dalanqiu', '打篮球'], ['', '。']]) { if (py === null) await tap('Backspace'); else await compose(py, zh); const {text, points, bonus, done, status, next} = await read(); steps.push([text, points, bonus, done, status, next]); } return steps; };
+  const plain = await run(false); check('diagnostics hidden without &log=1', await evaluate(`!document.querySelector('[id^=typing-log]')`));
+  same('diagnostics do not change text, scores or messages', await run(true), plain);
+  await size(810, 600, true); await sleep(300); await click('#typing-log-open');
+  const report = JSON.parse(await evaluate(`document.querySelector('#typing-log-text').value`)); await shot('diagnostics');
+  const types = new Set(report.events.map(e => e.type)), scores = report.events.filter(e => e.type === 'score');
+  check('diagnostics record events, confirmed text, scores and the visible area', ['exercise', 'compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input', 'confirmed', 'score', 'viewport'].every(t => types.has(t)), {types: [...types]});
+  same('diagnostics: point and bonus changes', scores.map(e => [e.pointsChange, e.bonusChange]), [[3, 1], [0, 0], [0, 0], [3, 1], [0, 0]]);
+  same('diagnostics: reasons', scores.map(e => e.submissions.map(x => x.reason).join()), ['awarded', 'awarded,after-mistake', 'awarded', 'awarded,awarded', 'awarded,awarded,no-hanzi']);
+  check('diagnostics: device facts, no identity', report.format === 'tmr-typing-diagnostics' && report.device.userAgent && report.device.visualViewport.height && !/student|name|email/i.test(Object.keys(report).join()), report.device);
+  const saved = await evaluate(`new Promise(ok=>{const old=URL.createObjectURL;URL.createObjectURL=b=>{b.text().then(t=>ok(t));return old.call(URL,b)};HTMLAnchorElement.prototype.click=function(){window.savedName=this.download};document.querySelector('#typing-log-export').click()})`);
+  check('diagnostics export as a JSON file', JSON.parse(saved).events.length >= report.events.length && /^typing-diagnostics-L4-native-.*\.json$/.test(await evaluate('window.savedName')));
+  await click('#typing-log-clear'); same('Clear empties the record', JSON.parse(await evaluate(`document.querySelector('#typing-log-text').value`)).events, []);
+  await click('#typing-log-close'); check('diagnostics close', await evaluate(`document.querySelector('#typing-log').hidden`));
+  same('nothing stored in the browser', await evaluate(`[localStorage.length,sessionStorage.length,document.cookie]`), [0, 0, '']);
+
+  // The keyboard opens, changes height and closes while pinyin is unconfirmed
+  await size(810, 1010, true); await open('#/hanzi/practice/typing?level=4&keyboard=native'); await evaluate(`document.querySelector('#typing-field').focus()`);
+  for (const [i, h] of [[2, 640], [5, 590], [8, 640]]) { await send('Input.imeSetComposition', {text: 'woxihuan'.slice(0, i), selectionStart: i, selectionEnd: i}); await size(810, h, true); await sleep(150); }
+  s = await read(); same('resizing during composition: nothing judged', [s.points, s.bonus, s.done], [0, 0, 0]);
+  await send('Input.insertText', {text: '我喜欢'}); s = await read(); const l = await layout();
+  same('resizing during composition: confirmed once, all visible', [s.text, s.points, s.bonus, l.visible], ['我喜欢', 3, 1, []]);
+  await size(810, 1010, true);
   }
 
   // 3. Layout at each size, every level. "keyboard-open" sizes stand in for the space left above the iPad keyboard.

@@ -54,12 +54,11 @@ export function createNativeInput(session, {onChange = () => {}, onBlocked = () 
     const before = toChars(session.value()), after = toChars(field.value);
     const caret = toChars(field.value.slice(0, field.caret ?? field.value.length)).length;
     const reported = entry === ENTRY.typed && data ? reportedEdit(before, after, caret, data) : null;
-    if (same(before, after) && !(reported && reported.remove)) return; // repeated or empty event
+    if (same(before, after) && !(reported && reported.remove)) return log('ignored', {why: 'nothing new in the field'}); // repeated or empty event
     const edit = reported || diffEdit(before, after, caret);
     // One character has no inner boundary, so it needs no confirmation; removals have no submission at all.
     const certain = reported || toChars(edit.text).length <= 1;
     session.edit(edit.start, edit.remove, edit.text, entry === ENTRY.typed && !certain ? ENTRY.unclear : entry);
-    log('commit', {text: edit.text, start: edit.start, remove: edit.remove, entry: entry === ENTRY.typed && !certain ? ENTRY.unclear : entry});
     remember();
     onChange();
   }
@@ -71,7 +70,7 @@ export function createNativeInput(session, {onChange = () => {}, onBlocked = () 
       const wasComposing = composing;
       composing = false;
       // A second compositionend for the same text must not count again.
-      if (!wasComposing && field.value === session.value()) return;
+      if (!wasComposing && field.value === session.value()) return log('ignored', {why: 'this composition is already counted'});
       settle(field, data, ENTRY.typed);
       onChange();
     },
@@ -84,9 +83,9 @@ export function createNativeInput(session, {onChange = () => {}, onBlocked = () 
     input({inputType = '', data = null, isComposing = false}, field) {
       // While pinyin is unconfirmed nothing is judged or scored.
       if (composing || isComposing) return;
-      if (field.value === session.value()) return;
+      if (field.value === session.value()) return log('ignored', {why: 'this text is already counted'});
       if (HISTORY.has(inputType) && history.has(field.value)) {
-        session.restore(history.get(field.value)); log('restore', {text: field.value}); onChange(); return;
+        session.restore(history.get(field.value)); onChange(); return;
       }
       if (inputType.startsWith('delete') || LINE_BREAK.has(inputType)) return settle(field, null, ENTRY.typed);
       if (TYPED.has(inputType)) return settle(field, data, ENTRY.typed);
