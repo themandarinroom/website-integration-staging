@@ -64,3 +64,4 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 | Date | Milestone | Result |
 |---|---|---|
 | 29 Dec 2026 | Phase B on branch `claude/chinese-typing` | Local tests and emulated browser checks pass. Owner device acceptance pending. Not in Production |
+| 29 Dec 2026 | Staging preview, channel `chinese-typing`, `dist/` of `5aa50e1`, expires 12 Jan 2027 | 107/107 files identical; 120/120 emulated browser checks on the preview. Auth domains unchanged |

@@ -115,6 +115,11 @@ try {
   await tap('Backspace'); await keys('da'); await pick('打'); await keys('lanqiu'); await tap(' '); await tap('.'); await click('#typing-next');
   s = await read(); same('Next keeps the total', [s.text, s.points, s.bonus], ['', 6, 2]);
 
+  // Finishing a level, then playing again
+  await open('#/hanzi/practice/typing?level=2&keyboard=interactive');
+  for (const [py, zh] of [['xiongmao', '熊猫'], ['lanqiu', '篮球'], ['lvse', '绿色'], ['aodaliya', '澳大利亚']]) { await keys(py); await pick(zh); await click('#typing-next'); }
+  same('Level 2 finished: 10 points, 4 bonus', await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`), [10, 4]); await shot('level-complete');
+  await tap('a'); await click('.typing-finish button'); s = await read(); same('Play again starts from zero', [s.points, s.bonus, s.buffer, s.text], [0, 0, '', '']);
   }
 
   // 2. Native keyboard: real composition events from Chrome
@@ -134,6 +139,11 @@ try {
   const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
   s = await read(); same('paste is refused', [pasted, s.text, s.points, s.status], [true, '', 0, 'Please type the text yourself.']);
 
+  // Input log (for recording what a real iPad does)
+  await open('#/hanzi/practice/typing?level=3&keyboard=native&log=1'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuan', '我喜欢'); await click('#typing-log-open');
+  const log = await evaluate(`document.querySelector('#typing-log-text').value`); await shot('input-log');
+  check('input log lists the composition events and the submission', ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', '"input"', '"kind":"commit","text":"我喜欢"'].every(x => log.includes(x)), {log: log.slice(0, 400)});
+  await click('#typing-log-close'); check('input log closes', await evaluate(`document.querySelector('#typing-log').hidden`));
   }
 
   // 3. Layout at each size, every level. "keyboard-open" sizes stand in for the space left above the iPad keyboard.
