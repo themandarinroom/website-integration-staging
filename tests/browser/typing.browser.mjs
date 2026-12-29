@@ -1,0 +1,167 @@
+// Chinese Typing Phase B: automated browser check (headless Chrome via the DevTools protocol; read-only site).
+//   node tests/browser/typing.browser.mjs <outDir> <base URL of dist/> [part]
+// Parts are independent and may run at the same time: keyboard, native, chromebook, ipad (default: all, one after another).
+// Emulated viewports and Chrome's own composition events. This is NOT a real iPad or Chromebook acceptance test.
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const outDir = path.resolve(process.argv[2] || 'typing-browser-results');
+const base = (process.argv[3] || 'http://localhost:8860/').replace(/\/?$/, '/');
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PARTS = ['keyboard', 'native', 'chromebook', 'ipad'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
+if (part !== 'all' && !PARTS.includes(part)) throw new Error(`Unknown part ${part}`);
+const runs = name => part === 'all' || part === name;
+fs.mkdirSync(path.join(outDir, 'screenshots'), {recursive: true});
+const results = [];
+const check = (name, ok, detail = {}) => { results.push({name, ok: Boolean(ok), ...detail}); console.log(`${ok ? '✔' : '✖'} ${name}${ok ? '' : ` ${JSON.stringify(detail)}`}`); };
+const same = (name, actual, expected) => check(name, JSON.stringify(actual) === JSON.stringify(expected), {actual, expected});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tmr-typing-'));
+const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run'], {stdio: 'ignore'});
+let up; for (let i = 0; i < 50 && !up; i++) { try { up = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); } catch { await sleep(200); } }
+const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {method: 'PUT'})).json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise(r => ws.addEventListener('open', r, {once: true}));
+let id = 0; const pending = new Map(), problems = [];
+ws.addEventListener('message', ({data}) => {
+  const m = JSON.parse(data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) problems.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+  if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
+});
+const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; pending.set(n, m => m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result)); ws.send(JSON.stringify({id: n, method, params})); });
+const evaluate = async expression => { const r = await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
+for (const d of ['Runtime', 'Log', 'Page']) await send(`${d}.enable`);
+const size = (width, height, mobile = false) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile}), send('Emulation.setTouchEmulationEnabled', {enabled: mobile})]);
+async function open(hash) {
+  await send('Page.navigate', {url: 'about:blank'}); await send('Page.navigate', {url: base + hash});
+  for (let i = 0; i < 60; i++) { await sleep(100); if (await evaluate(`!!document.querySelector('.typing-practice,.typing-home') && !/Loading/.test(document.querySelector('#typing-candidates')?.textContent||'')`)) return; }
+}
+const shot = async name => fs.writeFileSync(path.join(outDir, 'screenshots', `${name}.png`), Buffer.from((await send('Page.captureScreenshot', {format: 'png'})).data, 'base64'));
+
+const CODES = {' ': 'Space', '.': 'Period', ',': 'Comma', '?': 'Slash', '!': 'Digit1', '\\': 'Backslash', ':': 'Semicolon', ';': 'Semicolon', '"': 'Quote', "'": 'Quote'};
+const VK = {Backspace: 8, Enter: 13, Escape: 27, ' ': 32, Shift: 16};
+const codeOf = k => /^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k === 'Shift' ? 'ShiftLeft' : CODES[k] || k;
+const down = (key, extra = {}) => send('Input.dispatchKeyEvent', {type: 'keyDown', key, code: codeOf(key), windowsVirtualKeyCode: VK[key] || key.toUpperCase().charCodeAt(0), ...(key.length === 1 ? {text: key} : {}), ...extra});
+const release = key => send('Input.dispatchKeyEvent', {type: 'keyUp', key, code: codeOf(key), windowsVirtualKeyCode: VK[key] || key.toUpperCase().charCodeAt(0)});
+const tap = async key => { await down(key); await release(key); };
+const keys = async text => { for (const c of text) await tap(c); };
+const centre = sel => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+const mouse = (type, [x, y]) => send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1});
+const click = async sel => { const p = await centre(sel); await mouse('mousePressed', p); await mouse('mouseReleased', p); };
+const read = () => evaluate(`(()=>{const q=s=>document.querySelector(s);const f=q('#typing-field');return {
+  text:f.value??[...f.querySelectorAll('[data-at]')].map(e=>e.tagName==='BR'?'\\n':e.textContent).join(''),buffer:q('.typing-buffer')?.textContent||'',
+  points:+q('#typing-points').textContent,bonus:+q('#typing-bonus').textContent,done:document.querySelectorAll('.typing-cell.done').length,
+  next:!q('#typing-next').disabled,status:q('#typing-status').textContent,active:[...document.querySelectorAll('.typing-key.active')].map(k=>k.dataset.code),
+  choices:[...document.querySelectorAll('[data-choice]')].map(b=>b.lastChild.textContent)}})()`);
+const pick = async text => { for (let i = 0; i < 15; i++) { const at = (await read()).choices.indexOf(text); if (at >= 0) return tap(String(at + 1)); await click('#typing-more'); } throw new Error(`no choice ${text}`); };
+const geometry = () => evaluate(`[...document.querySelectorAll('.typing-cell,.typing-hanzi,.typing-pinyin')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(n=>Math.round(n*100)/100)})`);
+const layout = () => evaluate(`(()=>{const box=s=>document.querySelector(s)?.getBoundingClientRect();const out=s=>{const r=box(s);return !r||(r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>0)};
+  const c=document.querySelector('.typing-cell:not(.mark)');const px=s=>parseFloat(getComputedStyle(c.querySelector(s)).fontSize);
+  const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};const p=document.querySelector('#typing-prompt');
+  return {visible:['.typing-bar','#typing-points','#typing-bonus','#typing-prompt','#typing-field','#typing-next','#typing-restart','.typing-keyboard'].filter(s=>!out(s)),
+   overflow:document.documentElement.scrollWidth-innerWidth,hanzi:px('.typing-hanzi'),pinyin:px('.typing-pinyin'),
+   off:Math.max(...[...document.querySelectorAll('.typing-cell:not(.mark)')].map(e=>Math.abs(mid(e.children[0])-mid(e.children[1])))),
+   prompt:p.clientHeight,scrolls:p.scrollHeight>p.clientHeight+1,keyboardShare:document.querySelector('.typing-keyboard')?Math.round(box('.typing-keyboard').height/innerHeight*100):0,
+   minKey:Math.min(...[...document.querySelectorAll('.typing-key')].map(k=>Math.min(k.offsetWidth,k.offsetHeight)),999),
+   header:getComputedStyle(document.querySelector('.site-header')).display}})()`);
+
+let s;
+try {
+  // 1. On-screen keyboard with physical keys, at Chromebook size
+  if (runs('keyboard')) {
+  await size(1366, 768); await open('#/hanzi/practice/typing?level=4&keyboard=interactive');
+  const before = await geometry();
+  await down('w'); same('physical keydown lights the screen key', (await read()).active, ['KeyW']);
+  await release('w'); same('physical keyup clears it', (await read()).active, []);
+  await keys('oxihuan'); s = await read();
+  same('pinyin is shown, not judged, while typing', [s.buffer, s.text, s.points, s.done], ['wo xi huan', '', 0, 0]);
+  await shot('chromebook-1366-typing');
+  await tap(' '); s = await read(); same('Space confirms the first choice: 我喜欢 = 3 + 1', [s.text, s.points, s.bonus, s.done], ['我喜欢', 3, 1, 3]);
+  same('finished text changes colour only (positions and sizes identical)', await geometry(), before);
+  check('pinyin and Hanzi grey together', await evaluate(`(()=>{const c=document.querySelector('.typing-cell.done');const [a,b]=[...c.children].map(e=>getComputedStyle(e).color);return a===b&&a!==getComputedStyle(document.querySelector('.typing-cell:not(.done)')).color})()`));
+  await keys('dalanqiu'); check('answer pinyin gives choices', (await read()).choices.includes('打篮球')); await pick('打篮球');
+  await tap('.'); s = await read(); same('我喜欢 / 打篮球 / 。 = 6 + 2, complete', [s.text, s.points, s.bonus, s.next, s.status], ['我喜欢打篮球。', 6, 2, true, 'Well done!']);
+  await tap('Backspace'); await tap('Backspace'); s = await read(); same('Backspace takes back the points and the bonus', [s.points, s.bonus, s.done, s.next], [5, 1, 5, false]);
+  await click('#typing-restart'); s = await read(); same('Restart clears the exercise', [s.text, s.points, s.bonus], ['', 0, 0]);
+  await tap('d'); s = await read(); same('physical keys still work after a click on Restart', s.buffer, 'd');
+  await tap('Escape'); same('Escape clears the pinyin', (await read()).buffer, '');
+  for (const [parts, points, bonus] of [['wo xi huan da lan qiu|我 喜 欢 打 篮 球', 6, 0], ['wo xihuanda lanqiu|我 喜欢打 篮球', 6, 1], ['woxihuanda lanqiu|我喜欢打 篮球', 6, 1], ['woxihuandalanqiu|我喜欢打篮球', 6, 0]]) {
+    await click('#typing-restart'); const [py, zh] = parts.split('|').map(x => x.split(' '));
+    for (let i = 0; i < py.length; i++) { await keys(py[i]); await pick(zh[i]); }
+    s = await read(); same(`owner table: ${zh.join('/')}`, [s.points, s.bonus], [points, bonus]);
+  }
+  // held keys, Shift, blur
+  await click('#typing-restart'); await down('a'); for (let i = 0; i < 8; i++) await down('a', {autoRepeat: true}); await release('a');
+  same('holding a letter types it once', (await read()).buffer, 'a'); await tap('Escape');
+  await down('Shift', {modifiers: 8}); check('Shift lights and switches the labels', await evaluate(`document.querySelector('[data-code=ShiftLeft]').classList.contains('active')&&document.querySelector('[data-code=Slash] .typing-key-main').textContent==='？'`));
+  await down('?', {modifiers: 8}); same('Shift + / gives ？', (await read()).text, '？'); await evaluate(`window.dispatchEvent(new Event('blur'))`); same('losing focus clears every highlight', (await read()).active, []);
+  await release('?'); await release('Shift'); await tap('Backspace');
+  // screen keys and choices with the mouse, then the physical keyboard again
+  const w = await centre('[data-code=KeyW]'); await mouse('mousePressed', w); same('pressing a screen key lights it', (await read()).active, ['KeyW']); await mouse('mouseReleased', w); same('releasing it clears it', (await read()).active, []);
+  await click('[data-code=KeyO]'); same('screen keys type the same pinyin once each', (await read()).buffer, 'wo');
+  await click('[data-choice="0"]'); await keys('xihuan'); await tap('1'); s = await read(); same('click a choice, then type and press 1', [s.text, s.points, s.bonus], ['我喜欢', 3, 1]);
+  await click('[data-code=ShiftLeft]'); await click('[data-code=Digit1]'); same('screen Shift + 1 gives ！', (await read()).text, '我喜欢！');
+  await tap('Backspace'); await tap('Enter'); same('Enter without pinyin adds a line break', (await read()).text, '我喜欢\n');
+  const allowed = await evaluate(`['r','l'].map(key=>{const e=new KeyboardEvent('keydown',{key,code:'Key'+key.toUpperCase(),ctrlKey:true,bubbles:true,cancelable:true});document.dispatchEvent(e);return e.defaultPrevented})`);
+  same('Ctrl shortcuts are left to the browser', [allowed, (await read()).buffer], [[false, false], '']);
+  await click('#typing-restart'); await keys('wo'); await pick('我'); await keys('xihuan'); await tap(' '); await keys('da'); await pick('大'); s = await read();
+  same('a wrong character: no points, no deduction, neutral message', [s.points, s.bonus, s.done, s.status], [3, 1, 3, 'Check your typing after “欢”.']);
+  // next exercise, totals and finish
+  await tap('Backspace'); await keys('da'); await pick('打'); await keys('lanqiu'); await tap(' '); await tap('.'); await click('#typing-next');
+  s = await read(); same('Next keeps the total', [s.text, s.points, s.bonus], ['', 6, 2]);
+
+  }
+
+  // 2. Native keyboard: real composition events from Chrome
+  if (runs('native')) {
+  await size(810, 1080, true); await open('#/hanzi/practice/typing?level=4&keyboard=native');
+  check('native mode shows no website keyboard', await evaluate(`!document.querySelector('.typing-keyboard')&&document.querySelector('#typing-field').tagName==='TEXTAREA'`));
+  await evaluate(`document.querySelector('#typing-field').focus()`);
+  const compose = async (letters, text) => { for (let i = 1; i <= letters.length; i++) await send('Input.imeSetComposition', {text: letters.slice(0, i), selectionStart: i, selectionEnd: i}); const mid = await read(); await send('Input.insertText', {text}); return mid; };
+  const mid = await compose('woxihuan', '我喜欢'); same('IME: nothing judged during composition', [mid.points, mid.bonus, mid.done, mid.status], [0, 0, 0, '']);
+  s = await read(); same('IME: 我喜欢 confirmed once = 3 + 1', [s.text, s.points, s.bonus], ['我喜欢', 3, 1]);
+  await compose('dalanqiu', '打篮球'); await send('Input.insertText', {text: '.'}); s = await read(); same('IME: English full stop is not accepted', [s.points, s.bonus, s.next, s.status], [6, 2, false, 'Use Chinese punctuation.']);
+  await tap('Backspace'); await send('Input.insertText', {text: '。'}); s = await read(); same('IME: Chinese full stop completes it', [s.points, s.bonus, s.next], [6, 2, true]);
+  await evaluate(`document.querySelector('#typing-field').setSelectionRange(1,3)`); await tap('Backspace'); s = await read(); same('IME: deleting in the middle takes back what no longer matches', [s.text, s.points, s.bonus], ['我打篮球。', 1, 0]);
+  await compose('xihuan', '喜欢'); s = await read(); same('IME: retyping in the middle: 我喜欢 is broken, 喜欢 and 打篮球 count', [s.text, s.points, s.bonus, s.next], ['我喜欢打篮球。', 6, 2, true]);
+  await click('#typing-restart'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuandalanqiu', '我喜欢打篮球'); s = await read(); same('IME: whole sentence at once = 6 + 0', [s.points, s.bonus], [6, 0]);
+  await click('#typing-restart');
+  const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
+  s = await read(); same('paste is refused', [pasted, s.text, s.points, s.status], [true, '', 0, 'Please type the text yourself.']);
+
+  }
+
+  // 3. Layout at each size, every level. "keyboard-open" sizes stand in for the space left above the iPad keyboard.
+  const SIZES = {'chromebook-1366x768': [1366, 768, 'interactive'], 'chromebook-1366x768-browser-window': [1366, 625, 'interactive'], 'chromebook-1280x720': [1280, 720, 'interactive'], 'chromebook-1280x720-browser-window': [1280, 580, 'interactive'], desktop: [1440, 900, 'interactive'],
+    'ipad-portrait': [810, 1080, 'native'], 'ipad-landscape': [1080, 810, 'native'], 'ipad-portrait-keyboard-open': [810, 640, 'native'], 'ipad-landscape-keyboard-open': [1080, 340, 'native'],
+    'ipad-portrait-interactive': [810, 1010, 'interactive'], 'ipad-landscape-interactive': [1080, 740, 'interactive'], 'phone-native': [375, 667, 'native']};
+  for (const [name, [w, h, mode]] of Object.entries(SIZES)) {
+    if (!runs(/ipad|phone/.test(name) ? 'ipad' : 'chromebook')) continue;
+    await size(w, h, /ipad|phone/.test(name));
+    await open(`#/hanzi/practice/typing?keyboard=${mode}`);
+    const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
+    same(`${name}: level page`, home, {over: 0, cards: 5, widths: 1}); await shot(`${name}-levels`);
+    for (const level of [1, 2, 3, 4, 5]) {
+      await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`); const l = await layout();
+      check(`${name} L${level}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 32 && l.header === 'none' && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      if (level > 3) await shot(`${name}-L${level}`);
+    }
+  }
+  // 4. Leaving the page: listeners and full-window layout are gone; the site is back
+  if (runs('keyboard')) {
+  await size(1366, 768); await open('#/hanzi/practice/typing?level=1&keyboard=interactive'); await evaluate(`location.hash='#/hanzi/practice'`); await sleep(500);
+  same('leaving restores the site header', await evaluate(`[document.documentElement.className,getComputedStyle(document.querySelector('.site-header')).display!=='none',document.querySelector('main h1').textContent]`), ['', true, 'Practice']);
+  check('after leaving, letter keys are not captured', await evaluate(`(()=>{const e=new KeyboardEvent('keydown',{key:'a',code:'KeyA',bubbles:true,cancelable:true});document.dispatchEvent(e);return !e.defaultPrevented})()`));
+  await shot('practice-page');
+  }
+  same('no console errors', problems, []);
+} catch (error) { check('script completed', false, {error: String(error.stack || error)}); }
+const failed = results.filter(r => !r.ok).length;
+fs.writeFileSync(path.join(outDir, `results-${part}.json`), JSON.stringify({browser: up?.Browser, base, date: new Date().toISOString(), kind: 'emulated viewports, headless Chrome; not physical devices', passed: results.length - failed, failed, results}, null, 1));
+console.log(`${part}: ${results.length - failed}/${results.length} passed (${up?.Browser})`);
+ws.close(); proc.kill(); process.exitCode = failed ? 1 : 0;

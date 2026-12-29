@@ -79,10 +79,13 @@ test('section pages: titles, subtitles, cards and whole-card links', () => {
   }
 });
 
-test('every card is honest about its state: all seven activities are Coming soon, with no pretend controls', () => {
-  for (const html of [basicsPage(), sightCharactersPage(), practicePage()])
+// Typing Practice opened in Chinese Typing Phase B; the other six stay Coming soon.
+test('every card is honest about its state: only Typing Practice is available, with no pretend controls', () => {
+  assert.equal(practicePage().split('<span class="badge">Coming soon</span>').length - 1, 2);
+  assert(!/badge/.test(practicePage().split('class="pinyin-nav-card')[1]), 'Typing Practice has no badge');
+  for (const html of [basicsPage(), sightCharactersPage()])
     assert.equal(html.split('<span class="badge">Coming soon</span>').length - 1, html.split('class="pinyin-nav-card').length - 1);
-  assert.deepEqual([...HANZI_COMING_SOON_PAGES].sort(), ['hanzi-36-characters', 'hanzi-character-builder', 'hanzi-dictionary', 'hanzi-origins', 'hanzi-radicals', 'hanzi-sorting', 'hanzi-strokes', 'hanzi-typing']);
+  assert.deepEqual([...HANZI_COMING_SOON_PAGES].sort(), ['hanzi-36-characters', 'hanzi-character-builder', 'hanzi-dictionary', 'hanzi-origins', 'hanzi-radicals', 'hanzi-sorting', 'hanzi-strokes']);
   for (const page of HANZI_COMING_SOON_PAGES) {
     const html = comingSoonPage(page);
     assert.match(html, new RegExp(`<h1>${HANZI_TITLES[page]}</h1>`));
@@ -92,7 +95,7 @@ test('every card is honest about its state: all seven activities are Coming soon
   }
   assert.match(comingSoonPage('hanzi-strokes'), /<a href="#\/hanzi\/basics">Basics<\/a>/);
   assert.match(comingSoonPage('hanzi-origins'), /<a href="#\/hanzi\/sight-characters">Sight Characters<\/a>/);
-  assert.match(comingSoonPage('hanzi-typing'), /<a href="#\/hanzi\/practice">Practice<\/a>/);
+  assert.match(comingSoonPage('hanzi-sorting'), /<a href="#\/hanzi\/practice">Practice<\/a>/);
 });
 
 test('routes: every Hanzi route resolves, with or without a trailing slash; nav marks Hanzi', () => {
@@ -112,7 +115,7 @@ test('routes: every Hanzi route resolves, with or without a trailing slash; nav 
   assert.equal(parseRoute('#/pinyin/practice').page, 'pinyin-practice');
   assert.match(app, /page\.startsWith\('pinyin-'\)\?'pinyin':page\.startsWith\('hanzi-'\)\?'hanzi':page\)\)a\.setAttribute\('aria-current','page'\)/);
   for (const page of Object.values(HANZI_PAGES)) assert(HANZI_TITLES[page], page);
-  assert.match(app, /'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,\.\.\.Object\.fromEntries\(HANZI_COMING_SOON_PAGES/);
+  assert.match(app, /'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,'hanzi-typing':[^,]+,\.\.\.Object\.fromEntries\(HANZI_COMING_SOON_PAGES/);
   assert.match(app, /hanzi:'Hanzi',\.\.\.HANZI_TITLES,/);
 });
 
@@ -152,7 +155,7 @@ test('H01–H07 illustrations: the owner-supplied set, transparent WebP, declare
 test('wiring: stylesheet and modules are cache-busted and allowlisted; the old Basic Characters dialog code is kept', () => {
   const index = read('dist/index.html');
   assert.match(index, /<link rel="stylesheet" href="hanzi\/hanzi\.css\?v=hanzi-a-2">/);
-  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=hanzi-a-2'/);
+  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=typing-b-1'/);
   const verify = read('scripts/verify-payload.mjs');
   for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...HOME_ART.map(([id]) => `assets/hanzi/home-${id}.webp`), ...Object.values(HANZI_ART).map(([n]) => `assets/hanzi/${n}.webp`)])
     assert(verify.includes(`'${file}'`), file);

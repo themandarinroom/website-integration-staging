@@ -1,0 +1,334 @@
+// Chinese Typing Phase B: scoring session, native-keyboard adapter, candidate engine, on-screen keyboard, lessons.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createSession, ENTRY} from '../dist/typing/session.mjs';
+import {createNativeInput, diffEdit, reportedEdit} from '../dist/typing/native-input.mjs';
+import {parseLexicon, createCandidateEngine} from '../dist/typing/candidates.mjs';
+import {createWebKeyboard, ROWS, PUNCTUATION} from '../dist/typing/web-keyboard.mjs';
+import {LEVELS, LESSONS, validateLesson} from '../dist/typing/lessons.mjs';
+import lexiconText from '../dist/typing/lexicon-data.mjs';
+import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage} from '../dist/typing/typing-view.mjs';
+import {parseRoute} from '../dist/routing.mjs';
+
+const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const lexicon = parseLexicon(lexiconText);
+const engine = createCandidateEngine(lexicon);
+const SENTENCE = LESSONS[4][0]; // 我喜欢打篮球。
+const score = s => { const {points, bonus} = s.snapshot(); return [points, bonus]; };
+function type(parts, lesson = SENTENCE) { const s = createSession(lesson); parts.forEach(p => s.append(p)); return s; }
+
+// ---- Session and scoring -------------------------------------------------------------------------------------------
+test('owner scoring table: 我喜欢打篮球。 by submission', () => {
+  for (const [input, points, bonus] of [
+    ['我/喜/欢/打/篮/球', 6, 0], ['我/喜欢/打/篮球', 6, 2], ['我喜欢/打篮球', 6, 2],
+    ['我/喜欢打/篮球', 6, 1], ['我喜欢打/篮球', 6, 1], ['我喜欢打篮球', 6, 0], ['我/喜欢打篮/球', 6, 0]
+  ]) assert.deepEqual(score(type(input.split('/'))), [points, bonus], input);
+});
+test('a complete sentence never earns the bonus, with or without its punctuation, even if the data lists it as a unit', () => {
+  assert.deepEqual(score(type(['我喜欢打篮球。'])), [6, 0]);
+  const bad = {...SENTENCE, units: [...SENTENCE.units, {start: 0, text: '我喜欢打篮球'}]};
+  assert.deepEqual(score(type(['我喜欢打篮球'], bad)), [6, 0]);
+});
+test('one submission earns at most one bonus, although units overlap', () => {
+  assert.equal(type(['我喜欢']).snapshot().bonus, 1); // contains 喜欢 as well
+  assert.equal(type(['我', '喜欢']).snapshot().bonus, 1);
+});
+test('punctuation: exact Chinese marks only, needed to finish, worth no points', () => {
+  const s = type(['我喜欢打篮球']);
+  assert.equal(s.snapshot().complete, false);
+  s.append('.'); assert.equal(s.snapshot().complete, false); assert.equal(s.snapshot().done.includes(6), false);
+  s.backspace(); s.append('。');
+  assert.deepEqual([s.snapshot().complete, s.snapshot().points, s.snapshot().done.includes(6)], [true, 6, true]);
+  assert.equal(type(['你好', ',谢谢'], LESSONS[4][2]).snapshot().points, 2);
+});
+test('a unit submitted together with its following punctuation still earns its bonus', () => {
+  assert.deepEqual(score(type(['你好，', '谢谢！'], LESSONS[4][2])), [4, 2]);
+});
+test('wrong text: no points, no deduction, nothing after it counts until it is fixed; then intact submissions count', () => {
+  const s = type(['我', '喜换', '打篮球']);
+  assert.deepEqual(score(s), [2, 0]);
+  s.edit(2, 1, '欢');
+  assert.deepEqual(score(s), [6, 1]); // 打篮球 was one submission; 喜 + 欢 were not
+});
+test('deleting takes back points and the broken bonus; retyping gives no more than the text is worth', () => {
+  const s = type(['我喜欢']);
+  assert.deepEqual(score(s), [3, 1]);
+  s.backspace(); assert.deepEqual(score(s), [2, 0]);
+  for (let i = 0; i < 20; i++) { s.append('欢'); assert.deepEqual(score(s), [3, 0]); s.backspace(); }
+  s.reset(); assert.deepEqual(score(s), [0, 0]);
+});
+test('inserting inside a submission breaks its bonus; removing the insertion restores it', () => {
+  const s = type(['我喜欢']);
+  s.edit(2, 0, '大'); assert.deepEqual(score(s), [2, 0]);
+  s.edit(2, 1); assert.deepEqual(score(s), [3, 1]);
+});
+test('blocked entry earns nothing; unclear entry earns points but no bonus', () => {
+  const s = createSession(SENTENCE);
+  s.append('我喜欢', ENTRY.blocked); assert.deepEqual(score(s), [0, 0]); assert.equal(s.snapshot().progress, 3);
+  s.reset(); s.append('我喜欢', ENTRY.unclear); assert.deepEqual(score(s), [3, 0]);
+});
+test('line breaks and spaces are layout: optional, never wrong, worth nothing', () => {
+  const lesson = LESSONS[5][0];
+  const without = type(['大家好', '！', '我叫', '安娜', '。'], lesson).snapshot();
+  const withBreak = type(['大家好', '！', '\n', '我叫', ' ', '安娜', '。'], lesson).snapshot();
+  assert.deepEqual([withBreak.points, withBreak.bonus, withBreak.progress], [without.points, without.bonus, without.progress]);
+  assert.deepEqual([without.points, without.bonus], [7, 2]);
+});
+
+// ---- Native keyboard adapter: a fake text field that behaves like a browser ---------------------------------------
+function nativeField(lesson = SENTENCE) {
+  const session = createSession(lesson), blocked = [], input = createNativeInput(session, {onBlocked: t => blocked.push(t)});
+  const field = {value: '', caret: 0}, state = () => ({...field});
+  const put = (text, from = field.caret, to = from) => { field.value = field.value.slice(0, from) + text + field.value.slice(to); field.caret = from + text.length; };
+  return {
+    session, input, field, blocked, state,
+    // pinyin letters appear in the field while composing, then `text` replaces them
+    compose(letters, text, {from = field.caret, to = from, after = null} = {}) {
+      input.compositionStart(); let end = to;
+      for (let i = 1; i <= letters.length; i++) { put(letters.slice(0, i), from, end); end = field.caret; input.input({inputType: 'insertCompositionText', data: letters.slice(0, i), isComposing: true}, state()); }
+      const during = score(session);
+      put(text, from, end);
+      input.input({inputType: 'insertFromComposition', data: text, isComposing: true}, state());
+      input.compositionEnd(text, state());
+      if (after) after();
+      return during;
+    },
+    insert(text, inputType = 'insertText') { if (!input.beforeInput(inputType)) return; put(text); input.input({inputType, data: text}, state()); },
+    remove(from, to) { put('', from, to); input.input({inputType: 'deleteContentBackward'}, state()); }
+  };
+}
+test('IME: nothing is judged while pinyin is unconfirmed; compositionend is one submission', () => {
+  const f = nativeField();
+  assert.deepEqual(f.compose('woxihuan', '我喜欢'), [0, 0]);
+  assert.deepEqual(score(f.session), [3, 1]);
+  assert.deepEqual(f.compose('da', '打'), [3, 1]);
+  f.compose('lanqiu', '篮球'); f.insert('。');
+  assert.deepEqual([...score(f.session), f.session.snapshot().complete], [6, 2, true]);
+});
+test('IME: input after compositionend and repeated compositionend events do not count twice', () => {
+  const f = nativeField();
+  f.compose('woxihuan', '我喜欢', {after: () => {
+    f.input.input({inputType: 'insertFromComposition', data: '我喜欢'}, f.state());
+    f.input.input({inputType: 'insertText', data: '我喜欢'}, f.state());
+    f.input.compositionEnd('我喜欢', f.state());
+  }});
+  assert.deepEqual(score(f.session), [3, 1]); assert.equal(f.session.value(), '我喜欢');
+});
+test('IME: the final text may arrive only after compositionend', () => {
+  const f = nativeField();
+  f.input.compositionStart(); f.field.value = 'woxihuan'; f.field.caret = 8;
+  f.input.compositionEnd('我喜欢', f.state());
+  f.field.value = '我喜欢'; f.field.caret = 3;
+  f.input.input({inputType: 'insertFromComposition', data: '我喜欢'}, f.state());
+  assert.deepEqual(score(f.session), [3, 1]);
+});
+test('IME: a cancelled composition changes nothing; a predicted word after a commit is its own submission', () => {
+  const f = nativeField();
+  f.compose('wo', '我'); f.compose('xi', '');
+  assert.deepEqual(score(f.session), [1, 0]);
+  f.insert('喜欢'); assert.deepEqual(score(f.session), [3, 1]);
+});
+test('IME: boundary not confirmed by the field → points without bonus, never a guess', () => {
+  const f = nativeField();
+  f.field.value = '我喜欢'; f.field.caret = 3;
+  f.input.input({inputType: 'insertText', data: null}, f.state());
+  assert.deepEqual(score(f.session), [3, 0]);
+  const g = nativeField(); g.insert('我喜欢', 'insertReplacementText'); assert.deepEqual(score(g.session), [3, 0]);
+});
+test('IME: editing in the middle keeps the submissions around it', () => {
+  const f = nativeField();
+  f.compose('woxihuan', '我喜欢'); f.compose('de', '大'); f.compose('lanqiu', '篮球');
+  assert.deepEqual(score(f.session), [3, 1]);
+  f.remove(3, 4); f.compose('da', '打', {from: 3});
+  assert.deepEqual(score(f.session), [6, 2]);
+  f.compose('xihuan', '喜欢', {from: 1, to: 3}); // select 喜欢 and type the same word again
+  assert.deepEqual([f.session.value(), ...score(f.session)], ['我喜欢打篮球', 6, 2]);
+});
+test('paste, drop and unknown sources: cancelled where possible, and worth nothing if text still arrives', () => {
+  const f = nativeField();
+  for (const t of ['insertFromPaste', 'insertFromDrop', 'insertFromYank']) assert.equal(f.input.beforeInput(t), false);
+  assert.equal(f.blocked.length, 3);
+  for (const inputType of ['insertFromPaste', 'insertFromDrop', '', 'somethingNew']) {
+    const g = nativeField(); g.field.value = '我喜欢打篮球'; g.field.caret = 6;
+    g.input.input({inputType, data: '我喜欢打篮球'}, g.state());
+    assert.deepEqual(score(g.session), [0, 0], inputType || '(empty)');
+  }
+});
+test('undo and redo bring back the original submissions, not extra points', () => {
+  const f = nativeField();
+  f.compose('woxihuan', '我喜欢'); f.remove(2, 3); assert.deepEqual(score(f.session), [2, 0]);
+  f.field.value = '我喜欢'; f.field.caret = 3; f.input.input({inputType: 'historyUndo'}, f.state());
+  assert.deepEqual(score(f.session), [3, 1]);
+});
+test('edit detection: repeated characters are placed by the caret', () => {
+  const c = s => Array.from(s);
+  assert.deepEqual(diffEdit(c('妈'), c('妈妈'), 1), {start: 0, remove: 0, text: '妈'});
+  assert.deepEqual(diffEdit(c('妈'), c('妈妈'), 2), {start: 1, remove: 0, text: '妈'});
+  assert.deepEqual(reportedEdit(c('我'), c('我喜欢'), 3, '我喜欢'), {start: 0, remove: 1, text: '我喜欢'});
+  assert.equal(reportedEdit(c('我'), c('我喜欢'), 3, '打球'), null);
+});
+
+// ---- Candidates ------------------------------------------------------------------------------------------------------
+const texts = letters => engine.candidates(letters).map(c => c.text);
+test('candidates: characters, words, phrases, sentences, unfinished syllables, ü as v, syllable mark', () => {
+  assert(texts('shi').slice(0, 9).includes('是') && texts('shi').includes('十'));
+  assert(texts('ta').slice(0, 3).join('') === '他她它');
+  assert.equal(texts('xihuan')[0], '喜欢');
+  assert(texts('woxihuan').includes('我喜欢'));
+  assert(texts('xihuanda').includes('喜欢打')); // not a bonus unit, still available
+  assert(texts('woxihuandalanqiu').includes('我喜欢打篮球'));
+  assert(texts('xih').includes('喜欢'));
+  assert.equal(texts('nv')[0], '女'); assert.equal(texts('nü')[0], '女'); assert.equal(texts('lvse')[0], '绿色');
+  assert.equal(texts("xi'an")[0], '西安'); assert(texts('xian').includes('西安') && texts('xian').includes('先'));
+  assert.deepEqual(texts('xqz'), []);
+  assert.equal(engine.segment('woxihuandalanqiu'), 'wo xi huan da lan qiu'); assert.equal(engine.segment('lvse'), 'lü se');
+});
+test('candidates are independent of the exercise and of scoring', () => {
+  const source = read('dist/typing/candidates.mjs');
+  assert(!/import|lesson|bonus unit.*=|snapshot/.test(source.replace(/\/\/.*$/gm, '')));
+  assert.equal(engine.candidates.length, 1); // letters only
+  assert(!/candidates|lexicon/.test(read('dist/typing/session.mjs').replace(/\/\/.*$/gm, '')));
+  assert.notEqual(texts('da')[0], '打'); // the answer 打 is not promoted
+});
+test('every exercise can be typed: each character, and each bonus unit as one submission', () => {
+  for (const l of Object.values(LESSONS).flat()) {
+    const letters = (start, n) => l.pinyin.slice(start, start + n).join('').replace(/ü/g, 'v');
+    Array.from(l.text).forEach((c, i) => { if (l.pinyin[i]) assert(texts(letters(i, 1)).includes(c), `${c} ${l.pinyin[i]}`); });
+    for (const u of l.units) assert(texts(letters(u.start, Array.from(u.text).length)).slice(0, 18).includes(u.text), u.text);
+  }
+});
+test('every character of every listed word can also be typed by itself', () => {
+  const missing = [];
+  for (const [key, list] of lexicon.words) for (const [word] of list) Array.from(word).forEach((c, i) => {
+    if (!(lexicon.words.get(key.split(' ')[i]) || []).some(([w]) => w === c)) missing.push(`${c} (${word})`);
+  });
+  assert.deepEqual(missing, []);
+});
+test('word list: suitable for primary students, common classroom words present, small enough', () => {
+  const all = [...lexicon.words.values()].flat().map(([w]) => w);
+  const deny = read('scripts/typing-lexicon/denylist.txt').split('\n').filter(l => l && !l.startsWith('#'));
+  assert.deepEqual(all.filter(w => deny.some(d => w.includes(d))), []);
+  for (const w of ['袋鼠', '考拉', '悉尼', '墨尔本', '铅笔', '书包', '冰淇淋', '爷爷', '奶奶', '星期一']) assert(all.includes(w), w);
+  assert(fs.statSync(new URL('../dist/typing/lexicon-data.mjs', import.meta.url)).size < 400 * 1024);
+  assert.match(read('dist/typing/LICENSE-lexicon.txt'), /Android Open Source Project[\s\S]*Apache License/);
+});
+
+// ---- On-screen keyboard --------------------------------------------------------------------------------------------
+function board(lesson = SENTENCE) {
+  const session = createSession(lesson), k = createWebKeyboard({session, engine});
+  const code = key => /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : {' ': 'Space', '.': 'Period', ',': 'Comma', '?': 'Slash', '!': 'Digit1', '\\': 'Backslash', ':': 'Semicolon', ';': 'Semicolon', '"': 'Quote', "'": 'Quote'}[key] || key;
+  const tap = key => { k.keyDown({code: code(key), key}); k.keyUp({code: code(key)}); };
+  return {session, k, tap, keys: text => { for (const c of text) tap(c); }, screen: c => { k.screenDown(c, 1); k.screenUp(c, 1); },
+    pick(text) { for (let i = 0; i < 20; i++) { const at = k.state().candidates.indexOf(text); if (at >= 0) return tap(String(at + 1)); k.turnPage(1); } assert.fail(`no candidate ${text}`); }};
+}
+test('physical keys: typing, number keys, Space = first, Escape, Backspace, Enter', () => {
+  const b = board();
+  b.keys('woxihuan'); assert.equal(b.k.state().reading, 'wo xi huan'); assert.deepEqual(score(b.session), [0, 0]);
+  b.tap(' '); assert.deepEqual([b.session.value(), ...score(b.session)], ['我喜欢', 3, 1]);
+  b.keys('da'); b.tap('Backspace'); assert.equal(b.k.state().buffer, 'd'); b.tap('Escape'); assert.equal(b.k.state().buffer, '');
+  b.keys('da'); b.pick('打'); assert.equal(b.session.value(), '我喜欢打');
+  b.keys('lanqiu'); b.tap('Enter'); assert.deepEqual(score(b.session), [6, 2]);
+  b.tap('Backspace'); assert.deepEqual([b.session.value(), ...score(b.session)], ['我喜欢打篮', 5, 1]);
+  b.tap('Enter'); assert.equal(b.session.value(), '我喜欢打篮\n');
+});
+test('choosing part of the pinyin keeps the rest: each choice is one submission', () => {
+  const b = board(); b.keys('woxihuandalanqiu');
+  b.pick('我'); assert.equal(b.k.state().buffer, 'xihuandalanqiu');
+  b.pick('喜欢'); b.pick('打篮球');
+  assert.deepEqual([b.session.value(), ...score(b.session)], ['我喜欢打篮球', 6, 2]);
+});
+test('a whole sentence chosen at once: six points, no bonus; an unrewarded group can be submitted', () => {
+  const b = board(); b.keys('woxihuandalanqiu'); b.pick('我喜欢打篮球'); b.tap('.');
+  assert.deepEqual([...score(b.session), b.session.snapshot().complete], [6, 0, true]);
+  const c = board(); c.keys('wo'); c.pick('我'); c.keys('xihuanda'); c.pick('喜欢打'); c.keys('lanqiu'); c.tap(' ');
+  assert.deepEqual(score(c.session), [6, 1]);
+});
+test('screen keys and physical keys share one state; highlight follows both and clears on blur', () => {
+  const b = board();
+  b.k.keyDown({code: 'KeyW', key: 'w'}); assert(b.k.state().held.has('KeyW'));
+  b.k.screenDown('KeyO', 1); assert.deepEqual([...b.k.state().held].sort(), ['KeyO', 'KeyW']);
+  b.k.keyUp({code: 'KeyW'}); assert.deepEqual([...b.k.state().held], ['KeyO']);
+  b.k.releaseAll(); assert.equal(b.k.state().held.size, 0);
+  assert.equal(b.k.state().buffer, 'wo'); b.screen('Space'); assert.equal(b.session.value(), '我');
+  b.k.keyDown({code: 'ShiftRight', key: 'Shift'}); assert(b.k.state().shift && b.k.state().held.has('ShiftLeft'));
+  b.k.keyUp({code: 'ShiftRight'}); assert(!b.k.state().shift);
+});
+test('holding a key types it once; holding Backspace repeats but stops at the end of the pinyin', () => {
+  const b = board(); b.keys('wo'); b.tap(' '); b.k.keyDown({code: 'KeyA', key: 'a'});
+  for (let i = 0; i < 10; i++) b.k.keyDown({code: 'KeyA', key: 'a', repeat: true});
+  assert.equal(b.k.state().buffer, 'a');
+  b.k.keyDown({code: 'Backspace', key: 'Backspace'}); for (let i = 0; i < 10; i++) b.k.keyDown({code: 'Backspace', key: 'Backspace', repeat: true});
+  assert.deepEqual([b.k.state().buffer, b.session.value()], ['', '我']);
+  b.k.keyDown({code: 'Backspace', key: 'Backspace'}); assert.equal(b.session.value(), '');
+});
+test('punctuation map, Shift on both keyboards, and Shift labels', () => {
+  const b = board();
+  for (const [key, mark] of [['.', '。'], [',', '，'], ['?', '？'], ['!', '！'], ['\\', '、'], [':', '：'], [';', '；'], ['"', '“'], ['"', '”'], ["'", '“'], ["'", '”']]) {
+    b.tap(key); assert.equal(Array.from(b.session.value()).at(-1), mark, key);
+  }
+  const s = board(); s.screen('ShiftLeft'); assert(s.k.state().shift); s.screen('Slash'); assert.equal(s.session.value(), '？'); assert(!s.k.state().shift);
+  s.screen('ShiftLeft'); s.screen('Digit1'); s.screen('ShiftLeft'); s.screen('Semicolon'); s.screen('Semicolon'); assert.equal(s.session.value(), '？！：；');
+  const labels = Object.fromEntries(ROWS.flat().filter(k => k.shiftLabel).map(k => [k.code, k.shiftLabel]));
+  assert.deepEqual([labels.Slash, labels.Digit1, labels.Semicolon], ['？', '！', '：']);
+  assert.equal(PUNCTUATION['.'], '。');
+});
+test('punctuation confirms waiting pinyin as its own submission', () => {
+  const b = board(LESSONS[4][2]); b.keys('nihao'); b.tap(','); b.keys('xiexie'); b.tap('!');
+  assert.deepEqual([b.session.value(), ...score(b.session), b.session.snapshot().complete], ['你好，谢谢！', 4, 2, true]);
+});
+test('caret: fix a wrong character in the middle without retyping the rest', () => {
+  const b = board(); b.keys('wo'); b.pick('我'); b.keys('xihuan'); b.tap(' '); b.keys('da'); b.pick('大'); b.keys('lanqiu'); b.tap(' ');
+  assert.deepEqual(score(b.session), [3, 1]);
+  b.k.moveCaret(4); b.tap('Backspace'); b.keys('da'); b.pick('打');
+  assert.deepEqual([b.session.value(), ...score(b.session)], ['我喜欢打篮球', 6, 2]);
+});
+test('unknown and browser keys are left to the browser', () => {
+  const b = board();
+  for (const [code, key] of [['F5', 'F5'], ['Tab', 'Tab'], ['Escape', 'Escape'], ['PageDown', 'PageDown']]) assert.equal(b.k.keyDown({code, key}), false, key);
+  assert.match(read('dist/typing/typing-app.mjs'), /e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey \|\| e\.key === 'Tab'/);
+});
+
+// ---- Lessons, levels, pages ------------------------------------------------------------------------------------------
+test('five levels, valid lessons, one engine for all of them', () => {
+  assert.deepEqual(LEVELS.map(l => l.name), ['Characters', 'Words', 'Phrases', 'Sentences', 'Short Texts']);
+  for (const {id} of LEVELS) for (const l of LESSONS[id]) {
+    assert.deepEqual(validateLesson(l), [], l.text);
+    const s = createSession(l); Array.from(l.text).forEach(c => s.append(c));
+    const han = l.pinyin.filter(Boolean).length;
+    assert.deepEqual([s.snapshot().points, s.snapshot().bonus, s.snapshot().complete], [han, 0, true], l.text);
+  }
+  assert.deepEqual(LESSONS[4][0].units.map(u => u.text), ['我喜欢', '喜欢', '打篮球', '篮球']);
+  assert(validateLesson({...SENTENCE, units: [{start: 2, text: '喜欢'}]}).length);
+});
+test('keyboard choice: recommended by device, always changeable, kept in the address', () => {
+  const p = q => new URLSearchParams(q);
+  assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 5}), 'native'); // iPadOS
+  assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (X11; CrOS x86_64) Chrome', maxTouchPoints: 10}), 'interactive');
+  assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0}), 'interactive');
+  assert.deepEqual(readTypingParams(p('level=4&keyboard=interactive'), {userAgent: 'iPad'}), {level: 4, mode: 'interactive', log: false});
+  assert.equal(readTypingParams(p('level=9&keyboard=x'), {userAgent: 'iPad'}).level, null);
+  assert.equal(parseRoute(typingRoute({level: 4, mode: 'native'})).page, 'hanzi-typing');
+  assert.equal((levelsPage({mode: 'native'}).match(/data-typing-mode/g) || []).length, 2);
+});
+test('pages: native mode has no on-screen keyboard; both scores always shown; no locked levels', () => {
+  const native = practicePage({level: 4, mode: 'native'}), web = practicePage({level: 4, mode: 'interactive'});
+  assert(/<textarea id="typing-field"/.test(native) && !/typing-keyboard/.test(native));
+  assert(/typing-keyboard/.test(web) && !/<textarea/.test(web)); // no text field, so no system keyboard pops up
+  for (const h of [native, web]) { assert.match(h, /Character Points/); assert.match(h, /Word &amp; Phrase Bonus/); assert.equal((h.match(/<h1>/g) || []).length, 1); }
+  assert(!/disabled|lock/i.test(levelsPage({mode: 'native'})));
+});
+test('display rules: pinyin is half the Hanzi size; finished text changes colour only; no red, strike-through or ticks', () => {
+  const css = read('dist/typing/typing.css');
+  assert.match(css, /\.typing-hanzi\{font-size:var\(--hanzi\)/); assert.match(css, /\.typing-pinyin\{font-size:calc\(var\(--hanzi\)\/2\)\}/);
+  assert.match(css, /\.typing-cell\.done\{color:#[0-9a-f]{6}\}/);
+  assert(!/line-through|red\b|✓/.test(css.replace(/\/\*.*?\*\//gs, '')));
+});
+test('app wiring: loaded on demand, cleaned up on leaving, not re-rendered when site data arrives', () => {
+  const app = read('dist/app.mjs');
+  assert.match(app, /import\('\.\/typing\/typing-app\.mjs/); assert(!/^import .*typing\//m.test(app));
+  assert.match(app, /releaseTyping\(\);releaseTyping=\(\)=>\{\};/);
+  assert.match(app, /if\(route\(\)\.page==='hanzi-typing'\)return;/);
+  for (const f of fs.readdirSync(new URL('../dist/typing/', import.meta.url))) if (/mjs$/.test(f) && f !== 'lexicon-data.mjs')
+    assert(!/fetch\(|XMLHttpRequest|localStorage|sessionStorage|firebase|googleapis/i.test(read(`dist/typing/${f}`)), f);
+});

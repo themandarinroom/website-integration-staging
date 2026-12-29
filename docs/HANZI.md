@@ -33,6 +33,7 @@ Do not add, remove, merge or rename these sections without owner approval. Chara
 - Hanzi page: `learning.hanzi` in `dist/app.mjs` (four cards, whole-card links, no arrows or badges).
 - Section and Coming soon pages: `dist/hanzi/hanzi-view.mjs`. They reuse the Pinyin Basics/Practice card components in `dist/pinyin/pinyin.css`.
 - Grids: `dist/hanzi/hanzi.css`. Cards have **no fixed width** and share the page width equally at every screen size, as on the Pinyin pages: four on the Hanzi page, two on Basics and Sight Characters, three on Practice. Narrow screens only tighten spacing and type.
+- Typing Practice: `dist/typing/`, owner document `docs/TYPING.md`. It is the only built activity; the other six show Coming soon.
 - Routes: `HANZI_PAGES` in `dist/routing.mjs`. Any other `#/hanzi/…` path still opens the Hanzi page. The top navigation marks Hanzi on every sub-page.
 
 ## 3. Card illustrations

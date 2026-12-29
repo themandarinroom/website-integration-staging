@@ -4,7 +4,7 @@
 //         · Practice (Typing Practice, Sorting, Character Builder)
 // The section pages reuse the Pinyin Basics/Practice card components (pinyin.css): breadcrumb trail, heading,
 // whole-card links and equal-width card grids. No Chinese titles, arrows, circles or Introduction badges.
-// None of the seven activities is built on this site yet, so each card opens an honest Coming soon page.
+// Typing Practice is built (dist/typing/). The other six activities are not, so their cards open an honest Coming soon page.
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -70,7 +70,7 @@ export function sightCharactersPage() {
 
 export function practicePage() {
   return sectionPage({title: 'Practice', subtitle: 'Build your Chinese character skills through interactive activities.', grid: 'pinyin-nav-grid-3', cards: [
-    {href: HANZI_ROUTES.typing, colour: 'lavender', title: 'Typing Practice', description: 'Type Chinese using Pinyin.', art: 'typing', available: false},
+    {href: HANZI_ROUTES.typing, colour: 'lavender', title: 'Typing Practice', description: 'Type Chinese using Pinyin.', art: 'typing', available: true},
     {href: HANZI_ROUTES.sorting, colour: 'lavender', title: 'Sorting', description: 'Sort characters into groups.', art: 'sorting', available: false},
     {href: HANZI_ROUTES.builder, colour: 'lavender', title: 'Character Builder', description: 'Build characters using components.', art: 'builder', available: false}
   ]});
@@ -83,7 +83,6 @@ const COMING_SOON = Object.freeze({
   'hanzi-radicals': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.basics, 'Basics']], 'Radicals'],
   'hanzi-origins': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.sight, 'Sight Characters']], 'Origins'],
   'hanzi-36-characters': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.sight, 'Sight Characters']], '36 Characters'],
-  'hanzi-typing': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.practice, 'Practice']], 'Typing Practice'],
   'hanzi-sorting': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.practice, 'Practice']], 'Sorting'],
   'hanzi-character-builder': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.practice, 'Practice']], 'Character Builder']
 });
