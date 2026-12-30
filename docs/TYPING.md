@@ -2,7 +2,7 @@
 
 **Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–4 use the Vocabulary Library; Level 5 has four short texts approved by the owner.
 
-**Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. **Production needs B3.** A simulator or emulated viewport is never a B3 pass.
+**Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. On 30 Dec 2026 the owner decided to release before B3 and to test the devices together with other deferred checks after school starts. **B3 is deferred, not passed.** A simulator or emulated viewport is never a B3 pass.
 
 ## 1. Structure
 
@@ -116,6 +116,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Level 5: four approved short texts, samples removed. Preview = `dist/` of `b7accc4`, expires 29 Jan 2027 | Unit 306/306; Chrome 885/885 on the preview; WebKit view 18/18 (native typing only); every file identical. B3 pending |
 | 30 Dec 2026 | Level 5 set as Chinese paragraphs (`4b6b91c`), then two more Level 3 exercises. Preview = `dist/` of `2aa9855`, expires 29 Jan 2027 | Unit 307/307; Chrome 1043/1043 on the preview (two earlier runs hit slow downloads: the test now waits 15 s instead of 6 s for words and pictures); WebKit view 18/18 (native typing only); every file identical. B3 pending |
 | 30 Dec 2026 | **Owner, on the Mac, with preview `2aa9855` live:** B21 (Level 5 paragraphs) and B22 (new Level 3 exercises) pass | All Mac checks to date pass. Not a Chromebook or iPad result; B3 pending |
+| 30 Dec 2026 | **Owner decision:** open the PR, merge and deploy to Production now; iPad 7, iPad 9 and Chromebook checks (B3) deferred until school starts | Not tested on these devices. Watch: one unbroken run of pinyin on the iPad (§3), and the first fast run after a cold start |
 
 ## 7. Phase C content
 
