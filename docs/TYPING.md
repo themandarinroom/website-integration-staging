@@ -1,6 +1,6 @@
 # Typing Practice (Hanzi → Practice)
 
-**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–4 use the Vocabulary Library; Level 5 still uses sample texts.
+**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–4 use the Vocabulary Library; Level 5 has four short texts approved by the owner.
 
 **Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. **Production needs B3.** A simulator or emulated viewport is never a B3 pass.
 
@@ -20,9 +20,9 @@ typing-app.mjs draws the session              candidates.mjs ◄── lexicon-d
 | `web-keyboard.mjs` | One state machine for physical and screen keys: pinyin, choices, Shift, punctuation, caret, highlights |
 | `candidates.mjs` | Pinyin → Chinese. Takes letters only; it never sees the exercise or the bonus units |
 | `lexicon-data.mjs` | Generated word list. Do not edit; see §4 |
-| `exercises.mjs` | The owner's exercises for Levels 1–4: which published sets, in which order; Level 4 bonus words |
+| `exercises.mjs` | The owner's exercises for Levels 1–4: which published sets, in which order; Level 4 bonus words; the Level 5 texts |
 | `content.mjs` | Published content → lessons, or a reason for leaving it out |
-| `lessons.mjs` | Levels, sample texts for Level 5, the owner's test sentences (`level=4&set=sample`, only where diagnostics are allowed), `validateLesson` |
+| `lessons.mjs` | Levels, the lesson format, the owner's test sentences (`level=4&set=sample`, only where diagnostics are allowed), `validateLesson` |
 | `timer.mjs` | The clock and the shortest times; the only file that may store anything |
 | `diagnostics.mjs` | IME Diagnostics for testers (§3) |
 | `typing-view.mjs`, `typing-app.mjs`, `typing.css` | HTML, behaviour, styles |
@@ -113,12 +113,15 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Clock and shortest times. Preview = `dist/` of `f16ecf6`, expires 29 Jan 2027 | Unit 305/305; Chrome 567/567 on the preview; WebKit view 18/18 (typing only, not the clock); every file identical. B2 and B3 pending |
 | 30 Dec 2026 | **B2, reported by the owner on build `f16ecf6`:** Mac Safari and Mac Chrome with the macOS Pinyin keyboard, C1–C9 pass; Mac Chrome with the page keyboard, B1–B15 pass | C7 (whole sentence typed, chosen in two steps) = 6 + 0 in both browsers. B16–B20 passed later the same day, with preview `442a01c` live. **B2 complete.** Not a Chromebook or iPad result |
 | 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 passed; B3 pending |
+| 30 Dec 2026 | Level 5: four approved short texts, samples removed. Preview = `dist/` of `b7accc4`, expires 29 Jan 2027 | Unit 306/306; Chrome 885/885 on the preview; WebKit view 18/18 (native typing only); every file identical. B3 pending |
 
 ## 7. Phase C content
 
+**Level 5, approved by the owner on 30 Dec 2026:** About Me (30 characters), My Family (39), My Favourite Food (48), Chinese New Year (39). Text, pinyin, English and bonus words are written line by line in `exercises.mjs` (`lines`), not read from the Vocabulary Library; only the card pictures come from it. A whole line in one submission earns no bonus.
+
 **Level 4, approved by the owner on 30 Dec 2026:** How Are You? 5 sentences, Age 5, Asking Permission 6, Classroom Communication 6. Bonus words are written by sentence in `exercises.mjs`. A whole sentence in one submission earns no bonus. Classroom Communication is published without final marks, so typing adds 。; the database is unchanged. Known limit: the page keyboard does not offer 借一支铅笔 as one choice (借 + 一支铅笔 works and earns 1).
 
-**Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and approved by the owner on 30 Dec 2026.
+**Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the test sentences was written for this tool and approved by the owner on 30 Dec 2026.
 
 **Clock and shortest times (owner request, 30 Dec 2026):** the clock stands at the top right of every exercise. It starts with the first key (unconfirmed pinyin included), stops at Finish and goes back to 00:00 with Restart or Play again. Finish shows Your time, Best today and Best ever, this run included; New record! needs an earlier time to beat. Times are kept in this browser's local storage (`tmr-typing-times-v1`) without names, separately for each exercise, keyboard and number of characters, so a changed word list starts new records. Diagnostics runs have their own records. Limits: records are per device and browser, shared by everyone who uses it, and gone when site data is cleared; Safari may also remove them after about 7 days without a visit.
 
