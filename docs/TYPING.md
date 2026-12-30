@@ -1,6 +1,6 @@
 # Typing Practice (Hanzi → Practice)
 
-**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–3 use the Vocabulary Library; Levels 4 and 5 still use sample texts.
+**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–4 use the Vocabulary Library; Level 5 still uses sample texts.
 
 **Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. **Production needs B3.** A simulator or emulated viewport is never a B3 pass.
 
@@ -20,9 +20,9 @@ typing-app.mjs draws the session              candidates.mjs ◄── lexicon-d
 | `web-keyboard.mjs` | One state machine for physical and screen keys: pinyin, choices, Shift, punctuation, caret, highlights |
 | `candidates.mjs` | Pinyin → Chinese. Takes letters only; it never sees the exercise or the bonus units |
 | `lexicon-data.mjs` | Generated word list. Do not edit; see §4 |
-| `exercises.mjs` | The owner's exercises for Levels 1–3: which published sets, in which order |
+| `exercises.mjs` | The owner's exercises for Levels 1–4: which published sets, in which order; Level 4 bonus words |
 | `content.mjs` | Published content → lessons, or a reason for leaving it out |
-| `lessons.mjs` | Levels, sample lessons for Levels 4 and 5, `validateLesson` |
+| `lessons.mjs` | Levels, sample texts for Level 5, the owner's test sentences (`level=4&set=sample`, only where diagnostics are allowed), `validateLesson` |
 | `diagnostics.mjs` | IME Diagnostics for testers (§3) |
 | `typing-view.mjs`, `typing-app.mjs`, `typing.css` | HTML, behaviour, styles |
 
@@ -108,8 +108,13 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 29 Dec 2026 | Preview updated: `dist/` of `a589920`, expires 28 Jan 2027 | 109/109 files identical; Chrome 132/132 and WebKit view 18/18 on the preview. B2 (owner, Mac Safari and Chrome) and B3 pending |
 | 30 Dec 2026 | Phase C, Levels 1–3: 11 exercises. Preview = `dist/` of `5f2aa86`, expires 29 Jan 2027 | Unit 299/299; Chrome 184/184 locally and on the preview; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
+| 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `c84dba6`, expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18; every file identical. B2 and B3 pending |
 
 ## 7. Phase C content
+
+**Level 4, approved by the owner on 30 Dec 2026:** How Are You? 5 sentences, Age 5, Asking Permission 6, Classroom Communication 6. Bonus words are written by sentence in `exercises.mjs`. A whole sentence in one submission earns no bonus. Classroom Communication is published without final marks, so typing adds 。; the database is unchanged. Known limit: the page keyboard does not offer 借一支铅笔 as one choice (借 + 一支铅笔 works and earns 1).
+
+**Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and awaits the owner's review.
 
 **Levels 1–3, chosen by the owner on 30 Dec 2026** (`exercises.mjs`):
 
