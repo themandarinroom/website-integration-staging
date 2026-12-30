@@ -70,6 +70,9 @@ function keyButton(k) {
   return `<button type="button" tabindex="-1" class="typing-key${k.size ? ` ${k.size}` : ''}${/^(Comma|Period|Semicolon|Quote|Backslash|Slash)$/.test(k.code) ? ' mark' : ''}" data-code="${k.code}"${k.shiftLabel ? ` data-label="${k.label}" data-shift-label="${k.shiftLabel}"` : ''}>${small}${main}</button>`;
 }
 
+/** Same line and wording as the footers of the other tools. */
+export const VERSION = 'v0.1 · Dec 2026';
+const CREDIT = `<footer class="typing-credit"><span>App created by Wei Wang</span><span>The Mandarin Room © 2026</span><span>Typing ${VERSION}</span></footer>`;
 const STATUS = '<p class="typing-status" id="typing-status" role="status" aria-live="polite"></p>';
 /** The iPad types into its text field; the page keyboard types straight into the text, so it needs no field. */
 export function practicePage({level, set = null, mode, log}) {
@@ -99,6 +102,7 @@ export function practicePage({level, set = null, mode, log}) {
   <div class="typing-keyboard" id="typing-keyboard" role="group" aria-label="Pinyin keyboard">
     ${ROWS.map(row => `<div class="typing-row">${row.map(keyButton).join('')}</div>`).join('\n    ')}
   </div>` : ''}
+  ${CREDIT}
   ${log ? '<div class="typing-log" id="typing-log" role="dialog" aria-label="IME Diagnostics" hidden><h2>IME Diagnostics</h2><p>For testing only. The record stays on this device until you export it. Do not type names.</p><textarea id="typing-log-text" readonly aria-label="Diagnostics record"></textarea><div><button type="button" id="typing-log-export" class="primary">Export JSON</button><button type="button" id="typing-log-copy">Copy</button><button type="button" id="typing-log-clear">Clear</button><button type="button" id="typing-log-close">Close</button></div></div>' : ''}
   </section>`;
 }

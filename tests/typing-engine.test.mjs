@@ -328,6 +328,8 @@ test('keyboard choice: recommended by device, always changeable, kept in the add
 test('pages: native mode has no on-screen keyboard; both scores always shown; no locked levels', () => {
   const native = practicePage({level: 4, mode: 'native'}), web = practicePage({level: 4, mode: 'interactive'});
   assert(/<textarea id="typing-field"/.test(native) && !/typing-keyboard/.test(native));
+  for (const page of [native, web]) assert.match(page, /<footer class="typing-credit"><span>App created by Wei Wang<\/span><span>The Mandarin Room © 2026<\/span><span>Typing v\d+\.\d+ · [A-Z][a-z]{2} \d{4}<\/span><\/footer>/);
+  assert(web.indexOf('typing-credit') > web.indexOf('id="typing-keyboard"'));
   assert(/typing-keyboard/.test(web) && !/<textarea/.test(web)); // no text field, so no system keyboard pops up
   for (const h of [native, web]) { assert.match(h, /Character Points/); assert.match(h, /Word &amp; Phrase Bonus/); assert.equal((h.match(/<h1>/g) || []).length, 1); }
   assert(!/disabled|lock/i.test(levelsPage({mode: 'native'})));
