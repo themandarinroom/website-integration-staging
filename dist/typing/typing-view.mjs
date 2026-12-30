@@ -85,6 +85,7 @@ export function practicePage({level, set = null, mode, log}) {
     <div class="typing-prompt" id="typing-prompt" lang="zh-Hans"${mode === 'native' ? '' : ' role="group" aria-label="Text to type" tabindex="0"'}></div>
     <div class="typing-entry">
       ${mode === 'native' ? '<textarea id="typing-field" class="typing-field" lang="zh-Hans" rows="1" aria-label="Type in Chinese" placeholder="Type in Chinese" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>' : STATUS}
+      <button type="button" id="typing-english" aria-pressed="false" aria-label="Show English"><span>Show</span> English</button>
       <button type="button" id="typing-restart">Restart</button>
       <button type="button" id="typing-finish" class="primary" disabled>Finish</button>
     </div>

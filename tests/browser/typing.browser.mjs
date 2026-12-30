@@ -149,6 +149,12 @@ try {
   const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
   s = await read(); same('paste is refused', [pasted, s.text, s.points, s.status], [true, '', 0, 'Please type the text yourself.']);
 
+  // Show English in the middle of an unconfirmed word: focus, pinyin and score stay
+  await click('#typing-restart'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuan', '我喜欢'); await send('Input.imeSetComposition', {text: 'dalan', selectionStart: 5, selectionEnd: 5}); await click('#typing-english');
+  s = await read(); same('Show English keeps focus, pinyin and score', [s.text, s.points, s.bonus, await evaluate('document.activeElement.id')], ['我喜欢dalan', 3, 1, 'typing-field']);
+  await send('Input.insertText', {text: '打篮球'}); s = await read(); same('then the word counts as usual', [s.text, s.points, s.bonus], ['我喜欢打篮球', 6, 2]);
+
+  check('the button reads Hide English, with a space', await evaluate(`(()=>{const b=document.querySelector('#typing-english'),r=document.createRange();r.selectNodeContents(b.lastChild);return b.textContent==='Hide English'&&r.getBoundingClientRect().left-b.firstElementChild.getBoundingClientRect().right>=3})()`));
   // Diagnostics: same scores with and without; every event recorded; JSON export; hidden by default
   const run = async log => { await open(`#/hanzi/practice/typing?level=4&set=sample&keyboard=native${log ? '&log=1' : ''}`); await evaluate(`document.querySelector('#typing-field').focus()`);
     const steps = []; for (const [py, zh] of [['woxihuan', '我喜欢'], ['da', '大'], [null, null], ['dalanqiu', '打篮球'], ['', '。']]) { if (py === null) await tap('Backspace'); else await compose(py, zh); const {text, points, bonus, done, status, next} = await read(); steps.push([text, points, bonus, done, status, next]); } return steps; };
@@ -221,6 +227,11 @@ try {
     for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
       check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      const hidden = await evaluate(`[...document.querySelectorAll('.typing-english')].every(e=>!e.offsetHeight)`); await click('#typing-english');
+      const en = await layout(), under = await evaluate(`(()=>{const m=r=>r.left+r.width/2;return [...document.querySelectorAll('.typing-part')].map(p=>{const [a,b]=[...p.children].map(e=>e.getBoundingClientRect()),c=getComputedStyle(p.children[1]);return !!p.children[1].textContent&&b.top>=a.bottom-1&&Math.abs(m(a)-m(b))<1&&parseFloat(c.fontSize)===parseFloat(getComputedStyle(p.querySelector('.typing-pinyin')).fontSize)&&c.color==='rgb(59, 146, 209)'}).every(Boolean)})()`);
+      check(`${name} L${q}: Show English puts it under every word, everything visible`, hidden && under && !en.visible.length && en.overflow <= 0 && en.scoreLines <= 2, {hidden, under, en}); await shot(`${name}-L${q.replace('&set=', '-')}-english`);
+      await click('#typing-english'); const back = await layout(); check(`${name} L${q}: Hide English restores the page`, back.hanzi === l.hanzi, {back: back.hanzi, before: l.hanzi});
+      sizes.push(`${name} ${q} English: ${en.hanzi}px${en.scrolls ? ' scrolls' : ''}`);
       sizes.push(`${name} ${q}: ${l.hanzi}px${l.scrolls ? ' scrolls' : ''}`); await shot(`${name}-L${q.replace('&set=', '-')}`);
     }
   }

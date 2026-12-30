@@ -419,6 +419,14 @@ test('Level 4: the owner\'s four exercises, sentences and bonus words', () => {
   const q = new URLSearchParams('level=4&set=sample'); assert.equal(readTypingParams(q, {}, true).set, 'sample'); assert.equal(readTypingParams(q, {}, false).set, null);
   assert(!/sample|Test/.test(exercisesPage({level: 4, mode: 'native'})));
 });
+test('English: every word, sentence and line of a short text has its own; it never reaches the session', () => {
+  for (const l of [...ALL, ...LESSONS[4]]) { const lines = l.english.split('\n'); assert.equal(lines.length, l.text.split('\n').length, l.text); assert(lines.every(x => x.trim()), l.text); }
+  const english = (level, id) => buildExercise(findExercise(level, id), SETS).lessons.map(l => l.english);
+  assert.deepEqual(english(1, 'pronouns'), ['you', 'you (polite)', 'I', 'he', 'she', 'it', 'male', 'female']);
+  assert.equal(english(2, 'family')[0], 'dad'); assert.equal(english(4, 'classroom')[0], 'I understand.');
+  assert.deepEqual(joinLessons(LESSONS[4]).items.map(i => i.english), LESSONS[4].map(l => l.english));
+  assert(!/english/i.test(read('dist/typing/session.mjs'))); assert.match(practicePage({level: 4, mode: 'native'}), /aria-label="Show English"/);
+});
 test('Levels 1–3: a whole word or phrase earns 1 bonus, a single character none, ！ no points', () => {
   for (const e of EXERCISES.filter(e => e.level < 4)) for (const l of buildExercise(e, SETS).lessons) {
     const words = l.text.replace('！', ''), n = Array.from(words).length, s = createSession(l); s.append(words);

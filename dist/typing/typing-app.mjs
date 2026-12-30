@@ -11,7 +11,7 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-3';                           // written into diagnostics files
+export const BUILD = 'typing-c-4';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -84,13 +84,20 @@ function runPractice(root, options, lessons, win) {
     prompt.replaceChildren(); cells = [];
     for (const item of lesson.items) {
       const box = doc.createElement('div'); box.className = 'typing-item'; prompt.append(box);
-      let group = null, joinNext = false;
+      const english = item.english.split('\n');
+      let line = null, group = null, joinNext = false;
+      const newLine = () => {
+        const part = doc.createElement('div'), below = doc.createElement('div'); part.className = 'typing-part'; below.className = 'typing-english'; below.lang = 'en';
+        line = doc.createElement('div'); line.className = 'typing-line'; below.textContent = english[box.children.length] || '';
+        part.append(line, below); box.append(part); group = null; joinNext = false;
+      };
+      newLine();
       for (let i = item.start; i < item.start + item.length; i++) {
         const ch = text[i];
-        if (ch === '\n') { const br = doc.createElement('span'); br.className = 'typing-break'; box.append(br); group = null; joinNext = false; continue; }
+        if (ch === '\n') { newLine(); continue; }
         // Punctuation stays on the line of the character it belongs to.
         const opening = OPENING.test(ch);
-        if (!group || (!joinNext && (isHan(ch) || opening))) { group = doc.createElement('span'); group.className = 'typing-group'; box.append(group); }
+        if (!group || (!joinNext && (isHan(ch) || opening))) { group = doc.createElement('span'); group.className = 'typing-group'; line.append(group); }
         joinNext = opening;
         const cell = makeCell(ch, lesson.pinyin[i]); cell.dataset.slot = slots.indexOf(i);
         group.append(cell); cells.push(cell);
@@ -139,7 +146,7 @@ function runPractice(root, options, lessons, win) {
       cell.classList.toggle('done', right); cell.classList.toggle('wrong', ch !== undefined && !right); cell.classList.toggle('caret', n === caret);
       const show = ch ?? target; if (cell.lastChild.textContent !== show) cell.lastChild.textContent = show;
     });
-    for (const ch of typed.slice(cells.length)) { const cell = makeCell(ch); cell.classList.add('wrong', 'extra'); prompt.lastElementChild.append(cell); }
+    for (const ch of typed.slice(cells.length)) { const cell = makeCell(ch); cell.classList.add('wrong', 'extra'); [...prompt.querySelectorAll('.typing-line')].at(-1).append(cell); }
     followPrompt(caret);
   }
   function draw() {
@@ -220,6 +227,13 @@ function runPractice(root, options, lessons, win) {
     layout(); draw();
     field.focus({preventScroll: true});
   }
+  // English under each word or sentence. The field keeps the focus, so the iPad keyboard stays open and pinyin is not lost.
+  on($('english'), 'mousedown', e => e.preventDefault());
+  on($('english'), 'click', () => {
+    const show = prompt.classList.toggle('english'), button = $('english');
+    button.setAttribute('aria-pressed', show); button.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} English`); button.firstElementChild.textContent = show ? 'Hide' : 'Show';
+    record('english', {show}); layout();
+  });
   on($('restart'), 'click', () => { if (native) field.blur(); load(); });
   on($('finish'), 'click', () => { if (session.snapshot().complete) finish(); });
   function finish() {

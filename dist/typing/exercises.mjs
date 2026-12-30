@@ -2,7 +2,7 @@
 //   sets        published Vocabulary Library sets, in this order; the same text is used once per exercise
 //   kind        characters: only the single characters of those sets · words: every item · phrases: the item is one unit
 //               sentences: the full sentences; `units` = the owner's bonus words by sentence, `mark` = final mark to add
-//   characters  a fixed list instead of sets: [character, pinyin]
+//   characters  a fixed list instead of sets: [character, pinyin, English]
 //   test        for testers: not on the cards, and only where diagnostics are allowed (never on the public website)
 //   cover, art  the picture is the saved cover of the first set (or of `cover`); `art` is the site's own picture for a set
 //               without a saved cover, the same one its Vocabulary card shows
@@ -17,7 +17,7 @@ export const EXERCISES = Object.freeze([
   {level: 1, id: 'nature', name: 'Nature', chinese: '自然', kind: 'characters', sets: ['year1-nature-i', 'year2-nature-ii', 'year3-nature-iii']},
   {level: 1, id: 'animals', name: 'Pets & Chinese Zodiac', chinese: '宠物和生肖', kind: 'characters', sets: ['year1-pets', 'year2-chinese-zodiac']},
   {level: 1, id: 'pronouns', name: 'Pronouns & Gender', chinese: '人称和性别', kind: 'characters', cover: 'year2-personal-pronouns',
-    characters: [['你', 'ni'], ['您', 'nin'], ['我', 'wo'], ['他', 'ta'], ['她', 'ta'], ['它', 'ta'], ['男', 'nan'], ['女', 'nü']]},
+    characters: [['你', 'ni', 'you'], ['您', 'nin', 'you (polite)'], ['我', 'wo', 'I'], ['他', 'ta', 'he'], ['她', 'ta', 'she'], ['它', 'ta', 'it'], ['男', 'nan', 'male'], ['女', 'nü', 'female']]},
   {level: 2, id: 'family', name: 'Family', chinese: '家庭', kind: 'words', sets: ['year2-family'], art: 'assets/vocabulary-covers/family.webp'},
   {level: 2, id: 'colours', name: 'Colours', chinese: '颜色', kind: 'words', sets: ['prep-colours-i', 'year1-colours-ii']},
   {level: 2, id: 'fruit', name: 'Fruit', chinese: '水果', kind: 'words', sets: ['year3-fruit', 'year3-fruit-ii']},
@@ -45,11 +45,12 @@ export const coverOf = (exercise, vocabulary = []) => vocabulary.find(s => s.id 
 /** {lessons, skipped, missing}: `missing` lists sets that are not published. `vocabulary` = [{id, items: [{id, chinese, pinyin}]}]. */
 export function buildExercise(exercise, vocabulary = []) {
   if (exercise.test) return {lessons: LESSONS[exercise.level], skipped: [], missing: []};
-  if (exercise.characters) return {...pick(exercise, exercise.characters.map(([c, p]) => fromCharacter(c, p, `list:${exercise.id}`))), missing: []};
+  if (exercise.characters) return {...pick(exercise, exercise.characters.map(([c, p, english]) => withEnglish(fromCharacter(c, p, `list:${exercise.id}`), english))), missing: []};
   const sets = exercise.sets.map(id => [id, vocabulary.find(s => s.id === id)]);
   const make = {characters: fromVocabularyItem, words: fromWord, phrases: fromPhrase, sentences: (item, id) => fromSentence(item, id, exercise)}[exercise.kind];
-  return {...pick(exercise, sets.flatMap(([id, set]) => (set?.items || []).map(item => make(item, id)))), missing: sets.filter(([, set]) => !set).map(([id]) => id)};
+  return {...pick(exercise, sets.flatMap(([id, set]) => (set?.items || []).map(item => withEnglish(make(item, id), item.english)))), missing: sets.filter(([, set]) => !set).map(([id]) => id)};
 }
+const withEnglish = (result, english) => result.lesson ? {...result, lesson: {...result.lesson, english: String(english || '').trim()}} : result;
 function pick({level}, results) {
   const {levels, skipped} = collect(results);
   return {lessons: levels[level], skipped};
