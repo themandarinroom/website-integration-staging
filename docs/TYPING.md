@@ -115,6 +115,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 passed; B3 pending |
 | 30 Dec 2026 | Level 5: four approved short texts, samples removed. Preview = `dist/` of `b7accc4`, expires 29 Jan 2027 | Unit 306/306; Chrome 885/885 on the preview; WebKit view 18/18 (native typing only); every file identical. B3 pending |
 | 30 Dec 2026 | Level 5 set as Chinese paragraphs (`4b6b91c`), then two more Level 3 exercises. Preview = `dist/` of `2aa9855`, expires 29 Jan 2027 | Unit 307/307; Chrome 1043/1043 on the preview (two earlier runs hit slow downloads: the test now waits 15 s instead of 6 s for words and pictures); WebKit view 18/18 (native typing only); every file identical. B3 pending |
+| 30 Dec 2026 | **Owner, on the Mac, with preview `2aa9855` live:** B21 (Level 5 paragraphs) and B22 (new Level 3 exercises) pass | All Mac checks to date pass. Not a Chromebook or iPad result; B3 pending |
 
 ## 7. Phase C content
 
