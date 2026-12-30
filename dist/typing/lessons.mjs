@@ -5,11 +5,11 @@
 //   units      approved words / phrases that earn the bonus: {start, text}; start = position in text
 //   sentences  complete sentences (without the final punctuation): never earn the bonus
 export const LEVELS = Object.freeze([
-  {id: 1, name: 'Characters', description: 'Type single characters.', sample: '日 月 山', colour: 'mint'},
-  {id: 2, name: 'Words', description: 'Type whole words.', sample: '苹果', colour: 'blue'},
-  {id: 3, name: 'Phrases', description: 'Type groups of words.', sample: '新年快乐', colour: 'yellow'},
-  {id: 4, name: 'Sentences', description: 'Type full sentences.', sample: '你好吗？', colour: 'lavender'},
-  {id: 5, name: 'Short Texts', description: 'Type several sentences.', sample: '大家好！…', colour: 'pink'}
+  {id: 1, name: 'Characters', colour: 'mint'},
+  {id: 2, name: 'Words', colour: 'blue'},
+  {id: 3, name: 'Phrases', colour: 'yellow'},
+  {id: 4, name: 'Sentences', colour: 'lavender'},
+  {id: 5, name: 'Short Texts', colour: 'pink'}
 ]);
 
 // Units and sentences are written as [position, text]. validateLesson checks every one against the text.
@@ -37,6 +37,19 @@ export const LESSONS = Object.freeze({
       [[0, '我喜欢苹果、香蕉和西瓜'], [13, '妹妹喜欢葡萄'], [21, '妈妈问'], [26, '你呢']])
   ]
 });
+
+/** A whole exercise as one text, one item per line, so everything is on the screen and typing runs on from item to item.
+ *  Line breaks are layout for the session: never typed, wrong or worth points. `items` = [{start, length}]. */
+export function joinLessons(lessons) {
+  const text = [], pinyin = [], units = [], sentences = [], items = [];
+  for (const l of lessons) {
+    if (text.length) { text.push('\n'); pinyin.push(''); }
+    const start = text.length, chars = Array.from(l.text), move = s => ({start: s.start + start, text: s.text});
+    text.push(...chars); pinyin.push(...l.pinyin); units.push(...l.units.map(move)); sentences.push(...l.sentences.map(move));
+    items.push({start, length: chars.length});
+  }
+  return {level: lessons[0].level, text: text.join(''), pinyin, units, sentences, items, unusedPinyin: 0};
+}
 
 /** Problems in one lesson (empty array = good). Any future provider should pass its lessons through this. */
 export function validateLesson(l) {

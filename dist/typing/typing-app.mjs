@@ -2,19 +2,18 @@
 import {createSession, isHan} from './session.mjs';
 import {createNativeInput} from './native-input.mjs';
 import {createWebKeyboard} from './web-keyboard.mjs';
-import {LESSONS} from './lessons.mjs';
-import {buildExercise, exercisesFor, findExercise} from './exercises.mjs';
+import {LESSONS, joinLessons} from './lessons.mjs';
+import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from './exercises.mjs';
 import {loadVocabulary} from '../public-data.mjs';
 import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
 import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, wordsPage} from './typing-view.mjs';
 
-const MIN_HANZI = 32;                                       // px; pinyin is always half
+const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-1';                           // written into diagnostics files
+export const BUILD = 'typing-c-2';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
-const ONE_LINE_MIN = 40;                                    // Levels 1–3: smaller text rather than a word split over two lines
 
 let vocabulary = null;                                      // published sets: one request per visit, again after a failure
 let diagnosticsStore = null;                                // kept while the tester moves between levels; never saved
@@ -25,9 +24,13 @@ export function mountTyping(root, params, {win = window} = {}) {
   if (!options.level) { root.innerHTML = levelsPage(options); return () => {}; }
   if (!exercisesFor(options.level).length) return runPractice(root, options, LESSONS[options.level], win);
   const exercise = findExercise(options.level, options.set);
-  if (!exercise) { root.innerHTML = exercisesPage(options); return () => {}; }
-
   let release = () => {}, left = false;
+  const leave = () => { left = true; release(); };
+  if (!exercise) {
+    root.innerHTML = exercisesPage(options);
+    (vocabulary ||= loadVocabulary()).then(sets => { if (!left) showCovers(root, sets); }, () => { vocabulary = null; });
+    return leave;
+  }
   async function open() {
     root.innerHTML = wordsPage(options);
     try {
@@ -44,7 +47,19 @@ export function mountTyping(root, params, {win = window} = {}) {
     }
   }
   open();
-  return () => { left = true; release(); };
+  return leave;
+}
+
+// Pictures are decoration: a card works without one.
+function showCovers(root, sets) {
+  for (const box of root.querySelectorAll('[data-cover]')) {
+    const exercise = EXERCISES.find(e => e.id === box.dataset.cover), src = coverOf(exercise, sets);
+    if (!src || src === exercise.art) continue;
+    const img = root.ownerDocument.createElement('img');
+    img.alt = ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+    img.addEventListener('error', () => { if (exercise.art && img.getAttribute('src') !== exercise.art) img.src = exercise.art; else img.remove(); });
+    img.src = src; box.replaceChildren(img);
+  }
 }
 
 function runPractice(root, options, lessons, win) {
@@ -54,46 +69,56 @@ function runPractice(root, options, lessons, win) {
   const on = (target, type, handler, extra = {}) => target?.addEventListener(type, handler, {signal: stop.signal, ...extra});
   const $ = id => root.querySelector(`#typing-${id}`);
   const page = root.querySelector('.typing-practice');
-  const field = $('field'), prompt = $('prompt'), status = $('status');
+  const prompt = $('prompt'), status = $('status');
   const native = options.mode === 'native';
-  const results = lessons.map(() => ({points: 0, bonus: 0})); // one slot per exercise: repeating one replaces its score
-  let index = 0, session, input, keyboard, engine = null, shown = null, note = '', cells = [];
+  const field = native ? $('field') : prompt;                // where the keyboard focus lives
+  const lesson = joinLessons(lessons), text = Array.from(lesson.text);
+  const slots = text.flatMap((ch, i) => /\s/u.test(ch) ? [] : [i]); // the characters to type, in order
+  let session, input, keyboard, engine = null, shown = null, note = '', cells = [], finished = false;
   doc.documentElement.classList.add('typing-active');
   const diagnostics = options.log ? diagnosticsStore ||= createDiagnostics({now: () => win.performance.now()}) : null;
   const record = (type, detail) => diagnostics?.record(type, detail);
 
   // ---- Model text --------------------------------------------------------------------------------------------
-  function buildPrompt(lesson) {
+  function buildPrompt() {
     prompt.replaceChildren(); cells = [];
-    let group = null, joinNext = false;
-    Array.from(lesson.text).forEach((ch, i) => {
-      if (ch === '\n') { const br = doc.createElement('span'); br.className = 'typing-break'; prompt.append(br); group = null; joinNext = false; return; }
-      // Punctuation stays on the line of the character it belongs to.
-      const opening = OPENING.test(ch);
-      if (!group || (!joinNext && (isHan(ch) || opening))) { group = doc.createElement('span'); group.className = 'typing-group'; prompt.append(group); }
-      joinNext = opening;
-      const cell = doc.createElement('span'), top = doc.createElement('span'), char = doc.createElement('span');
-      cell.className = `typing-cell${isHan(ch) ? '' : ' mark'}`; top.className = 'typing-pinyin'; char.className = 'typing-hanzi';
-      top.textContent = lesson.pinyin[i] || '\u00a0'; top.lang = 'zh-Latn-pinyin'; char.textContent = ch;
-      cell.append(top, char); group.append(cell); cells[i] = cell;
-    });
-  }
-  // Largest size that fits the space, chosen from the space only, so typing never changes sizes or positions.
-  function fitPrompt() {
-    let size = START_HANZI[options.level];
-    if (options.level <= 3 && cells.length) {
-      const oneLine = () => cells.every(c => !c || c.offsetTop === cells[0].offsetTop) && prompt.scrollHeight <= prompt.clientHeight + 1 && prompt.scrollWidth <= prompt.clientWidth + 1;
-      for (let s = size; s >= ONE_LINE_MIN; s -= 4) { prompt.style.setProperty('--hanzi', `${s}px`); if (oneLine()) return; }
+    for (const item of lesson.items) {
+      const box = doc.createElement('div'); box.className = 'typing-item'; prompt.append(box);
+      let group = null, joinNext = false;
+      for (let i = item.start; i < item.start + item.length; i++) {
+        const ch = text[i];
+        if (ch === '\n') { const br = doc.createElement('span'); br.className = 'typing-break'; box.append(br); group = null; joinNext = false; continue; }
+        // Punctuation stays on the line of the character it belongs to.
+        const opening = OPENING.test(ch);
+        if (!group || (!joinNext && (isHan(ch) || opening))) { group = doc.createElement('span'); group.className = 'typing-group'; box.append(group); }
+        joinNext = opening;
+        const cell = makeCell(ch, lesson.pinyin[i]); cell.dataset.slot = slots.indexOf(i);
+        group.append(cell); cells.push(cell);
+      }
     }
-    prompt.style.setProperty('--hanzi', `${size}px`);
-    while (size > MIN_HANZI && (prompt.scrollHeight > prompt.clientHeight + 1 || prompt.scrollWidth > prompt.clientWidth + 1)) { size -= 4; prompt.style.setProperty('--hanzi', `${size}px`); }
-    if (prompt.scrollHeight > prompt.clientHeight + 1) prompt.style.setProperty('--hanzi', `${Math.min(SCROLL_HANZI, START_HANZI[options.level])}px`);
   }
-  function followPrompt(next) {
-    const cell = cells[next];
+  function makeCell(ch, pinyin = '') {
+    const cell = doc.createElement('span'), top = doc.createElement('span'), char = doc.createElement('span');
+    cell.className = `typing-cell${isHan(ch) ? '' : ' mark'}`; top.className = 'typing-pinyin'; char.className = 'typing-hanzi';
+    top.textContent = pinyin || '\u00a0'; top.lang = 'zh-Latn-pinyin'; char.textContent = ch;
+    cell.append(top, char); return cell;
+  }
+  // Largest size that shows the whole exercise, chosen from the space only, so typing never changes sizes or positions.
+  function fitPrompt() {
+    const set = size => prompt.style.setProperty('--hanzi', `${size}px`), start = START_HANZI[options.level];
+    // First with one sentence per line; if that makes the text small, the sentences of a short text run on.
+    for (const compact of [false, true]) {
+      const smallest = !compact && lesson.items.some(i => text.slice(i.start, i.start + i.length).includes('\n')) ? SCROLL_HANZI : MIN_HANZI;
+      prompt.classList.toggle('compact', compact);
+      for (let size = start; size >= smallest; size -= 2) { set(size); if (prompt.scrollHeight <= prompt.clientHeight + 1 && prompt.scrollWidth <= prompt.clientWidth + 1) return; }
+    }
+    set(Math.min(SCROLL_HANZI, start));
+  }
+  function followPrompt(slot) {
+    const cell = cells[Math.min(slot, cells.length - 1)];
     if (!cell || prompt.scrollHeight <= prompt.clientHeight) return;
     const box = prompt.getBoundingClientRect(), at = cell.getBoundingClientRect();
-    // Scroll only the model text, never the page (that would fight the iPad keyboard).
+    // Scroll only the text, never the page (that would fight the iPad keyboard).
     if (at.top < box.top || at.bottom > box.bottom) prompt.scrollTop += at.top - box.top - 4;
   }
 
@@ -103,8 +128,19 @@ function runPractice(root, options, lessons, win) {
     if (!s.wrong) return note;
     if (/[a-z]/i.test(s.wrong)) return native ? 'Switch to your Chinese keyboard.' : 'Check your typing.';
     if (!isHan(s.expected) && /[!-~]/.test(s.wrong)) return 'Use Chinese punctuation.';
-    const last = s.done.length ? Array.from(lessons[index].text)[s.done[s.done.length - 1]] : '';
-    return last ? `Check your typing after “${last}”.` : 'Check your typing.';
+    return 'Delete the red part and try again.';
+  }
+  // Grey = not typed yet, black = typed correctly, red = what was typed instead. The cursor stands at the next place to type.
+  function drawText(s, caret) {
+    const typed = Array.from(s.value).filter(c => !/\s/u.test(c));
+    prompt.querySelectorAll('.extra').forEach(c => c.remove());
+    cells.forEach((cell, n) => {
+      const target = text[slots[n]], ch = typed[n], right = ch === target;
+      cell.classList.toggle('done', right); cell.classList.toggle('wrong', ch !== undefined && !right); cell.classList.toggle('caret', n === caret);
+      const show = ch ?? target; if (cell.lastChild.textContent !== show) cell.lastChild.textContent = show;
+    });
+    for (const ch of typed.slice(cells.length)) { const cell = makeCell(ch); cell.classList.add('wrong', 'extra'); prompt.lastElementChild.append(cell); }
+    followPrompt(caret);
   }
   function draw() {
     const s = session.snapshot();
@@ -113,26 +149,19 @@ function runPractice(root, options, lessons, win) {
       if (s.value !== shown.value) note = [points > 0 && `+${points} Character Point${points === 1 ? '' : 's'}`, bonus > 0 && `+${bonus} Word & Phrase Bonus`].filter(Boolean).join(' · ');
     }
     shown = s;
-    results[index] = {points: s.points, bonus: s.bonus};
-    $('points').textContent = results.reduce((n, r) => n + r.points, 0);
-    $('bonus').textContent = results.reduce((n, r) => n + r.bonus, 0);
-    const done = new Set(s.done);
-    cells.forEach((cell, i) => cell.classList.toggle('done', done.has(i)));
-    followPrompt(s.next);
-    const text = hint(s);
-    if (status.textContent !== text) status.textContent = text;
-    $('next').disabled = !s.complete;
-    if (!native) drawKeyboard(s);
+    $('points').textContent = s.points;
+    $('bonus').textContent = s.bonus;
+    const typedTo = slots[s.progress] ?? text.length;
+    $('count').textContent = `${lesson.items.filter(i => i.start + i.length <= typedTo).length} / ${lesson.items.length}`;
+    drawText(s, native ? Array.from(s.value).filter(c => !/\s/u.test(c)).length : keyboard.state().caret);
+    const message = hint(s);
+    if (status.textContent !== message) status.textContent = message;
+    $('finish').disabled = !s.complete;
+    if (!native) drawKeyboard();
   }
-  function drawKeyboard(s) {
+  function drawKeyboard() {
     const k = keyboard.state();
-    const chars = Array.from(s.value), nodes = [];
-    const caret = doc.createElement('span'); caret.className = 'typing-caret';
-    const tail = () => { if (k.buffer) { const b = doc.createElement('span'); b.className = 'typing-buffer'; b.lang = 'zh-Latn-pinyin'; b.textContent = k.reading; nodes.push(b); } nodes.push(caret); };
-    chars.forEach((ch, i) => { if (i === k.caret) tail(); const c = doc.createElement(ch === '\n' ? 'br' : 'span'); if (ch !== '\n') c.textContent = ch; c.dataset.at = i; nodes.push(c); });
-    if (k.caret >= chars.length) tail();
-    field.replaceChildren(...nodes);
-    if (field.scrollHeight > field.clientHeight) field.scrollTop = Math.max(0, caret.offsetTop - field.clientHeight + caret.offsetHeight + 8);
+    $('buffer').textContent = k.reading;
     const list = $('candidates');
     if (!engine) list.textContent = engine === false ? 'The word list could not load. Check your connection and reload the page.' : 'Loading the word list…';
     else if (!k.candidates.length) list.textContent = k.buffer ? 'No match. Check the Pinyin.' : '';
@@ -149,8 +178,8 @@ function runPractice(root, options, lessons, win) {
 
   // ---- Diagnostics (testers only; see diagnostics.mjs) ---------------------------------------------------------
   // Watches the session from outside, so scoring runs the same code with or without it.
-  function observeSession(lesson) {
-    record('exercise', {level: options.level, set: options.set, number: index + 1, keyboard: options.mode, text: lesson.text});
+  function observeSession() {
+    record('exercise', {level: options.level, set: options.set, keyboard: options.mode, text: lesson.text});
     for (const name of ['edit', 'restore']) {
       const original = session[name];
       session[name] = function (...args) {
@@ -163,13 +192,13 @@ function runPractice(root, options, lessons, win) {
     }
   }
   function wireDiagnostics() {
-    const text = () => JSON.stringify(diagnostics.report({build: BUILD, exportedAt: new Date().toISOString(), level: options.level, set: options.set, keyboard: options.mode, device: deviceInfo(win)}), null, 1);
-    const show = open => { $('log').hidden = !open; keyboard?.releaseAll(); if (open) { if (native) field.blur(); $('log-text').value = text(); } };
+    const report = () => JSON.stringify(diagnostics.report({build: BUILD, exportedAt: new Date().toISOString(), level: options.level, set: options.set, keyboard: options.mode, device: deviceInfo(win)}), null, 1);
+    const show = open => { $('log').hidden = !open; keyboard?.releaseAll(); if (open) { if (native) field.blur(); $('log-text').value = report(); } };
     on($('log-open'), 'click', () => show(true)); on($('log-close'), 'click', () => { show(false); field.focus({preventScroll: true}); });
     on($('log-clear'), 'click', () => { diagnostics.clear(); show(true); });
     on($('log-copy'), 'click', async () => { const t = $('log-text'); try { await win.navigator.clipboard.writeText(t.value); } catch { t.select(); doc.execCommand('copy'); } });
     on($('log-export'), 'click', () => {
-      const url = win.URL.createObjectURL(new win.Blob([text()], {type: 'application/json'})), a = doc.createElement('a');
+      const url = win.URL.createObjectURL(new win.Blob([report()], {type: 'application/json'})), a = doc.createElement('a');
       a.href = url; a.download = `typing-diagnostics-L${options.level}${options.set ? `-${options.set}` : ''}-${options.mode}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
       a.click(); win.setTimeout(() => win.URL.revokeObjectURL(url), 60000);
     });
@@ -180,12 +209,9 @@ function runPractice(root, options, lessons, win) {
 
   // ---- Exercises ---------------------------------------------------------------------------------------------
   function load() {
-    const lesson = lessons[index];
     session = createSession(lesson); shown = null; note = '';
-    if (diagnostics) observeSession(lesson);
-    $('count').textContent = `${index + 1} / ${lessons.length}`;
-    $('next').textContent = index === lessons.length - 1 ? 'Finish' : 'Next';
-    buildPrompt(lesson);
+    if (diagnostics) observeSession();
+    buildPrompt();
     if (native) {
       field.value = '';
       input = createNativeInput(session, {onChange: draw, log: record,
@@ -194,28 +220,24 @@ function runPractice(root, options, lessons, win) {
     layout(); draw();
     field.focus({preventScroll: true});
   }
-  on($('restart'), 'click', () => { if (native) field.blur(); results[index] = {points: 0, bonus: 0}; load(); });
-  on($('next'), 'click', () => {
-    if (!session.snapshot().complete) return;
-    if (index + 1 < lessons.length) { index++; if (native) field.blur(); load(); } else finish();
-  });
+  on($('restart'), 'click', () => { if (native) field.blur(); load(); });
+  on($('finish'), 'click', () => { if (session.snapshot().complete) finish(); });
   function finish() {
-    const sum = key => results.reduce((n, r) => n + r[key], 0);
+    const {points, bonus} = session.snapshot();
     const box = doc.createElement('div'); box.className = 'typing-finish'; box.setAttribute('role', 'status');
-    box.innerHTML = `<h2>${options.set ? 'Exercise' : 'Level'} complete!</h2><p>Character Points: <b>${sum('points')}</b></p><p>Word &amp; Phrase Bonus: <b>${sum('bonus')}</b></p><div><a class="primary" href="${typingRoute({level: options.set && options.level, mode: options.mode, log: options.log})}">${options.set ? 'Exercises' : 'Levels'}</a><button type="button">Play again</button></div>`;
+    box.innerHTML = `<h2>${options.set ? 'Exercise' : 'Level'} complete!</h2><p>Character Points: <b>${points}</b></p><p>Word &amp; Phrase Bonus: <b>${bonus}</b></p><div><a class="primary" href="${typingRoute({level: options.set && options.level, mode: options.mode, log: options.log})}">${options.set ? 'Exercises' : 'Levels'}</a><button type="button">Play again</button></div>`;
     finished = true; keyboard?.releaseAll(); if (native) field.blur();
     page.append(box);
-    box.querySelector('button').addEventListener('click', () => { box.remove(); finished = false; index = 0; results.forEach((r, i) => { results[i] = {points: 0, bonus: 0}; }); load(); });
+    box.querySelector('button').addEventListener('click', () => { box.remove(); finished = false; load(); });
     box.querySelector('a').focus();
   }
-  let finished = false;
 
   // ---- Size: follow the visible area so the iPad keyboard never covers the text or the score --------------------
   function layout() {
     const view = win.visualViewport;
     page.style.setProperty('--typing-height', `${Math.round(view ? view.height : win.innerHeight)}px`);
     page.style.setProperty('--typing-top', `${Math.round(view ? view.offsetTop : 0)}px`);
-    fitPrompt(); if (shown) followPrompt(shown.next);
+    fitPrompt(); if (shown) followPrompt(shown.progress);
     if (view) record('viewport', viewportInfo(win));
   }
   on(win, 'resize', layout);
@@ -229,7 +251,7 @@ function runPractice(root, options, lessons, win) {
     on(field, 'compositionstart', e => { seen(e); input.compositionStart(); });
     on(field, 'compositionupdate', seen);
     on(field, 'compositionend', e => { seen(e); input.compositionEnd(e.data, state()); });
-    on(field, 'beforeinput', e => { seen(e); if (!input.beforeInput(e.inputType)) e.preventDefault(); });
+    on(field, 'beforeinput', e => { seen(e); if (!input.beforeInput(e.inputType) || (!e.isComposing && /^insert(LineBreak|Paragraph)$/.test(e.inputType))) e.preventDefault(); });
     on(field, 'input', e => { seen(e); input.input({inputType: e.inputType, data: e.data, isComposing: e.isComposing}, state()); });
     for (const type of ['paste', 'drop']) on(field, type, e => { e.preventDefault(); note = 'Please type the text yourself.'; status.textContent = note; record(type); });
   }
@@ -282,11 +304,11 @@ function runPractice(root, options, lessons, win) {
       }
       if (doc.activeElement === doc.body || board.contains(doc.activeElement)) field.focus({preventScroll: true});
     });
-    on(field, 'click', e => {
-      const at = e.target.closest('[data-at]');
-      if (!at || keyboard.state().buffer) return;
-      const box = at.getBoundingClientRect();
-      keyboard.moveCaret(Number(at.dataset.at) + (e.clientX > box.left + box.width / 2 ? 1 : 0));
+    on(prompt, 'click', e => {
+      const cell = e.target.closest('[data-slot]');
+      if (!cell || keyboard.state().buffer) return;
+      const box = cell.getBoundingClientRect();
+      keyboard.moveCaret(Number(cell.dataset.slot) + (e.clientX > box.left + box.width / 2 ? 1 : 0));
     });
   }
 

@@ -6,10 +6,10 @@ import {createSession, ENTRY} from '../dist/typing/session.mjs';
 import {createNativeInput, diffEdit, reportedEdit} from '../dist/typing/native-input.mjs';
 import {parseLexicon, createCandidateEngine} from '../dist/typing/candidates.mjs';
 import {createWebKeyboard, ROWS, PUNCTUATION} from '../dist/typing/web-keyboard.mjs';
-import {LEVELS, LESSONS, validateLesson} from '../dist/typing/lessons.mjs';
+import {LEVELS, LESSONS, joinLessons, validateLesson} from '../dist/typing/lessons.mjs';
 import {createDiagnostics, diagnosticsAllowed, scoreChange, REASONS} from '../dist/typing/diagnostics.mjs';
 import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, collect} from '../dist/typing/content.mjs';
-import {EXERCISES, buildExercise, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
+import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
 import lexiconText from '../dist/typing/lexicon-data.mjs';
 import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage, exercisesPage, wordsPage} from '../dist/typing/typing-view.mjs';
 import {parseRoute} from '../dist/routing.mjs';
@@ -236,7 +236,7 @@ test('physical keys: typing, number keys, Space = first, Escape, Backspace, Ente
   b.keys('da'); b.pick('打'); assert.equal(b.session.value(), '我喜欢打');
   b.keys('lanqiu'); b.tap('Enter'); assert.deepEqual(score(b.session), [6, 2]);
   b.tap('Backspace'); assert.deepEqual([b.session.value(), ...score(b.session)], ['我喜欢打篮', 5, 1]);
-  b.tap('Enter'); assert.equal(b.session.value(), '我喜欢打篮\n');
+  b.tap('Enter'); assert.equal(b.session.value(), '我喜欢打篮');
 });
 test('choosing part of the pinyin keeps the rest: each choice is one submission', () => {
   const b = board(); b.keys('woxihuandalanqiu');
@@ -327,11 +327,11 @@ test('pages: native mode has no on-screen keyboard; both scores always shown; no
   for (const h of [native, web]) { assert.match(h, /Character Points/); assert.match(h, /Word &amp; Phrase Bonus/); assert.equal((h.match(/<h1>/g) || []).length, 1); }
   assert(!/disabled|lock/i.test(levelsPage({mode: 'native'})));
 });
-test('display rules: pinyin is half the Hanzi size; finished text changes colour only; no red, strike-through or ticks', () => {
+test('display rules: pinyin is half the Hanzi size; grey to type, black when right, red when wrong; colour only, no strike-through or ticks', () => {
   const css = read('dist/typing/typing.css');
   assert.match(css, /\.typing-hanzi\{font-size:var\(--hanzi\)/); assert.match(css, /\.typing-pinyin\{font-size:calc\(var\(--hanzi\)\/2\)\}/);
-  assert.match(css, /\.typing-cell\.done\{color:#[0-9a-f]{6}\}/);
-  assert(!/line-through|red\b|✓/.test(css.replace(/\/\*.*?\*\//gs, '')));
+  assert.match(css, /\.typing-cell\{[^}]*color:#7c8791\}/); assert.match(css, /\.typing-cell\.done\{color:#111111\}/); assert.match(css, /\.typing-cell\.wrong\{color:#c62828\}/);
+  assert(!/line-through|✓/.test(css.replace(/\/\*.*?\*\//gs, '')));
 });
 test('app wiring: loaded on demand, cleaned up on leaving, not re-rendered when site data arrives', () => {
   const app = read('dist/app.mjs');
@@ -415,6 +415,30 @@ test('Levels 1–3: addresses and pages', () => {
   for (const level of [1, 2, 3]) assert.equal((exercisesPage({level, mode: 'native'}).match(/&set=/g) || []).length, exercisesFor(level).length);
   assert.match(practicePage({level: 1, set: 'animals', mode: 'native'}), /Pets &amp; Chinese Zodiac/);
   assert(!/typing-retry/.test(wordsPage({level: 1, set: 'nature', mode: 'native'}))); assert.match(wordsPage({level: 1, set: 'nature', mode: 'native'}, true), /typing-retry/);
+});
+test('a whole exercise is one text: same points and bonus, positions kept, nothing to press between items', () => {
+  for (const list of [...EXERCISES.map(e => buildExercise(e, SETS).lessons), LESSONS[4], LESSONS[5]]) {
+    const all = joinLessons(list), s = createSession(all); assert.deepEqual(validateLesson(all), []); assert.equal(all.items.length, list.length);
+    let points = 0, bonus = 0;
+    for (const l of list) { // each item typed as one submission, then its mark
+      const single = createSession(l), body = l.text.replace(/[。？！]$/u, ''), mark = l.text.slice(body.length);
+      for (const part of [body, mark]) if (part) { single.append(part); s.append(part); }
+      points += single.snapshot().points; bonus += single.snapshot().bonus;
+    }
+    assert.deepEqual([s.snapshot().points, s.snapshot().bonus, s.snapshot().complete], [points, bonus, true]);
+  }
+  const family = joinLessons(buildExercise(findExercise(2, 'family'), SETS).lessons), s = createSession(family); s.append('爸爸妈妈');
+  assert.deepEqual([s.snapshot().points, s.snapshot().bonus], [4, 0]); // two words in one submission are not one unit
+});
+test('cards: level and title only; exercises show English, Chinese and the cover of the first set', () => {
+  const levels = levelsPage({mode: 'native'}); assert.match(levels, /<h2><span>Level 1<\/span> Characters<\/h2><\/a>/); assert(!/\p{Script=Han}/u.test(levels));
+  const vocabulary = SETS.map(s => ({...s, coverImage: `https://x/${s.id}`}));
+  assert.equal(coverOf(findExercise(1, 'nature'), vocabulary), 'https://x/year1-nature-i'); // I before II and III
+  assert.equal(coverOf(findExercise(3, 'festivals'), vocabulary), 'https://x/year5-chinese-new-year-iii');
+  assert.equal(coverOf(findExercise(1, 'pronouns'), [{id: 'year2-personal-pronouns', coverImage: 'https://x/p'}]), 'https://x/p');
+  assert.equal(coverOf(findExercise(2, 'family'), SETS), 'assets/vocabulary-covers/family.webp');
+  for (const e of EXERCISES) if (e.art) assert(fs.existsSync(new URL(`../dist/${e.art}`, import.meta.url)));
+  const chinese = exercisesPage({level: 2, mode: 'native'}).match(/\p{Script=Han}+/gu); assert.deepEqual(chinese, exercisesFor(2).map(e => e.chinese)); // titles, no samples
 });
 test('engines stay independent of the content source', () => {
   for (const f of ['session', 'native-input', 'web-keyboard', 'candidates']) assert(!/lessons|content|exercises/.test((read(`dist/typing/${f}.mjs`).match(/^import .*$/gm) || []).join()), f);

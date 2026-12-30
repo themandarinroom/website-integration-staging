@@ -59,7 +59,7 @@ export function createWebKeyboard({session, engine, onChange = () => {}}) {
     if (key === "'" && buffer) { if (!buffer.endsWith("'")) { buffer += "'"; refresh(); } return true; } // xi'an
     if (/^[0-9]$/.test(key)) { if (buffer && key !== '0') choose(visible()[key - 1]); return true; }
     if (key === ' ') { if (buffer) choose(visible()[0]); return true; }
-    if (key === 'Enter') { if (buffer) choose(visible()[0]); else insert('\n'); return true; }
+    if (key === 'Enter') { if (buffer) choose(visible()[0]); return true; } // no line breaks: the cursor moves on by itself
     if (buffer && (key === 'ArrowDown' || key === 'ArrowRight')) { page = Math.min(pages() - 1, page + 1); return true; }
     if (buffer && (key === 'ArrowUp' || key === 'ArrowLeft')) { page = Math.max(0, page - 1); return true; }
     if (key === 'ArrowLeft') { caret = Math.max(0, caret - 1); return true; }

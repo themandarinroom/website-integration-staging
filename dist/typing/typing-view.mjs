@@ -36,7 +36,7 @@ export function levelsPage({mode, log}) {
     ? 'Uses the Chinese keyboard on your device. On an iPad, choose Simplified Chinese – Pinyin.'
     : 'Type on your own keyboard or tap the keys on the screen. Choose a word with 1–9, or press Space for the first one.'}</p>
   <div class="typing-levels">${LEVELS.map(l =>
-    `<a class="pinyin-nav-card ${l.colour}" href="${typingRoute({level: l.id, mode, log})}"><span class="typing-sample" lang="zh-Hans">${l.sample}</span><h2>${l.id}. ${l.name}</h2><p>${l.description}</p></a>`).join('')}</div>
+    `<a class="pinyin-nav-card ${l.colour}" href="${typingRoute({level: l.id, mode, log})}"><h2><span>Level ${l.id}</span> ${l.name}</h2></a>`).join('')}</div>
   </section>`;
 }
 
@@ -44,13 +44,12 @@ const typingTrail = ({mode, log}) => `<nav class="pinyin-trail" aria-label="Brea
 
 /** The exercises of one level (Levels 1–3). */
 export function exercisesPage({level, mode, log}) {
-  const {name, description, colour} = LEVELS.find(l => l.id === level);
+  const {name, colour} = LEVELS.find(l => l.id === level);
   return `<section class="pinyin-page hanzi-page typing-home">
   ${typingTrail({mode, log})}
-  <header class="pinyin-heading"><h1>${level}. ${name}</h1>
-  <p>${description}</p></header>
+  <header class="pinyin-heading"><h1>Level ${level} ${name}</h1></header>
   <div class="typing-levels typing-exercises${exercisesFor(level).length === 4 ? ' four' : ''}">${exercisesFor(level).map(e =>
-    `<a class="pinyin-nav-card ${colour}" href="${typingRoute({level, set: e.id, mode, log})}"><span class="typing-sample" lang="zh-Hans">${e.sample}</span><h2>${html(e.name)}</h2><p lang="zh-Hans">${e.chinese}</p></a>`).join('')}</div>
+    `<a class="pinyin-nav-card ${colour}" href="${typingRoute({level, set: e.id, mode, log})}"><span class="typing-cover" data-cover="${e.id}">${e.art ? `<img src="${e.art}" alt="">` : ''}</span><h2>${html(e.name)}</h2><p lang="zh-Hans">${e.chinese}</p></a>`).join('')}</div>
   </section>`;
 }
 
@@ -70,6 +69,8 @@ function keyButton(k) {
   return `<button type="button" tabindex="-1" class="typing-key${k.size ? ` ${k.size}` : ''}${/^(Comma|Period|Semicolon|Quote|Backslash|Slash)$/.test(k.code) ? ' mark' : ''}" data-code="${k.code}"${k.shiftLabel ? ` data-label="${k.label}" data-shift-label="${k.shiftLabel}"` : ''}>${small}${main}</button>`;
 }
 
+const STATUS = '<p class="typing-status" id="typing-status" role="status" aria-live="polite"></p>';
+/** The iPad types into its text field; the page keyboard types straight into the text, so it needs no field. */
 export function practicePage({level, set = null, mode, log}) {
   const {name} = findExercise(level, set) || LEVELS.find(l => l.id === level);
   return `<section class="typing-practice" data-mode="${mode}" data-level="${level}">
@@ -80,18 +81,16 @@ export function practicePage({level, set = null, mode, log}) {
     <dl class="typing-score"><div><dt>Character Points</dt><dd id="typing-points">0</dd></div><div><dt>Word &amp; Phrase Bonus</dt><dd id="typing-bonus">0</dd></div></dl>
   </header>
   <div class="typing-stage">
-    <div class="typing-prompt" id="typing-prompt" lang="zh-Hans"></div>
+    <div class="typing-prompt" id="typing-prompt" lang="zh-Hans"${mode === 'native' ? '' : ' role="group" aria-label="Text to type" tabindex="0"'}></div>
     <div class="typing-entry">
-      ${mode === 'native'
-    ? '<textarea id="typing-field" class="typing-field" lang="zh-Hans" rows="1" aria-label="Type in Chinese" placeholder="Type in Chinese" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>'
-    : '<div id="typing-field" class="typing-field" lang="zh-Hans" role="textbox" aria-multiline="true" aria-label="Type in Chinese" tabindex="0"></div>'}
+      ${mode === 'native' ? '<textarea id="typing-field" class="typing-field" lang="zh-Hans" rows="1" aria-label="Type in Chinese" placeholder="Type in Chinese" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>' : STATUS}
       <button type="button" id="typing-restart">Restart</button>
-      <button type="button" id="typing-next" class="primary" disabled>Next</button>
+      <button type="button" id="typing-finish" class="primary" disabled>Finish</button>
     </div>
-    <p class="typing-status" id="typing-status" role="status" aria-live="polite"></p>
+    ${mode === 'native' ? STATUS : ''}
   </div>
   ${mode === 'interactive' ? `<div class="typing-keyboard" id="typing-keyboard" role="group" aria-label="Pinyin keyboard">
-    <div class="typing-candidates"><button type="button" tabindex="-1" id="typing-prev" aria-label="Previous choices">‹</button><div id="typing-candidates" lang="zh-Hans"></div><button type="button" tabindex="-1" id="typing-more" aria-label="More choices">›</button></div>
+    <div class="typing-candidates"><button type="button" tabindex="-1" id="typing-prev" aria-label="Previous choices">‹</button><span class="typing-buffer" id="typing-buffer" lang="zh-Latn-pinyin"></span><div id="typing-candidates" lang="zh-Hans"></div><button type="button" tabindex="-1" id="typing-more" aria-label="More choices">›</button></div>
     ${ROWS.map(row => `<div class="typing-row">${row.map(keyButton).join('')}</div>`).join('\n    ')}
   </div>` : ''}
   ${log ? '<div class="typing-log" id="typing-log" role="dialog" aria-label="IME Diagnostics" hidden><h2>IME Diagnostics</h2><p>For testing only. The record stays on this device until you export it. Do not type names.</p><textarea id="typing-log-text" readonly aria-label="Diagnostics record"></textarea><div><button type="button" id="typing-log-export" class="primary">Export JSON</button><button type="button" id="typing-log-copy">Copy</button><button type="button" id="typing-log-clear">Clear</button><button type="button" id="typing-log-close">Close</button></div></div>' : ''}

@@ -17,6 +17,7 @@ fs.mkdirSync(path.join(outDir, 'screenshots'), {recursive: true});
 const results = [];
 const check = (name, ok, detail = {}) => { results.push({name, ok: Boolean(ok), ...detail}); console.log(`${ok ? '✔' : '✖'} ${name}${ok ? '' : ` ${JSON.stringify(detail)}`}`); };
 const same = (name, actual, expected) => check(name, JSON.stringify(actual) === JSON.stringify(expected), {actual, expected});
+const sizes = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tmr-typing-'));
@@ -53,17 +54,17 @@ const keys = async text => { for (const c of text) await tap(c); };
 const centre = sel => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
 const mouse = (type, [x, y]) => send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1});
 const click = async sel => { const p = await centre(sel); await mouse('mousePressed', p); await mouse('mouseReleased', p); };
-const read = () => evaluate(`(()=>{const q=s=>document.querySelector(s);const f=q('#typing-field');return {
-  text:f.value??[...f.querySelectorAll('[data-at]')].map(e=>e.tagName==='BR'?'\\n':e.textContent).join(''),buffer:q('.typing-buffer')?.textContent||'',
+const read = () => evaluate(`(()=>{const q=s=>document.querySelector(s);const f=q('#typing-field');const shown=[...document.querySelectorAll('.typing-cell.done,.typing-cell.wrong')].map(e=>e.lastChild.textContent).join('');return {
+  text:f?f.value:shown,shown,wrong:[...document.querySelectorAll('.typing-cell.wrong')].map(e=>e.lastChild.textContent).join(''),cursor:+(q('.typing-cell.caret')?.dataset.slot??-1),count:q('#typing-count').textContent,buffer:q('.typing-buffer')?.textContent||'',
   points:+q('#typing-points').textContent,bonus:+q('#typing-bonus').textContent,done:document.querySelectorAll('.typing-cell.done').length,
-  next:!q('#typing-next').disabled,status:q('#typing-status').textContent,active:[...document.querySelectorAll('.typing-key.active')].map(k=>k.dataset.code),
+  next:!q('#typing-finish').disabled,status:q('#typing-status').textContent,active:[...document.querySelectorAll('.typing-key.active')].map(k=>k.dataset.code),
   choices:[...document.querySelectorAll('[data-choice]')].map(b=>b.lastChild.textContent)}})()`);
 const pick = async text => { for (let i = 0; i < 15; i++) { const at = (await read()).choices.indexOf(text); if (at >= 0) return tap(String(at + 1)); await click('#typing-more'); } throw new Error(`no choice ${text}`); };
 const geometry = () => evaluate(`[...document.querySelectorAll('.typing-cell,.typing-hanzi,.typing-pinyin')].map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(n=>Math.round(n*100)/100)})`);
 const layout = () => evaluate(`(()=>{const box=s=>document.querySelector(s)?.getBoundingClientRect();const out=s=>{const r=box(s);return !r||(r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>0)};
   const c=document.querySelector('.typing-cell:not(.mark)');const px=s=>parseFloat(getComputedStyle(c.querySelector(s)).fontSize);
   const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};const p=document.querySelector('#typing-prompt');
-  return {visible:['.typing-bar','#typing-points','#typing-bonus','#typing-prompt','#typing-field','#typing-next','#typing-restart','.typing-keyboard'].filter(s=>!out(s)),
+  return {visible:['.typing-bar','#typing-points','#typing-bonus','#typing-prompt','#typing-field','#typing-finish','#typing-restart','.typing-keyboard'].filter(s=>!out(s)),
    overflow:document.documentElement.scrollWidth-innerWidth,hanzi:px('.typing-hanzi'),pinyin:px('.typing-pinyin'),
    off:Math.max(...[...document.querySelectorAll('.typing-cell:not(.mark)')].map(e=>Math.abs(mid(e.children[0])-mid(e.children[1])))),
    prompt:p.clientHeight,scrolls:p.scrollHeight>p.clientHeight+1,keyboardShare:document.querySelector('.typing-keyboard')?Math.round(box('.typing-keyboard').height/innerHeight*100):0,
@@ -84,9 +85,9 @@ try {
   await shot('chromebook-1366-typing');
   await tap(' '); s = await read(); same('Space confirms the first choice: 我喜欢 = 3 + 1', [s.text, s.points, s.bonus, s.done], ['我喜欢', 3, 1, 3]);
   same('finished text changes colour only (positions and sizes identical)', await geometry(), before);
-  check('pinyin and Hanzi grey together', await evaluate(`(()=>{const c=document.querySelector('.typing-cell.done');const [a,b]=[...c.children].map(e=>getComputedStyle(e).color);return a===b&&a!==getComputedStyle(document.querySelector('.typing-cell:not(.done)')).color})()`));
+  check('pinyin and Hanzi change colour together', await evaluate(`(()=>{const c=document.querySelector('.typing-cell.done');const [a,b]=[...c.children].map(e=>getComputedStyle(e).color);return a===b&&a!==getComputedStyle(document.querySelector('.typing-cell:not(.done)')).color})()`));
   await keys('dalanqiu'); check('answer pinyin gives choices', (await read()).choices.includes('打篮球')); await pick('打篮球');
-  await tap('.'); s = await read(); same('我喜欢 / 打篮球 / 。 = 6 + 2, complete', [s.text, s.points, s.bonus, s.next, s.status], ['我喜欢打篮球。', 6, 2, true, 'Well done!']);
+  await tap('.'); s = await read(); same('我喜欢 / 打篮球 / 。 = 6 + 2; the cursor is at the next sentence', [s.text, s.points, s.bonus, s.next, s.cursor, s.count], ['我喜欢打篮球。', 6, 2, false, 7, '1 / 3']);
   await tap('Backspace'); await tap('Backspace'); s = await read(); same('Backspace takes back the points and the bonus', [s.points, s.bonus, s.done, s.next], [5, 1, 5, false]);
   await click('#typing-restart'); s = await read(); same('Restart clears the exercise', [s.text, s.points, s.bonus], ['', 0, 0]);
   await tap('d'); s = await read(); same('physical keys still work after a click on Restart', s.buffer, 'd');
@@ -111,18 +112,22 @@ try {
   await click('[data-code=KeyO]'); same('screen keys type the same pinyin once each', (await read()).buffer, 'wo');
   await click('[data-choice="0"]'); await keys('xihuan'); await tap('1'); s = await read(); same('click a choice, then type and press 1', [s.text, s.points, s.bonus], ['我喜欢', 3, 1]);
   await click('[data-code=ShiftLeft]'); await click('[data-code=Digit1]'); same('screen Shift + 1 gives ！', (await read()).text, '我喜欢！');
-  await tap('Backspace'); await tap('Enter'); same('Enter without pinyin adds a line break', (await read()).text, '我喜欢\n');
+  await tap('Backspace'); await tap('Enter'); s = await read(); same('Enter without pinyin does nothing', [s.text, s.cursor], ['我喜欢', 3]);
   const allowed = await evaluate(`['r','l'].map(key=>{const e=new KeyboardEvent('keydown',{key,code:'Key'+key.toUpperCase(),ctrlKey:true,bubbles:true,cancelable:true});document.dispatchEvent(e);return e.defaultPrevented})`);
   same('Ctrl shortcuts are left to the browser', [allowed, (await read()).buffer], [[false, false], '']);
   await click('#typing-restart'); await keys('wo'); await pick('我'); await keys('xihuan'); await tap(' '); await keys('da'); await pick('大'); s = await read();
-  same('a wrong character: no points, no deduction, neutral message', [s.points, s.bonus, s.done, s.status], [3, 1, 3, 'Check your typing after “欢”.']);
-  // next exercise, totals and finish
-  await tap('Backspace'); await keys('da'); await pick('打'); await keys('lanqiu'); await tap(' '); await tap('.'); await click('#typing-next');
-  s = await read(); same('Next keeps the total', [s.text, s.points, s.bonus], ['', 6, 2]);
+  same('a wrong character: shown in red, no points, no deduction', [s.points, s.bonus, s.done, s.wrong, s.cursor, s.status], [3, 1, 3, '大', 4, 'Delete the red part and try again.']);
+  await shot('wrong-character');
+  same('colours: grey, black, red', await evaluate(`['.typing-cell:not(.done):not(.wrong)','.typing-cell.done','.typing-cell.wrong'].map(q=>getComputedStyle(document.querySelector(q)).color)`), ['rgb(124, 135, 145)', 'rgb(17, 17, 17)', 'rgb(198, 40, 40)']);
+  // on to the next sentences without pressing anything, then finish
+  await tap('Backspace'); s = await read(); same('Backspace brings the grey text back', [s.wrong, s.cursor], ['', 3]); await keys('da'); await pick('打'); await keys('lanqiu'); await tap(' '); await tap('.');
+  for (const [py, zh, mark] of [['nijisuile', '你几岁了', '?'], ['nihao', '你好', ','], ['xiexie', '谢谢', '!']]) { await keys(py); await pick(zh); if (mark === ',') await tap(','); else await down(mark, {modifiers: 8}), await release(mark); }
+  s = await read(); same('all sentences done: Finish opens', [s.next, s.points, s.status, s.count], [true, 14, 'Well done!', '3 / 3']);
+  await evaluate(`document.querySelector('[data-slot="1"]').click()`); same('clicking a character moves the cursor there', (await read()).cursor, 1);
 
   // Finishing an exercise, then playing again
   await open('#/hanzi/practice/typing?level=2&keyboard=interactive'); await click('.typing-exercises a'); for (let i = 0; i < 60 && !await evaluate(`!!document.querySelector('.typing-practice')&&!/Loading/.test(document.querySelector('#typing-candidates').textContent)`); i++) await sleep(100);
-  for (const [py, zh] of [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']]) { await keys(py); await pick(zh); await click('#typing-next'); }
+  for (const [py, zh] of [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']]) { await keys(py); await pick(zh); } await click('#typing-finish');
   same('Level 2 Family finished: 13 points, 6 bonus', await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`), [13, 6]); await shot('level-complete');
   await tap('a'); await click('.typing-finish button'); s = await read(); same('Play again starts from zero', [s.points, s.bonus, s.buffer, s.text], [0, 0, '', '']);
   }
@@ -135,10 +140,10 @@ try {
   await evaluate(`document.querySelector('#typing-field').focus()`);
   const mid = await compose('woxihuan', '我喜欢'); same('IME: nothing judged during composition', [mid.points, mid.bonus, mid.done, mid.status], [0, 0, 0, '']);
   s = await read(); same('IME: 我喜欢 confirmed once = 3 + 1', [s.text, s.points, s.bonus], ['我喜欢', 3, 1]);
-  await compose('dalanqiu', '打篮球'); await send('Input.insertText', {text: '.'}); s = await read(); same('IME: English full stop is not accepted', [s.points, s.bonus, s.next, s.status], [6, 2, false, 'Use Chinese punctuation.']);
-  await tap('Backspace'); await send('Input.insertText', {text: '。'}); s = await read(); same('IME: Chinese full stop completes it', [s.points, s.bonus, s.next], [6, 2, true]);
+  await compose('dalanqiu', '打篮球'); await send('Input.insertText', {text: '.'}); s = await read(); same('IME: English full stop is not accepted and is red', [s.points, s.bonus, s.wrong, s.status], [6, 2, '.', 'Use Chinese punctuation.']);
+  await tap('Backspace'); await send('Input.insertText', {text: '。'}); s = await read(); same('IME: Chinese full stop completes the sentence', [s.points, s.bonus, s.count, s.cursor], [6, 2, '1 / 3', 7]);
   await evaluate(`document.querySelector('#typing-field').setSelectionRange(1,3)`); await tap('Backspace'); s = await read(); same('IME: deleting in the middle takes back what no longer matches', [s.text, s.points, s.bonus], ['我打篮球。', 1, 0]);
-  await compose('xihuan', '喜欢'); s = await read(); same('IME: retyping in the middle: 我喜欢 is broken, 喜欢 and 打篮球 count', [s.text, s.points, s.bonus, s.next], ['我喜欢打篮球。', 6, 2, true]);
+  await compose('xihuan', '喜欢'); s = await read(); same('IME: retyping in the middle: 我喜欢 is broken, 喜欢 and 打篮球 count', [s.text, s.points, s.bonus, s.wrong], ['我喜欢打篮球。', 6, 2, '']);
   await click('#typing-restart'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuandalanqiu', '我喜欢打篮球'); s = await read(); same('IME: whole sentence at once = 6 + 0', [s.points, s.bonus], [6, 0]);
   await click('#typing-restart');
   const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
@@ -176,16 +181,18 @@ try {
   const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6]};
   await size(810, 640, true);
   for (const [q, expected] of Object.entries(EXPECTED)) {
-    await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0, n = 0; const bad = [];
-    for (; n < 40 && !await evaluate(`!!document.querySelector('.typing-finish')`); n++) {
-      const text = await evaluate(`[...document.querySelectorAll('.typing-hanzi')].map(e=>e.textContent).join('')`), words = text.replace('！', ''), count = [...words].length;
-      const l = await layout(), rows = await evaluate(`new Set([...document.querySelectorAll('.typing-cell')].map(e=>e.offsetTop)).size`);
-      if (l.visible.length || l.scrolls || rows !== 1 || l.off >= .6) bad.push([text, rows, l]);
-      await evaluate(`document.querySelector('#typing-field').focus()`); await compose('a', words); if (words !== text) await send('Input.insertText', {text: '！'});
-      points += count; bonus += count > 1; await click('#typing-next');
+    await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0; const bad = [], before = await geometry();
+    const items = await evaluate(`[...document.querySelectorAll('.typing-item')].map(e=>[...e.querySelectorAll('.typing-hanzi')].map(c=>c.textContent).join(''))`), n = items.length; let slot = 0;
+    const l = await layout(); if (l.visible.length || l.scrolls || l.off >= .6) bad.push(l);
+    await evaluate(`document.querySelector('#typing-field').focus()`);
+    for (const text of items) {
+      const words = text.replace('！', ''), count = [...words].length; slot += [...text].length;
+      await compose('a', words); if (words !== text) await send('Input.insertText', {text: '！'});
+      points += count; bonus += count > 1; const now = await read(); if (now.wrong || now.done !== slot || (text !== items.at(-1) && now.cursor !== slot)) bad.push([text, now]);
     }
+    if (JSON.stringify(await geometry()) !== JSON.stringify(before)) bad.push('text moved'); await shot(`done-L${q.replace('&set=', '-')}`); await click('#typing-finish');
     const total = await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`);
-    same(`L${q}: ${n} items completed, totals right, one line each`, [total, n, bad], [expected?.slice(0, 2) ?? [points, bonus], expected?.[2] ?? n, []]);
+    same(`L${q}: ${n} items on one screen, cursor moves on, totals right`, [total, n, bad], [expected?.slice(0, 2) ?? [points, bonus], expected?.[2] ?? n, []]);
   }
   // The word list cannot be reached: a message and Try again, not an empty page
   await send('Network.enable'); await send('Network.setBlockedURLs', {urls: ['*firestore.googleapis.com*']}); const quiet = problems.length;
@@ -204,16 +211,17 @@ try {
     if (!runs(/ipad|phone/.test(name) ? (/open|phone/.test(name) ? 'ipad-keyboard' : 'ipad') : /window|desktop/.test(name) ? 'chromebook-window' : 'chromebook')) continue;
     await size(w, h, /ipad|phone/.test(name));
     await open(`#/hanzi/practice/typing?keyboard=${mode}`);
-    const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
-    same(`${name}: level page`, home, {over: 0, cards: 5, widths: 1}); await shot(`${name}-levels`);
+    const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,hanzi:/\\p{Script=Han}/u.test(document.querySelector('.typing-levels').textContent),cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
+    same(`${name}: level page`, home, {over: 0, hanzi: false, cards: 5, widths: 1}); await shot(`${name}-levels`);
     for (const [level, count] of [[1, 4], [2, 6], [3, 1]]) {
       await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`);
-      same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); await shot(`${name}-L${level}-exercises`);
+      same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); for (let i = 0; i < 60 && await evaluate(`[...document.querySelectorAll('.typing-cover')].some(c=>!c.querySelector('img')?.naturalWidth)`); i++) await sleep(100);
+      check(`${name}: L${level} covers shown`, await evaluate(`[...document.querySelectorAll('.typing-cover img')].filter(i=>i.naturalWidth).length===${count}`)); await evaluate(`Promise.all([...document.querySelectorAll('.typing-cover img')].map(i=>i.decode())).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`); await shot(`${name}-L${level}-exercises`);
     }
-    for (const level of [1, 2, 3, 4, 5]) {
-      await open(`#/hanzi/practice/typing?level=${level}${['', '&set=animals', '&set=australia', '&set=festivals'][level] || ''}&keyboard=${mode}`); const l = await layout();
-      check(`${name} L${level}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 32 && l.header === 'none' && l.scoreLines <= 2 && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
-      if (level > 1) await shot(`${name}-L${level}`);
+    for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4', '5']) {
+      await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
+      check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      sizes.push(`${name} ${q}: ${l.hanzi}px${l.scrolls ? ' scrolls' : ''}`); await shot(`${name}-L${q.replace('&set=', '-')}`);
     }
   }
   // 4. Leaving the page: listeners and full-window layout are gone; the site is back
@@ -226,6 +234,6 @@ try {
   same('no console errors', problems, []);
 } catch (error) { check('script completed', false, {error: String(error.stack || error)}); }
 const failed = results.filter(r => !r.ok).length;
-fs.writeFileSync(path.join(outDir, `results-${part}.json`), JSON.stringify({browser: up?.Browser, base, date: new Date().toISOString(), kind: 'emulated viewports, headless Chrome; not physical devices', passed: results.length - failed, failed, results}, null, 1));
+fs.writeFileSync(path.join(outDir, `results-${part}.json`), JSON.stringify({browser: up?.Browser, base, date: new Date().toISOString(), kind: 'emulated viewports, headless Chrome; not physical devices', passed: results.length - failed, failed, sizes, results}, null, 1));
 console.log(`${part}: ${results.length - failed}/${results.length} passed (${up?.Browser})`);
 ws.close(); proc.kill(); process.exitCode = failed ? 1 : 0;
