@@ -253,6 +253,19 @@ try {
       check(`${name} L${q}: Show English puts it under every word, everything visible`, hidden && under && !en.visible.length && en.overflow <= 0 && en.scoreLines <= 2, {hidden, under, en}); await shot(`${name}-L${q.replace('&set=', '-')}-english`);
       await click('#typing-english'); const back = await layout(); check(`${name} L${q}: Hide English restores the page`, back.hanzi === l.hanzi, {back: back.hanzi, before: l.hanzi});
       sizes.push(`${name} ${q} English: ${en.hanzi}px${en.scrolls ? ' scrolls' : ''}`);
+      if (mode === 'interactive') {
+        // The choices stand at the cursor: first, middle and last character; short and long pinyin; with and without English
+        const bad = [], n = await evaluate(`document.querySelectorAll('.typing-cell').length`), spot = () => evaluate(`(()=>{const r=e=>e.getBoundingClientRect(),b=r(document.querySelector('.typing-choices')),c=r(document.querySelector('.typing-cell.caret')),k=r(document.querySelector('.typing-keyboard'));
+          return {inside:b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=k.top,clear:b.top>=c.bottom-1||b.bottom<=c.top+1,near:Math.round(Math.min(Math.abs(b.top-c.bottom),Math.abs(c.top-b.bottom))),beside:b.left<=c.right&&b.right>=c.left,choices:document.querySelectorAll('[data-choice]').length,cell:Math.round(c.height)}})()`);
+        let typed = 0; same(`${name} L${q}: no choices on the screen before typing`, await evaluate(`document.querySelector('.typing-choices').offsetHeight`), 0);
+        for (const slot of [0, Math.floor(n / 2), n - 1]) {
+          while (typed < slot) { await tap('.'); typed++; }
+          for (const english of [false, true]) { if (english) await evaluate(`document.querySelector('#typing-english').click()`);
+            for (const py of ['wo', 'woxihuandalanqiu']) { await keys(py); const p = await spot(); if (!p.inside || !p.clear || !p.beside || !p.choices || p.near > 8 + (english ? p.cell : 0)) bad.push([slot, english, py, p]); if (slot && py === 'wo') await shot(`${name}-L${q.replace('&set=', '-')}-choices-${slot}${english ? '-english' : ''}`); await tap('Escape'); }
+            if (english) await evaluate(`document.querySelector('#typing-english').click()`); }
+        }
+        same(`${name} L${q}: choices stand at the cursor, clear of the character and the keys`, bad, []);
+      }
       sizes.push(`${name} ${q}: ${l.hanzi}px${l.scrolls ? ' scrolls' : ''}`); await shot(`${name}-L${q.replace('&set=', '-')}`);
     }
   }

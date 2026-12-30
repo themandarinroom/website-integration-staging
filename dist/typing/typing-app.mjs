@@ -12,7 +12,7 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-6';                           // written into diagnostics files
+export const BUILD = 'typing-c-7';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -137,6 +137,7 @@ function runPractice(root, options, lessons, win) {
   // ---- Drawing -----------------------------------------------------------------------------------------------
   function hint(s) {
     if (s.complete) return 'Well done!';
+    if (engine === false) return 'The word list could not load. Check your connection and reload the page.';
     if (!s.wrong) return note;
     if (/[a-z]/i.test(s.wrong)) return native ? 'Switch to your Chinese keyboard.' : 'Check your typing.';
     if (!isHan(s.expected) && /[!-~]/.test(s.wrong)) return 'Use Chinese punctuation.';
@@ -182,11 +183,26 @@ function runPractice(root, options, lessons, win) {
       const b = doc.createElement('button'), n = doc.createElement('small');
       b.type = 'button'; b.tabIndex = -1; b.dataset.choice = i; n.textContent = i + 1; b.append(n, text); return b;
     }));
+    $('choices').hidden = !k.buffer; placeChoices();
     $('prev').disabled = k.page === 0; $('more').disabled = k.page >= k.pages - 1;
     page.querySelectorAll('.typing-key').forEach(b => {
       b.classList.toggle('active', k.held.has(b.dataset.code) || (b.dataset.code === 'ShiftLeft' && k.shift));
       if (b.dataset.shiftLabel) { const label = k.shift ? b.dataset.shiftLabel : b.dataset.label; const main = b.querySelector('.typing-key-main'); if (main.textContent !== label) main.textContent = label; }
     });
+  }
+
+  // The choices stand at the cursor, like in other Chinese keyboards: just below the character to type, or above it when there
+  // is no room. They never cover that character or the keys. Only the cursor decides the place, never the expected answer.
+  function placeChoices() {
+    const box = $('choices'); if (!box || box.hidden) return;
+    const caret = keyboard.state().caret, cell = cells[Math.min(caret, cells.length - 1)], GAP = 4;
+    const outer = page.getBoundingClientRect(), at = cell.getBoundingClientRect(), english = cell.closest('.typing-part').lastChild.getBoundingClientRect();
+    const {offsetWidth: width, offsetHeight: height} = box, end = $('keyboard').getBoundingClientRect().top - GAP;
+    // Keep the English of this word readable when it is right below.
+    const below = (english.height && english.top - at.bottom < at.height / 2 ? english.bottom : at.bottom) + GAP;
+    const top = [below, at.bottom, at.top - GAP - height].find(y => y >= outer.top && y + height <= end) ?? Math.max(outer.top, end - height);
+    const left = Math.max(outer.left + 8, Math.min(caret < cells.length ? at.left : at.right, outer.right - 8 - width));
+    box.style.transform = `translate(${Math.round(left - outer.left)}px,${Math.round(top - outer.top)}px)`;
   }
 
   // ---- Diagnostics (testers only; see diagnostics.mjs) ---------------------------------------------------------
@@ -217,7 +233,7 @@ function runPractice(root, options, lessons, win) {
     });
     const key = e => record(e.type, {key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat, isComposing: e.isComposing, ...(native ? {} : {pinyin: keyboard.state().buffer, lit: [...keyboard.state().held]})});
     for (const type of ['keydown', 'keyup']) on(doc, type, key);
-    if (!native) on($('keyboard'), 'pointerdown', e => { const k = e.target.closest('[data-code],[data-choice]'); if (k) record('screen-key', k.dataset.code ? {code: k.dataset.code} : {choice: Number(k.dataset.choice) + 1, text: k.lastChild.textContent}); });
+    if (!native) for (const area of [$('keyboard'), $('choices')]) on(area, 'pointerdown', e => { const k = e.target.closest('[data-code],[data-choice]'); if (k) record('screen-key', k.dataset.code ? {code: k.dataset.code} : {choice: Number(k.dataset.choice) + 1, text: k.lastChild.textContent}); });
   }
 
   // ---- Exercises ---------------------------------------------------------------------------------------------
@@ -262,6 +278,7 @@ function runPractice(root, options, lessons, win) {
     page.style.setProperty('--typing-height', `${Math.round(view ? view.height : win.innerHeight)}px`);
     page.style.setProperty('--typing-top', `${Math.round(view ? view.offsetTop : 0)}px`);
     fitPrompt(); if (shown) followPrompt(shown.progress);
+    placeChoices();
     if (view) record('viewport', viewportInfo(win));
   }
   on(win, 'resize', layout);
@@ -302,11 +319,12 @@ function runPractice(root, options, lessons, win) {
     on(win, 'blur', () => keyboard.releaseAll());
     on(doc, 'visibilitychange', () => { if (doc.hidden) keyboard.releaseAll(); });
 
-    const board = $('keyboard');
+    const board = $('keyboard'), choices = $('choices');
+    on(prompt, 'scroll', placeChoices);
     let hold = 0, lastPointer = 0;
     const endHold = () => { win.clearTimeout(hold); hold = 0; };
     // Keep the focus where it is, so the physical keyboard keeps working after a tap or click.
-    on(board, 'mousedown', e => e.preventDefault());
+    for (const area of [board, choices]) on(area, 'mousedown', e => e.preventDefault());
     on(board, 'pointerdown', e => {
       const key = e.target.closest('.typing-key'); if (!key || e.button) return;
       const {code} = key.dataset, id = e.pointerId; lastPointer = win.performance.now();
@@ -315,8 +333,8 @@ function runPractice(root, options, lessons, win) {
       const up = event => { if (event.pointerId !== id) return; endHold(); keyboard.screenUp(code, id); win.removeEventListener('pointerup', up); win.removeEventListener('pointercancel', up); };
       on(win, 'pointerup', up); on(win, 'pointercancel', up);
     });
-    on(board, 'contextmenu', e => e.preventDefault());
-    on(board, 'click', e => {
+    for (const area of [board, choices]) on(area, 'contextmenu', e => e.preventDefault());
+    for (const area of [board, choices]) on(area, 'click', e => {
       const choice = e.target.closest('[data-choice]');
       if (choice) keyboard.choose(Number(choice.dataset.choice));
       else if (e.target.closest('#typing-prev')) keyboard.turnPage(-1);
@@ -326,7 +344,7 @@ function runPractice(root, options, lessons, win) {
         const key = e.target.closest('.typing-key');
         if (key && e.detail === 0 && win.performance.now() - lastPointer > 700) { keyboard.screenDown(key.dataset.code, 'click'); keyboard.screenUp(key.dataset.code, 'click'); }
       }
-      if (doc.activeElement === doc.body || board.contains(doc.activeElement)) field.focus({preventScroll: true});
+      if (doc.activeElement === doc.body || area.contains(doc.activeElement)) field.focus({preventScroll: true});
     });
     on(prompt, 'click', e => {
       const cell = e.target.closest('[data-slot]');

@@ -92,8 +92,11 @@ export function practicePage({level, set = null, mode, log}) {
     </div>
     ${mode === 'native' ? STATUS : ''}
   </div>
-  ${mode === 'interactive' ? `<div class="typing-keyboard" id="typing-keyboard" role="group" aria-label="Pinyin keyboard">
-    <div class="typing-candidates"><button type="button" tabindex="-1" id="typing-prev" aria-label="Previous choices">‹</button><span class="typing-buffer" id="typing-buffer" lang="zh-Latn-pinyin"></span><div id="typing-candidates" lang="zh-Hans"></div><button type="button" tabindex="-1" id="typing-more" aria-label="More choices">›</button></div>
+  ${mode === 'interactive' ? `<div class="typing-choices" id="typing-choices" role="group" aria-label="Choices" hidden>
+    <span class="typing-buffer" id="typing-buffer" lang="zh-Latn-pinyin"></span>
+    <div class="typing-candidates"><button type="button" tabindex="-1" id="typing-prev" aria-label="Previous choices">‹</button><div id="typing-candidates" lang="zh-Hans"></div><button type="button" tabindex="-1" id="typing-more" aria-label="More choices">›</button></div>
+  </div>
+  <div class="typing-keyboard" id="typing-keyboard" role="group" aria-label="Pinyin keyboard">
     ${ROWS.map(row => `<div class="typing-row">${row.map(keyButton).join('')}</div>`).join('\n    ')}
   </div>` : ''}
   ${log ? '<div class="typing-log" id="typing-log" role="dialog" aria-label="IME Diagnostics" hidden><h2>IME Diagnostics</h2><p>For testing only. The record stays on this device until you export it. Do not type names.</p><textarea id="typing-log-text" readonly aria-label="Diagnostics record"></textarea><div><button type="button" id="typing-log-export" class="primary">Export JSON</button><button type="button" id="typing-log-copy">Copy</button><button type="button" id="typing-log-clear">Clear</button><button type="button" id="typing-log-close">Close</button></div></div>' : ''}
