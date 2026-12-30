@@ -111,6 +111,8 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `ce47035` (`c84dba6` + one capital letter in the Level 5 English), expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18 on `c84dba6`; every file identical. B2 and B3 pending |
 | 30 Dec 2026 | Clock and shortest times. Preview = `dist/` of `f16ecf6`, expires 29 Jan 2027 | Unit 305/305; Chrome 567/567 on the preview; WebKit view 18/18 (typing only, not the clock); every file identical. B2 and B3 pending |
+| 30 Dec 2026 | **B2, reported by the owner on build `f16ecf6`:** Mac Safari and Mac Chrome with the macOS Pinyin keyboard, C1–C9 pass; Mac Chrome with the page keyboard, B1–B15 pass | C7 (whole sentence typed, chosen in two steps) = 6 + 0 in both browsers. B16–B19 not reported. Not a Chromebook or iPad result |
+| 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 and B3 pending |
 
 ## 7. Phase C content
 
@@ -119,6 +121,10 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 **Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and approved by the owner on 30 Dec 2026.
 
 **Clock and shortest times (owner request, 30 Dec 2026):** the clock stands at the top right of every exercise. It starts with the first key (unconfirmed pinyin included), stops at Finish and goes back to 00:00 with Restart or Play again. Finish shows Your time, Best today and Best ever, this run included; New record! needs an earlier time to beat. Times are kept in this browser's local storage (`tmr-typing-times-v1`) without names, separately for each exercise, keyboard and number of characters, so a changed word list starts new records. Diagnostics runs have their own records. Limits: records are per device and browser, shared by everyone who uses it, and gone when site data is cleared; Safari may also remove them after about 7 days without a visit.
+
+**Choices at the cursor (owner request, 30 Dec 2026):** on the page keyboard the pinyin and its choices float just below the character to type, or above it when there is no room, only while pinyin is waiting. They never cover that character or the keys. The place depends on the cursor only; the choices and their order are unchanged. With a native keyboard the system decides where its choices stand.
+
+**macOS Pinyin, one composition chosen in steps (owner's records, 30 Dec 2026):** while composing, Safari and Chrome show 我喜欢da lan qiu, but both report one submission, 我喜欢打篮球, at the end. It scores 6 + 0, the same as the iPad 9 simulator. The rule stays: only a reported submission can earn a bonus.
 
 **Levels 1–3, chosen by the owner on 30 Dec 2026** (`exercises.mjs`):
 
