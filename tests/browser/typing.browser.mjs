@@ -16,7 +16,7 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SIZES = {'chromebook-1366x768': [1366, 768, 'interactive'], 'chromebook-1366x768-browser-window': [1366, 625, 'interactive'], 'chromebook-1280x720': [1280, 720, 'interactive'], 'chromebook-1280x720-browser-window': [1280, 580, 'interactive'], desktop: [1440, 900, 'interactive'],
   'ipad-portrait': [810, 1080, 'native'], 'ipad-landscape': [1080, 810, 'native'], 'ipad-portrait-keyboard-open': [810, 640, 'native'], 'ipad-landscape-keyboard-open': [1080, 340, 'native'],
   'ipad-portrait-interactive': [810, 1010, 'interactive'], 'ipad-landscape-interactive': [1080, 740, 'interactive'], 'phone-native': [375, 667, 'native']};
-const PARTS = [...Object.keys(SIZES), 'keyboard', 'native', 'exercises'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
+const PARTS = [...Object.keys(SIZES), 'keyboard', 'native', 'mac', 'exercises'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
 if (process.argv[2] === 'list') { console.log(PARTS.join('\n')); process.exit(0); }
 if (part !== 'all' && !PARTS.includes(part)) throw new Error(`Unknown part ${part}`);
 const runs = name => part === 'all' || part === name;
@@ -209,6 +209,36 @@ try {
   await send('Input.insertText', {text: '我喜欢'}); s = await read(); const l = await layout();
   same('resizing during composition: confirmed once, all visible', [s.text, s.points, s.bonus, l.visible], ['我喜欢', 3, 1, []]);
   await size(810, 1010, true);
+  }
+
+  // Mac with its own Chinese keyboard: the field stands at the cursor, so the system opens its choices there. The iPad field stays below.
+  if (runs('mac')) {
+    const spot = () => evaluate(`(()=>{const f=document.querySelector('#typing-field'),r=f.getBoundingClientRect(),c=document.querySelector('.typing-cell.caret')||[...document.querySelectorAll('.typing-cell')].at(-1),k=c.getBoundingClientRect(),s=getComputedStyle(f);
+      return {dx:Math.round(r.left-k.left),right:Math.round(innerWidth-r.right),dy:Math.round(r.top-k.bottom),inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,covers:r.top<k.bottom-1&&r.bottom>k.top+1&&r.left<k.right&&r.right>k.left,seen:s.color!=='rgba(0, 0, 0, 0)',room:Math.round(r.width),scroll:f.scrollLeft,slot:+(document.querySelector('.typing-cell.caret')?.dataset.slot??-1),focus:document.activeElement===f}})()`);
+    for (const [w, h] of [[1440, 780], [1280, 600]]) {
+      await size(w, h);
+      for (const q of ['1&set=numbers', '2&set=countries', '3&set=classroom-routines', '4&set=how-are-you', '5&set=my-favourite-food']) for (const english of [false, true]) {
+        await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); if (english) await click('#typing-english');
+        const chars = await evaluate(`[...document.querySelectorAll('.typing-hanzi')].map(c=>c.textContent)`), bad = [];
+        for (let i = 0; i < chars.length; i++) {
+          await send('Input.imeSetComposition', {text: 'zhuang', selectionStart: 6, selectionEnd: 6}); const at = await spot();
+          if (!at.inside || at.covers || !at.seen || !at.focus || at.scroll || at.slot !== i || at.room < 90 || at.dx > 1 || (at.dx < -1 && at.right > 10) /* moved left only at the right edge; 1 px = rounding */ || Math.abs(at.dy) > 120) bad.push([i, at]);
+          if (i === Math.floor(chars.length / 2)) await shot(`mac-${w}x${h}-L${q.replace('&set=', '-')}${english ? '-english' : ''}`);
+          await send('Input.insertText', {text: chars[i]});
+        }
+        const end = await read(); same(`mac ${w}x${h} L${q}${english ? ' English' : ''}: the field stands at every character, covers none, full points`, [bad.slice(0, 3), end.wrong, end.points, end.next], [[], '', chars.filter(c => /\p{Script=Han}/u.test(c)).length, true]);
+        check(`mac ${w}x${h} L${q}${english ? ' English' : ''}: nothing scrolls, field unseen when idle`, await evaluate(`(()=>{const p=document.querySelector('#typing-prompt');return document.documentElement.scrollWidth<=innerWidth&&p.scrollHeight<=p.clientHeight+1&&getComputedStyle(document.querySelector('#typing-field')).color==='rgba(0, 0, 0, 0)'})()`));
+      }
+    }
+    await size(1440, 780); await open('#/hanzi/practice/typing?level=4&set=sample&keyboard=native');
+    await compose('woxihuan', '我喜欢'); await compose('dalanqiu', '打篮球'); s = await read(); same('mac: 6 + 2 as before', [s.text, s.points, s.bonus, s.cursor], ['我喜欢打篮球', 6, 2, 6]);
+    for (let i = 0; i < 2; i++) await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37, commands: ['moveLeft']}); await sleep(60); same('mac: arrow keys move the cursor in the text', (await read()).cursor, 4);
+    await tap('Backspace'); s = await read(); same('mac: Backspace deletes before the cursor', [s.text, s.cursor], ['我喜欢篮球', 3]);
+    await compose('da', '打'); s = await read(); same('mac: typing goes in at the cursor', [s.text, s.wrong, s.points, s.cursor], ['我喜欢打篮球', '', 6, 4]);
+    await click('[data-slot="1"] .typing-pinyin'); await sleep(60); s = await read(); check('mac: a click on a character moves the cursor there', [1, 2].includes(s.cursor) && (await spot()).focus, s);
+    await click('.typing-bar h1'); check('mac: a click elsewhere keeps the field ready', (await spot()).focus);
+    await click('#typing-restart'); s = await read(); same('mac: Restart: empty, cursor at the start, ready', [s.text, s.cursor, s.points, s.status, (await spot()).focus], ['', 0, 0, 'Type with your Chinese keyboard.', true]);
+    await size(810, 1080, true); await open('#/hanzi/practice/typing?level=4&set=sample&keyboard=native'); check('iPad: the field stays below the text', await evaluate(`!document.querySelector('.typing-practice').dataset.field&&getComputedStyle(document.querySelector('#typing-field')).position==='static'`));
   }
 
   if (runs('exercises')) {

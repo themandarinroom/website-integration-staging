@@ -12,7 +12,7 @@ import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, co
 import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
 import {createTimer, formatTime, saveTime} from '../dist/typing/timer.mjs';
 import lexiconText from '../dist/typing/lexicon-data.mjs';
-import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage, exercisesPage, wordsPage} from '../dist/typing/typing-view.mjs';
+import {fieldAtCursor, recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage, exercisesPage, wordsPage} from '../dist/typing/typing-view.mjs';
 import {parseRoute} from '../dist/routing.mjs';
 
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -318,6 +318,8 @@ test('keyboard choice: recommended by device, always changeable, kept in the add
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 5}), 'native'); // iPadOS
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (X11; CrOS x86_64) Chrome', maxTouchPoints: 10}), 'interactive');
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0}), 'interactive');
+  // The field stands at the cursor on a Mac only; iPadOS also says MacIntel, but has touch
+  assert.deepEqual([['MacIntel', 0], ['MacIntel', 5], ['iPad', 5], ['Linux x86_64', 0], ['Win32', 0]].map(([platform, maxTouchPoints]) => fieldAtCursor({platform, maxTouchPoints})), [true, false, false, false, false]);
   assert.deepEqual(readTypingParams(p('level=4&keyboard=interactive'), {userAgent: 'iPad'}), {level: 4, set: null, mode: 'interactive', log: false});
   assert.equal(readTypingParams(p('level=9&keyboard=x'), {userAgent: 'iPad'}).level, null);
   assert.equal(readTypingParams(p('level=4&log=1'), {}).log, false); // needs a place where diagnostics are allowed

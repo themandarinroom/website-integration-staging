@@ -7,12 +7,12 @@ import {EXERCISES, buildExercise, coverOf, findExercise} from './exercises.mjs';
 import {loadVocabulary} from '../public-data.mjs';
 import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
 import {createTimer, formatTime, saveTime} from './timer.mjs';
-import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, wordsPage} from './typing-view.mjs';
+import {exercisesPage, fieldAtCursor, levelsPage, practicePage, readTypingParams, typingRoute, wordsPage} from './typing-view.mjs';
 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 56};
-export const BUILD = 'typing-c-11';                           // written into diagnostics files
+export const BUILD = 'typing-c-12';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -72,9 +72,11 @@ function runPractice(root, options, lessons, win) {
   const prompt = $('prompt'), status = $('status');
   const native = options.mode === 'native', paragraph = options.level === 5;
   const field = native ? $('field') : prompt;                // where the keyboard focus lives
+  const floating = native && fieldAtCursor(win.navigator);     // Mac: the field stands at the cursor and shows only the unconfirmed pinyin
+  if (floating) { page.dataset.field = 'cursor'; field.wrap = 'off'; field.placeholder = ''; }
   const lesson = joinLessons(lessons), text = Array.from(lesson.text);
   const slots = text.flatMap((ch, i) => /\s/u.test(ch) ? [] : [i]); // the characters to type, in order
-  let session, input, keyboard, engine = null, shown = null, note = '', cells = [], finished = false;
+  let session, input, keyboard, engine = null, shown = null, note = '', cells = [], finished = false, composed = '';
   doc.documentElement.classList.add('typing-active');
   // The clock: from the first key to Finish. It never touches the session or the points.
   const timer = createTimer(() => win.performance.now()), clock = $('clock');
@@ -139,6 +141,7 @@ function runPractice(root, options, lessons, win) {
   function hint(s) {
     if (s.complete) return 'Well done!';
     if (engine === false) return 'The word list could not load. Check your connection and reload the page.';
+    if (floating && !s.value) return note || 'Type with your Chinese keyboard.';
     if (!s.wrong) return note;
     if (/[a-z]/i.test(s.wrong)) return native ? 'Switch to your Chinese keyboard.' : 'Check your typing.';
     if (!isHan(s.expected) && /[!-~]/.test(s.wrong)) return 'Use Chinese punctuation.';
@@ -156,6 +159,9 @@ function runPractice(root, options, lessons, win) {
     for (const ch of typed.slice(cells.length)) { const cell = makeCell(ch); cell.classList.add('wrong', 'extra'); [...prompt.querySelectorAll('.typing-line')].at(-1).append(cell); }
     followPrompt(caret);
   }
+  const letters = value => Array.from(value).filter(c => !/\s/u.test(c)).length;
+  // On a Mac the field itself is not seen, so the cursor in the text shows where its caret is (arrow keys, a click on a character).
+  const caretSlot = s => !native ? keyboard.state().caret : letters(floating && !input.composing ? field.value.slice(0, field.selectionStart) : s.value);
   function draw() {
     const s = session.snapshot();
     if (s.value || (!native && keyboard?.state().buffer)) timer.start();
@@ -168,11 +174,11 @@ function runPractice(root, options, lessons, win) {
     $('bonus').textContent = s.bonus;
     const typedTo = slots[s.progress] ?? text.length;
     $('count').textContent = `${lesson.items.filter(i => i.start + i.length <= typedTo).length} / ${lesson.items.length}`;
-    drawText(s, native ? Array.from(s.value).filter(c => !/\s/u.test(c)).length : keyboard.state().caret);
+    drawText(s, caretSlot(s));
     const message = hint(s);
     if (status.textContent !== message) status.textContent = message;
     $('finish').disabled = !s.complete;
-    if (!native) drawKeyboard();
+    if (!native) drawKeyboard(); else if (floating && !input.composing) placeField();
   }
   function drawKeyboard() {
     const k = keyboard.state();
@@ -195,15 +201,27 @@ function runPractice(root, options, lessons, win) {
   // The choices stand at the cursor, like in other Chinese keyboards: just below the character to type, or above it when there
   // is no room. They never cover that character or the keys. Only the cursor decides the place, never the expected answer.
   function placeChoices() {
-    const box = $('choices'); if (!box || box.hidden) return;
-    const caret = keyboard.state().caret, cell = cells[Math.min(caret, cells.length - 1)], GAP = 4;
+    const box = $('choices'); if (box && !box.hidden) placeAtCursor(box, keyboard.state().caret, $('keyboard').getBoundingClientRect().top);
+  }
+  function placeAtCursor(box, caret, bottom) {
+    const cell = cells[Math.min(caret, cells.length - 1)], GAP = 4;
     const outer = page.getBoundingClientRect(), at = cell.getBoundingClientRect(), english = cell.closest('.typing-part').lastChild.getBoundingClientRect();
-    const {offsetWidth: width, offsetHeight: height} = box, end = $('keyboard').getBoundingClientRect().top - GAP;
+    const {offsetWidth: width, offsetHeight: height} = box, end = bottom - GAP;
     // Keep the English of this word readable when it is right below.
     const below = (!paragraph && english.height && english.top - at.bottom < at.height / 2 ? english.bottom : at.bottom) + GAP;
     const top = [below, at.bottom, at.top - GAP - height].find(y => y >= outer.top && y + height <= end) ?? Math.max(outer.top, end - height);
     const left = Math.max(outer.left + 8, Math.min(caret < cells.length ? at.left : at.right, outer.right - 8 - width));
     box.style.transform = `translate(${Math.round(left - outer.left)}px,${Math.round(top - outer.top)}px)`;
+  }
+
+  // Mac: the field keeps the whole typed text, moved out of sight to the left, so that its own caret is at the left edge of the
+  // box and the box is at the cursor. The system then opens its choices there. Layout only: value, selection and events stay untouched.
+  let fieldSlot = 0; const ruler = floating ? doc.createElement('canvas').getContext('2d') : null;
+  const textWidth = value => { const s = win.getComputedStyle(field); ruler.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return ruler.measureText(value).width; };
+  function placeField(pinyin = null) {
+    if (pinyin === null) { fieldSlot = letters(field.value.slice(0, field.selectionStart)); field.style.textIndent = `${-textWidth(field.value.slice(0, field.selectionStart))}px`; }
+    field.style.width = `${Math.min(page.clientWidth - 16, Math.max(96, Math.ceil(textWidth(pinyin || '')) + 28))}px`;
+    placeAtCursor(field, fieldSlot, page.getBoundingClientRect().bottom); field.scrollLeft = 0;
   }
 
   // ---- Diagnostics (testers only; see diagnostics.mjs) ---------------------------------------------------------
@@ -279,7 +297,7 @@ function runPractice(root, options, lessons, win) {
     page.style.setProperty('--typing-height', `${Math.round(view ? view.height : win.innerHeight)}px`);
     page.style.setProperty('--typing-top', `${Math.round(view ? view.offsetTop : 0)}px`);
     fitPrompt(); if (shown) followPrompt(shown.progress);
-    placeChoices();
+    placeChoices(); if (floating && shown) placeField(input.composing ? composed : null);
     if (view) record('viewport', viewportInfo(win));
   }
   on(win, 'resize', layout);
@@ -290,12 +308,24 @@ function runPractice(root, options, lessons, win) {
   if (native) {
     const state = () => ({value: field.value, caret: field.selectionStart});
     const seen = e => record(e.type, {inputType: e.inputType, data: e.data, isComposing: e.isComposing, value: field.value, selection: [field.selectionStart, field.selectionEnd]});
-    on(field, 'compositionstart', e => { seen(e); timer.start(); input.compositionStart(); });
-    on(field, 'compositionupdate', seen);
-    on(field, 'compositionend', e => { seen(e); input.compositionEnd(e.data, state()); });
+    on(field, 'compositionstart', e => { seen(e); timer.start(); if (floating) { placeField(); page.classList.add('composing'); } input.compositionStart(); });
+    on(field, 'compositionupdate', e => { seen(e); composed = e.data || ''; if (floating) placeField(composed); });
+    on(field, 'compositionend', e => { seen(e); composed = ''; page.classList.remove('composing'); input.compositionEnd(e.data, state()); });
     on(field, 'beforeinput', e => { seen(e); if (!input.beforeInput(e.inputType) || (!e.isComposing && /^insert(LineBreak|Paragraph)$/.test(e.inputType))) e.preventDefault(); });
     on(field, 'input', e => { seen(e); input.input({inputType: e.inputType, data: e.data, isComposing: e.isComposing}, state()); });
     for (const type of ['paste', 'drop']) on(field, type, e => { e.preventDefault(); note = 'Please type the text yourself.'; status.textContent = note; record(type); });
+    if (floating) {
+      on(doc, 'selectionchange', () => { if (shown && !finished && !input.composing && doc.activeElement === field && field.value === session.value()) { drawText(shown, caretSlot(shown)); placeField(); } });
+      on(prompt, 'scroll', () => placeField(input.composing ? composed : null));
+      // A click anywhere but on a control keeps the field ready; a click on a typed character moves the cursor there.
+      on(page, 'mousedown', e => {
+        if (finished || e.target.closest('button,a,textarea')) return;
+        e.preventDefault(); if (doc.activeElement !== field) field.focus({preventScroll: true});
+        const cell = e.target.closest('[data-slot]'); if (!cell || input.composing) return;
+        const box = cell.getBoundingClientRect(), at = Math.min(field.value.length, Number(cell.dataset.slot) + (e.clientX > box.left + box.width / 2 ? 1 : 0));
+        field.setSelectionRange(at, at);
+      });
+    }
   }
 
   // ---- On-screen keyboard and physical keys --------------------------------------------------------------------

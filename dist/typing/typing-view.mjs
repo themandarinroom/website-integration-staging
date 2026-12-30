@@ -14,6 +14,9 @@ export function recommendedMode({userAgent = '', platform = '', maxTouchPoints =
   return iPad || /Android/.test(userAgent) ? 'native' : 'interactive';
 }
 
+/** On a Mac the system draws its choices beside the text field, so the field may stand at the cursor. An iPad keeps its choices on its own keyboard. */
+export const fieldAtCursor = ({platform = '', maxTouchPoints = 0} = {}) => platform === 'MacIntel' && maxTouchPoints === 0;
+
 /** The choices live in the address (no browser storage): ?level=1&set=numbers&keyboard=native */
 export function readTypingParams(params, device, allowLog = false) {
   const level = Number(params.get('level'));
