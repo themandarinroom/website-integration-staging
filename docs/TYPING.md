@@ -23,6 +23,7 @@ typing-app.mjs draws the session              candidates.mjs ◄── lexicon-d
 | `exercises.mjs` | The owner's exercises for Levels 1–4: which published sets, in which order; Level 4 bonus words |
 | `content.mjs` | Published content → lessons, or a reason for leaving it out |
 | `lessons.mjs` | Levels, sample texts for Level 5, the owner's test sentences (`level=4&set=sample`, only where diagnostics are allowed), `validateLesson` |
+| `timer.mjs` | The clock and the shortest times; the only file that may store anything |
 | `diagnostics.mjs` | IME Diagnostics for testers (§3) |
 | `typing-view.mjs`, `typing-app.mjs`, `typing.css` | HTML, behaviour, styles |
 
@@ -109,12 +110,15 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Phase C, Levels 1–3: 11 exercises. Preview = `dist/` of `5f2aa86`, expires 29 Jan 2027 | Unit 299/299; Chrome 184/184 locally and on the preview; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `ce47035` (`c84dba6` + one capital letter in the Level 5 English), expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18 on `c84dba6`; every file identical. B2 and B3 pending |
+| 30 Dec 2026 | Clock and shortest times. Preview = `dist/` of `f16ecf6`, expires 29 Jan 2027 | Unit 305/305; Chrome 567/567 on the preview; WebKit view 18/18 (typing only, not the clock); every file identical. B2 and B3 pending |
 
 ## 7. Phase C content
 
 **Level 4, approved by the owner on 30 Dec 2026:** How Are You? 5 sentences, Age 5, Asking Permission 6, Classroom Communication 6. Bonus words are written by sentence in `exercises.mjs`. A whole sentence in one submission earns no bonus. Classroom Communication is published without final marks, so typing adds 。; the database is unchanged. Known limit: the page keyboard does not offer 借一支铅笔 as one choice (借 + 一支铅笔 works and earns 1).
 
 **Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and approved by the owner on 30 Dec 2026.
+
+**Clock and shortest times (owner request, 30 Dec 2026):** the clock stands at the top right of every exercise. It starts with the first key (unconfirmed pinyin included), stops at Finish and goes back to 00:00 with Restart or Play again. Finish shows Your time, Best today and Best ever, this run included; New record! needs an earlier time to beat. Times are kept in this browser's local storage (`tmr-typing-times-v1`) without names, separately for each exercise, keyboard and number of characters, so a changed word list starts new records. Diagnostics runs have their own records. Limits: records are per device and browser, shared by everyone who uses it, and gone when site data is cleared; Safari may also remove them after about 7 days without a visit.
 
 **Levels 1–3, chosen by the owner on 30 Dec 2026** (`exercises.mjs`):
 
