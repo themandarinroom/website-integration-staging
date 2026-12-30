@@ -121,6 +121,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | **Released to Production:** Hosting `b5dd315f0d0034b8` from `02160dc` (#16) | 112/112 files identical on both domains. B3 deferred until school starts |
 | 30 Dec 2026 | Mac, native keyboard: the system's choices follow the cursor (owner request). Preview = `dist/` of `a260440`, expires 29 Jan 2027. **Not in Production** | Unit 307/307; Chrome 1272/1272 on the preview; WebKit view 18/18, and the position it reports to the system is within 10 px of the box at every character of four exercises. Real macOS Pinyin choices not seen by any test: owner checks C1–C9 and C10–C14 pending |
 | 30 Dec 2026 | **Owner, on the Mac, with preview `a260440` live:** C1–C14 pass (native keyboard, choices at the cursor) | Not a Chromebook or iPad result. Production release awaits the owner's approval |
+| 30 Dec 2026 | **Released to Production:** Hosting `179f2f6918a6db51` from `a1ac452` (#19) | 112/112 files identical on both domains. B3 still deferred |
 
 ## 7. Phase C content
 
