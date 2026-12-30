@@ -6,12 +6,13 @@ import {LESSONS, joinLessons} from './lessons.mjs';
 import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from './exercises.mjs';
 import {loadVocabulary} from '../public-data.mjs';
 import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
+import {createTimer, formatTime, saveTime} from './timer.mjs';
 import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, wordsPage} from './typing-view.mjs';
 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-5';                           // written into diagnostics files
+export const BUILD = 'typing-c-6';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -76,6 +77,10 @@ function runPractice(root, options, lessons, win) {
   const slots = text.flatMap((ch, i) => /\s/u.test(ch) ? [] : [i]); // the characters to type, in order
   let session, input, keyboard, engine = null, shown = null, note = '', cells = [], finished = false;
   doc.documentElement.classList.add('typing-active');
+  // The clock: from the first key to Finish. It never touches the session or the points.
+  const timer = createTimer(() => win.performance.now()), clock = $('clock');
+  const drawClock = () => { const time = formatTime(timer.elapsed()); if (clock.textContent !== time) clock.textContent = time; };
+  const ticking = win.setInterval(drawClock, 200); stop.signal.addEventListener('abort', () => win.clearInterval(ticking));
   const diagnostics = options.log ? diagnosticsStore ||= createDiagnostics({now: () => win.performance.now()}) : null;
   const record = (type, detail) => diagnostics?.record(type, detail);
 
@@ -151,6 +156,7 @@ function runPractice(root, options, lessons, win) {
   }
   function draw() {
     const s = session.snapshot();
+    if (s.value || (!native && keyboard?.state().buffer)) timer.start();
     if (shown) {
       const points = s.points - shown.points, bonus = s.bonus - shown.bonus;
       if (s.value !== shown.value) note = [points > 0 && `+${points} Character Point${points === 1 ? '' : 's'}`, bonus > 0 && `+${bonus} Word & Phrase Bonus`].filter(Boolean).join(' · ');
@@ -216,7 +222,7 @@ function runPractice(root, options, lessons, win) {
 
   // ---- Exercises ---------------------------------------------------------------------------------------------
   function load() {
-    session = createSession(lesson); shown = null; note = '';
+    session = createSession(lesson); shown = null; note = ''; timer.reset(); drawClock();
     if (diagnostics) observeSession();
     buildPrompt();
     if (native) {
@@ -235,11 +241,15 @@ function runPractice(root, options, lessons, win) {
     record('english', {show}); layout();
   });
   on($('restart'), 'click', () => { if (native) field.blur(); load(); });
-  on($('finish'), 'click', () => { if (session.snapshot().complete) finish(); });
+  on($('finish'), 'click', () => { if (!finished && session.snapshot().complete) finish(); });
   function finish() {
-    const {points, bonus} = session.snapshot();
+    const {points, bonus} = session.snapshot(), time = timer.stop(); drawClock();
+    // One record per exercise and keyboard. The number of characters is part of the key: when the words change, old times no longer compare.
+    const best = saveTime(win, [options.level, options.set || 'all', options.mode, slots.length, ...(options.log ? ['test'] : [])].join('/'), time);
     const box = doc.createElement('div'); box.className = 'typing-finish'; box.setAttribute('role', 'status');
-    box.innerHTML = `<h2>${options.set ? 'Exercise' : 'Level'} complete!</h2><p>Character Points: <b>${points}</b></p><p>Word &amp; Phrase Bonus: <b>${bonus}</b></p><div><a class="primary" href="${typingRoute({level: options.set && options.level, mode: options.mode, log: options.log})}">${options.set ? 'Exercises' : 'Levels'}</a><button type="button">Play again</button></div>`;
+    box.innerHTML = `<h2>${options.set ? 'Exercise' : 'Level'} complete!</h2><p>Character Points: <b>${points}</b></p><p>Word &amp; Phrase Bonus: <b>${bonus}</b></p>
+      <dl class="typing-times"><div><dt>Your time</dt><dd>${formatTime(time, true)}</dd></div><div><dt>Best today</dt><dd>${formatTime(best.today, true)}</dd></div><div><dt>Best ever</dt><dd>${formatTime(best.best, true)}</dd></div></dl>
+      ${best.record ? '<p class="typing-record">New record!</p>' : ''}${best.saved ? '' : '<p>This browser does not keep times.</p>'}<div><a class="primary" href="${typingRoute({level: options.set && options.level, mode: options.mode, log: options.log})}">${options.set ? 'Exercises' : 'Levels'}</a><button type="button">Play again</button></div>`;
     finished = true; keyboard?.releaseAll(); if (native) field.blur();
     page.append(box);
     box.querySelector('button').addEventListener('click', () => { box.remove(); finished = false; load(); });
@@ -262,7 +272,7 @@ function runPractice(root, options, lessons, win) {
   if (native) {
     const state = () => ({value: field.value, caret: field.selectionStart});
     const seen = e => record(e.type, {inputType: e.inputType, data: e.data, isComposing: e.isComposing, value: field.value, selection: [field.selectionStart, field.selectionEnd]});
-    on(field, 'compositionstart', e => { seen(e); input.compositionStart(); });
+    on(field, 'compositionstart', e => { seen(e); timer.start(); input.compositionStart(); });
     on(field, 'compositionupdate', seen);
     on(field, 'compositionend', e => { seen(e); input.compositionEnd(e.data, state()); });
     on(field, 'beforeinput', e => { seen(e); if (!input.beforeInput(e.inputType) || (!e.isComposing && /^insert(LineBreak|Paragraph)$/.test(e.inputType))) e.preventDefault(); });

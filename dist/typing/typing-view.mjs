@@ -80,6 +80,7 @@ export function practicePage({level, set = null, mode, log}) {
     <h1><b>${html(name)}</b> <span id="typing-count"></span></h1>
     ${log ? '<button type="button" id="typing-log-open">Diagnostics</button>' : ''}
     <dl class="typing-score"><div><dt>Character Points</dt><dd id="typing-points">0</dd></div><div><dt>Word &amp; Phrase Bonus</dt><dd id="typing-bonus">0</dd></div></dl>
+    <span class="typing-clock" id="typing-clock" role="timer" aria-label="Time">00:00</span>
   </header>
   <div class="typing-stage">
     <div class="typing-prompt" id="typing-prompt" lang="zh-Hans"${mode === 'native' ? '' : ' role="group" aria-label="Text to type" tabindex="0"'}></div>

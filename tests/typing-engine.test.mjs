@@ -10,6 +10,7 @@ import {LEVELS, LESSONS, joinLessons, validateLesson} from '../dist/typing/lesso
 import {createDiagnostics, diagnosticsAllowed, scoreChange, REASONS} from '../dist/typing/diagnostics.mjs';
 import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, collect} from '../dist/typing/content.mjs';
 import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
+import {createTimer, formatTime, saveTime} from '../dist/typing/timer.mjs';
 import lexiconText from '../dist/typing/lexicon-data.mjs';
 import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage, exercisesPage, wordsPage} from '../dist/typing/typing-view.mjs';
 import {parseRoute} from '../dist/routing.mjs';
@@ -342,8 +343,10 @@ test('app wiring: loaded on demand, cleaned up on leaving, not re-rendered when 
   assert.match(app, /import\('\.\/typing\/typing-app\.mjs/); assert(!/^import .*typing\//m.test(app));
   assert.match(app, /releaseTyping\(\);releaseTyping=\(\)=>\{\};/);
   assert.match(app, /if\(route\(\)\.page==='hanzi-typing'\)return;/);
-  for (const f of fs.readdirSync(new URL('../dist/typing/', import.meta.url))) if (/mjs$/.test(f) && f !== 'lexicon-data.mjs')
-    assert(!/fetch\(|XMLHttpRequest|localStorage|sessionStorage|firebase|googleapis/i.test(read(`dist/typing/${f}`)), f);
+  for (const f of fs.readdirSync(new URL('../dist/typing/', import.meta.url))) if (/mjs$/.test(f) && f !== 'lexicon-data.mjs') {
+    assert(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|cookie|firebase|googleapis/i.test(read(`dist/typing/${f}`)), f);
+    if (f !== 'timer.mjs') assert(!/localStorage/.test(read(`dist/typing/${f}`)), f); // shortest times only
+  }
 });
 
 // ---- Diagnostics ------------------------------------------------------------------------------------------------------
@@ -470,4 +473,22 @@ test('cards: level and title only; exercises show English, Chinese and the cover
 test('engines stay independent of the content source', () => {
   for (const f of ['session', 'native-input', 'web-keyboard', 'candidates']) assert(!/lessons|content|exercises/.test((read(`dist/typing/${f}.mjs`).match(/^import .*$/gm) || []).join()), f);
   for (const f of ['content', 'exercises']) assert(!/from '\.\/(session|candidates|native-input|web-keyboard)/.test(read(`dist/typing/${f}.mjs`)), f);
+});
+
+test('clock: starts once, stops once, starts again only after a reset', () => {
+  let t = 1000; const c = createTimer(() => t); assert.equal(c.stop(), 0); t = 5000; c.start(); t = 6000; c.start(); t = 9000; assert.equal(c.elapsed(), 4000);
+  c.stop(); t = 20000; assert.equal(c.stop(), 4000); c.start(); assert.equal(c.elapsed(), 4000); c.reset(); assert.equal(c.elapsed(), 0); c.start(); t = 20500; assert.equal(c.elapsed(), 500);
+  assert.deepEqual([0, 42690, 59999, 60000, 6000000].map(n => formatTime(n)), ['00:00', '00:42', '00:59', '01:00', '100:00']); assert.equal(formatTime(42690, true), '00:42.6');
+});
+test('times: best today and best ever, per exercise, kept in this browser only', () => {
+  const data = new Map(), store = {localStorage: {getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v)}}, d = (day, h = 9) => new Date(2026, 11, day, h);
+  assert.deepEqual(saveTime(store, 'a', 9000, d(30)), {today: 9000, best: 9000, record: false, saved: true});       // the first time is no record
+  assert.deepEqual(saveTime(store, 'a', 12000, d(30, 23)), {today: 9000, best: 9000, record: false, saved: true});
+  assert.deepEqual(saveTime(store, 'a', 11000, d(31, 0)), {today: 11000, best: 9000, record: false, saved: true});   // a new day
+  assert.deepEqual(saveTime(store, 'a', 8000, d(31)), {today: 8000, best: 8000, record: true, saved: true});
+  assert.equal(saveTime(store, 'a', 8000, d(31)).record, false); assert.equal(saveTime(store, 'b', 20000, d(31)).best, 20000);
+  assert.deepEqual(JSON.parse([...data.values()][0]), {a: {best: 8000, day: '2026-12-31', today: 8000}, b: {best: 20000, day: '2026-12-31', today: 20000}}); // times and a date, nothing else
+  for (const bad of ['{', '[]', 'null', '{"a":{"best":"x","day":"2026-12-31","today":null}}']) { data.set([...data.keys()][0], bad); assert.equal(saveTime(store, 'a', 7000, d(31)).best, 7000); }
+  assert.deepEqual(saveTime({get localStorage() { throw new Error('blocked'); }}, 'a', 7000, d(31)), {today: 7000, best: 7000, record: false, saved: false});
+  assert.match(practicePage({level: 1, set: 'numbers', mode: 'native'}), /id="typing-clock" role="timer"/);
 });

@@ -64,12 +64,14 @@ const geometry = () => evaluate(`[...document.querySelectorAll('.typing-cell,.ty
 const layout = () => evaluate(`(()=>{const box=s=>document.querySelector(s)?.getBoundingClientRect();const out=s=>{const r=box(s);return !r||(r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>0)};
   const c=document.querySelector('.typing-cell:not(.mark)');const px=s=>parseFloat(getComputedStyle(c.querySelector(s)).fontSize);
   const mid=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};const p=document.querySelector('#typing-prompt');
-  return {visible:['.typing-bar','#typing-points','#typing-bonus','#typing-prompt','#typing-field','#typing-finish','#typing-restart','.typing-keyboard'].filter(s=>!out(s)),
+  return {visible:['.typing-bar','#typing-points','#typing-bonus','#typing-clock','#typing-prompt','#typing-field','#typing-finish','#typing-restart','.typing-keyboard'].filter(s=>!out(s)),
    overflow:document.documentElement.scrollWidth-innerWidth,hanzi:px('.typing-hanzi'),pinyin:px('.typing-pinyin'),
    off:Math.max(...[...document.querySelectorAll('.typing-cell:not(.mark)')].map(e=>Math.abs(mid(e.children[0])-mid(e.children[1])))),
    prompt:p.clientHeight,scrolls:p.scrollHeight>p.clientHeight+1,keyboardShare:document.querySelector('.typing-keyboard')?Math.round(box('.typing-keyboard').height/innerHeight*100):0,
    minKey:Math.min(...[...document.querySelectorAll('.typing-key')].map(k=>Math.min(k.offsetWidth,k.offsetHeight)),999),
    scoreLines:Math.max(...[...document.querySelectorAll('.typing-score dt')].map(e=>Math.round(e.offsetHeight/parseFloat(getComputedStyle(e).fontSize)))),
+   corner:[...document.querySelectorAll('.typing-bar>*')].every(e=>e.id==='typing-clock'||e.getBoundingClientRect().right<=box('#typing-clock').left+1),
+   nameCut:(b=>b.scrollWidth-b.clientWidth)(document.querySelector('.typing-bar h1 b')),
    header:getComputedStyle(document.querySelector('.site-header')).display}})()`);
 
 let s;
@@ -127,9 +129,25 @@ try {
 
   // Finishing an exercise, then playing again
   await open('#/hanzi/practice/typing?level=2&keyboard=interactive'); await click('.typing-exercises a'); for (let i = 0; i < 60 && !await evaluate(`!!document.querySelector('.typing-practice')&&!/Loading/.test(document.querySelector('#typing-candidates').textContent)`); i++) await sleep(100);
-  for (const [py, zh] of [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']]) { await keys(py); await pick(zh); } await click('#typing-finish');
+  // The clock and the shortest times
+  const clock = () => evaluate(`document.querySelector('#typing-clock').textContent`), seconds = t => t.split(':').reduce((m, x) => m * 60 + +x, 0);
+  const times = () => evaluate(`[...document.querySelectorAll('.typing-times dd')].map(e=>e.textContent)`), FAMILY = [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']];
+  await sleep(1200); same('the clock waits for the first key', await clock(), '00:00'); await tap('b'); await sleep(1400); check('it runs from the first key', seconds(await clock()) >= 1);
+  await click('#typing-restart'); await sleep(400); same('Restart puts it back to zero', await clock(), '00:00');
+  for (const [py, zh] of [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']]) { await keys(py); await pick(zh); await sleep(200); } await click('#typing-finish');
   same('Level 2 Family finished: 13 points, 6 bonus', await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`), [13, 6]); await shot('level-complete');
+  const first = await times(); check('Finish shows your time, best today and best ever', first.length === 3 && first.every(t => /^\d\d:\d\d\.\d$/.test(t)) && first[0] === first[1] && first[0] === first[2] && seconds(first[0]) > 0, {first});
+  const stopped = await clock(); await sleep(1200); same('the clock stands still after Finish', [await clock(), first[0].startsWith(stopped)], [stopped, true]);
   await tap('a'); await click('.typing-finish button'); s = await read(); same('Play again starts from zero', [s.points, s.bonus, s.buffer, s.text], [0, 0, '', '']);
+  same('and the clock too', await clock(), '00:00');
+  // Yesterday: 1 s. Today: 500 s. Only today's best changes now.
+  const stored = change => evaluate(`(()=>{const k='tmr-typing-times-v1',a=JSON.parse(localStorage.getItem(k)),e=Object.values(a)[0];(${change})(e);localStorage.setItem(k,JSON.stringify(a));return Object.keys(a)})()`);
+  same('one record, without any name', await stored('e=>{e.best=1000;e.today=500000}'), ['2/family/interactive/13']);
+  for (const [py, zh] of FAMILY) { await keys(py); await pick(zh); await sleep(200); } await click('#typing-finish'); let t = await times(); same('best today is new, best ever stays', [t[0] === t[1], t[2], await evaluate(`!!document.querySelector('.typing-record')`)], [true, '00:01.0', false]);
+  await stored('e=>{e.best=400000;e.today=1000;e.day="2020-1-1"}'); await click('.typing-finish button');
+  for (const [py, zh] of FAMILY) { await keys(py); await pick(zh); await sleep(200); } await click('#typing-finish'); t = await times(); same('another day counts from new; a shorter time is a record', [t[0] === t[1], t[0] === t[2], await evaluate(`!!document.querySelector('.typing-record')`)], [true, true, true]); await shot('new-record');
+  await size(375, 667, true); await sleep(200); check('phone: the results fit', await evaluate(`[...document.querySelectorAll('.typing-finish *')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})`)); await shot('phone-new-record');
+  await size(810, 640, true); await open('#/hanzi/practice/typing?level=2&set=family&keyboard=native&log=1'); const tight = await layout(); check('iPad with Diagnostics: clock visible in the corner', !tight.visible.length && tight.corner && tight.overflow <= 0, tight); await shot('ipad-diagnostics');
   }
 
   // 2. Native keyboard: real composition events from Chrome
@@ -149,6 +167,9 @@ try {
   const pasted = await evaluate(`(()=>{const f=document.querySelector('#typing-field');f.focus();const d=new DataTransfer();d.setData('text/plain','我喜欢打篮球。');const e=new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true});f.dispatchEvent(e);return e.defaultPrevented})()`);
   s = await read(); same('paste is refused', [pasted, s.text, s.points, s.status], [true, '', 0, 'Please type the text yourself.']);
 
+  // The clock starts with unconfirmed pinyin; a click into the field alone does not start it
+  await click('#typing-restart'); await click('#typing-field'); await sleep(700); same('native: clock waits', await evaluate(`document.querySelector('#typing-clock').textContent`), '00:00');
+  await send('Input.imeSetComposition', {text: 'wo', selectionStart: 2, selectionEnd: 2}); await sleep(1300); check('native: clock runs from the first letter', await evaluate(`document.querySelector('#typing-clock').textContent!=='00:00'`)); await send('Input.insertText', {text: '我'});
   // Show English in the middle of an unconfirmed word: focus, pinyin and score stay
   await click('#typing-restart'); await evaluate(`document.querySelector('#typing-field').focus()`); await compose('woxihuan', '我喜欢'); await send('Input.imeSetComposition', {text: 'dalan', selectionStart: 5, selectionEnd: 5}); await click('#typing-english');
   s = await read(); same('Show English keeps focus, pinyin and score', [s.text, s.points, s.bonus, await evaluate('document.activeElement.id')], ['我喜欢dalan', 3, 1, 'typing-field']);
@@ -226,7 +247,7 @@ try {
     }
     for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
-      check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && l.corner && (name.startsWith('phone') || l.nameCut <= 1) && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
       const hidden = await evaluate(`[...document.querySelectorAll('.typing-english')].every(e=>!e.offsetHeight)`); await click('#typing-english');
       const en = await layout(), under = await evaluate(`(()=>{const m=r=>r.left+r.width/2;return [...document.querySelectorAll('.typing-part')].map(p=>{const [a,b]=[...p.children].map(e=>e.getBoundingClientRect()),c=getComputedStyle(p.children[1]);return !!p.children[1].textContent&&b.top>=a.bottom-1&&Math.abs(m(a)-m(b))<1&&parseFloat(c.fontSize)===parseFloat(getComputedStyle(p.querySelector('.typing-pinyin')).fontSize)&&c.color==='rgb(59, 146, 209)'}).every(Boolean)})()`);
       check(`${name} L${q}: Show English puts it under every word, everything visible`, hidden && under && !en.visible.length && en.overflow <= 0 && en.scoreLines <= 2, {hidden, under, en}); await shot(`${name}-L${q.replace('&set=', '-')}-english`);

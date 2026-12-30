@@ -89,12 +89,19 @@ textarea.typing-field::placeholder{white-space:nowrap;font-size:18px;color:#6c7f
 
 .typing-finish{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#fffffff5;font-size:19px;text-align:center}
 .typing-finish h2{font-size:30px;margin:0 0 6px}.typing-finish p{margin:0}
-.typing-finish div{display:flex;gap:10px;margin-top:14px}
+.typing-finish>div{display:flex;gap:10px;margin-top:14px}
+.typing-times{display:flex;gap:12px;margin:10px 0 0}.typing-times div{padding:8px 14px;border:1px solid var(--line);border-radius:10px}
+.typing-times dt{font-size:14px;color:var(--muted)}.typing-times dd{margin:0}
+.typing-clock,.typing-times dd{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-variant-numeric:tabular-nums}
+.typing-clock{flex:none;padding:3px 10px;border-radius:8px;background:#10231b;color:#7df0a8;font-size:22px;letter-spacing:.04em}
+.typing-times dd{font-size:26px}.typing-record{color:#1d7a46;font-weight:700}
 .typing-log{position:absolute;inset:0;z-index:2;background:#fff;padding:14px;display:flex;flex-direction:column;gap:8px}
 .typing-log[hidden]{display:none}
 .typing-log p,.typing-log h2{margin:0}.typing-log textarea{flex:1;font:13px/1.4 ui-monospace,Menlo,monospace}.typing-log div{display:flex;flex-wrap:wrap;gap:8px}
 
 @media(max-width:999px){
+  /* Two-line labels leave room for the exercise name beside the clock. */
+  .typing-score dt{white-space:normal;line-height:1.1;width:66px}.typing-score div+div dt{width:96px}
   .typing-levels{gap:10px}.typing-levels .pinyin-nav-card{padding:14px 12px}.typing-levels .pinyin-nav-card h2{font-size:17px}
   .typing-cover{height:110px}
 }
@@ -106,6 +113,9 @@ textarea.typing-field::placeholder{white-space:nowrap;font-size:18px;color:#6c7f
   .typing-keyboard{margin:0 -8px;padding-left:4px;padding-right:4px;gap:4px}.typing-row{gap:3px}.typing-key{font-size:16px;border-radius:6px;}.typing-key.mark{font-size:18px}.typing-key.wide{font-size:11px}.typing-key-small{font-size:10px;left:2px;top:2px}
 }
 /* Phone: the scores and the count matter more than the name, which stays for screen readers. */
-@media(max-width:480px){.typing-entry #typing-english span{display:none}.typing-bar h1 b{position:absolute;width:1px;height:1px;clip-path:inset(50%)}}
+@media(max-width:480px){.typing-entry #typing-english span{display:none}.typing-bar h1 b{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+  .typing-back{padding:0 9px}.typing-score{gap:8px}.typing-score dt{width:52px}.typing-score div+div dt{width:66px}.typing-score div{align-items:center;text-align:center}.typing-clock{font-size:16px;padding:3px 6px;letter-spacing:0}
+  .typing-times{gap:6px}.typing-times div{padding:6px 8px}.typing-times dd{font-size:19px}
+}
 /* Little height (iPad landscape with its keyboard open): keep text, field and score; tighten the rest. */
 @media(max-height:520px){.typing-bar{min-height:46px}.typing-keyboard{gap:3px;padding-top:4px}}
