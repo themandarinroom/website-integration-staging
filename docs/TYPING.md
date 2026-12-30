@@ -97,7 +97,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 
 - `tests/typing-engine.test.mjs`: engine, IME events, keyboard, candidates, lessons, wiring.
 - `scripts/typing-content/audit.mjs`: read-only count of published content for Phase C.
-- `tests/browser/typing.browser.mjs`: headless Chrome with real key and composition events, all levels, Chromebook and iPad sizes, diagnostics. Parts can run at the same time. Emulation is not a device test.
+- `tests/browser/typing.browser.mjs`: headless Chrome with real key and composition events, all levels, Chromebook and iPad sizes, diagnostics. One part per screen size plus keyboard, native and exercises; `list` prints them, 7 at a time take about a minute. Emulation is not a device test.
 
 ## 6. Status
 
@@ -114,10 +114,13 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | **B2, reported by the owner on build `f16ecf6`:** Mac Safari and Mac Chrome with the macOS Pinyin keyboard, C1–C9 pass; Mac Chrome with the page keyboard, B1–B15 pass | C7 (whole sentence typed, chosen in two steps) = 6 + 0 in both browsers. B16–B20 passed later the same day, with preview `442a01c` live. **B2 complete.** Not a Chromebook or iPad result |
 | 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 passed; B3 pending |
 | 30 Dec 2026 | Level 5: four approved short texts, samples removed. Preview = `dist/` of `b7accc4`, expires 29 Jan 2027 | Unit 306/306; Chrome 885/885 on the preview; WebKit view 18/18 (native typing only); every file identical. B3 pending |
+| 30 Dec 2026 | Level 5 set as Chinese paragraphs (`4b6b91c`), then two more Level 3 exercises. Preview = `dist/` of `2aa9855`, expires 29 Jan 2027 | Unit 307/307; Chrome 1043/1043 on the preview (two earlier runs hit slow downloads: the test now waits 15 s instead of 6 s for words and pictures); WebKit view 18/18 (native typing only); every file identical. B3 pending |
 
 ## 7. Phase C content
 
 **Level 5, approved by the owner on 30 Dec 2026:** About Me (30 characters), My Family (39), My Favourite Food (48), Chinese New Year (39). Text, pinyin, English and bonus words are written line by line in `exercises.mjs` (`lines`), not read from the Vocabulary Library; only the card pictures come from it. A whole line in one submission earns no bonus.
+
+**Level 5 layout (owner request, 30 Dec 2026):** each text is one Chinese paragraph: sentences run on, the first line starts two characters in, the other lines start at the left edge, no line starts with a closing mark. Because the sentences share lines, Show English gives one English paragraph below the Chinese one, same colour and size as elsewhere.
 
 **Level 4, approved by the owner on 30 Dec 2026:** How Are You? 5 sentences, Age 5, Asking Permission 6, Classroom Communication 6. Bonus words are written by sentence in `exercises.mjs`. A whole sentence in one submission earns no bonus. Classroom Communication is published without final marks, so typing adds 。; the database is unchanged. Known limit: the page keyboard does not offer 借一支铅笔 as one choice (借 + 一支铅笔 works and earns 1).
 
@@ -135,7 +138,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 |---|---|---|
 | 1 | Numbers 11 · Nature 14 · Pets & Chinese Zodiac 14 · Pronouns & Gender 8 | Only the single characters of the sets. Pronouns & Gender is a fixed list, because the set has 男生/女生, not 男/女 |
 | 2 | Family 7 · Colours 15 · Fruit 20 · Food 17 · Countries 26 · Australian States and Territories 8 | Every item of the sets. The item is the bonus unit; single characters (我, 吃, 茶…) earn no bonus |
-| 3 | Chinese New Year & Christmas 6 | Chinese New Year III + Christmas III. The phrase earns 1 bonus; ！ must be typed and earns 0. 新年快乐！ is in both sets and used once |
+| 3 | Chinese New Year & Christmas 6 · Classroom Routines 11 · Greetings & Manners 9 | Chinese New Year III + Christmas III. The phrase earns 1 bonus; ！ must be typed and earns 0. 新年快乐！ is in both sets and used once. Classroom Routines and Greetings & Manners join sets I–III and keep only the phrases the owner approved (`only`): 14 words and 4 short sentences are left out. 合上 also earns the bonus, because the page keyboard offers 合上 + 书 |
 
 The same text is used once per exercise.
 

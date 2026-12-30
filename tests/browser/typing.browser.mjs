@@ -47,7 +47,8 @@ for (const d of ['Runtime', 'Log', 'Page']) await send(`${d}.enable`);
 const size = (width, height, mobile = false) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile}), send('Emulation.setTouchEmulationEnabled', {enabled: mobile})]);
 async function open(hash) {
   await send('Page.navigate', {url: 'about:blank'}); await send('Page.navigate', {url: base + hash});
-  for (let i = 0; i < 60; i++) { await sleep(100); if (await evaluate(`!!document.querySelector('.typing-practice,.typing-home') && !/Loading/.test(document.querySelector('#typing-candidates')?.textContent||'')`)) return; }
+  const ready = /set=/.test(hash) ? '.typing-practice' : '.typing-practice,.typing-home'; // the "loading words" page is not the exercise yet
+  for (let i = 0; i < 150; i++) { await sleep(100); if (await evaluate(`!!document.querySelector('${ready}') && !/Loading/.test(document.querySelector('#typing-candidates')?.textContent||'')`)) return; }
 }
 const shot = async name => fs.writeFileSync(path.join(outDir, 'screenshots', `${name}.png`), Buffer.from((await send('Page.captureScreenshot', {format: 'png'})).data, 'base64'));
 
@@ -248,8 +249,8 @@ try {
     same(`${name}: level page`, home, {over: 0, hanzi: false, cards: 5, widths: 1}); await shot(`${name}-levels`);
     for (const [level, count] of [[1, 4], [2, 6], [3, 3], [4, 4], [5, 4]]) {
       await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`);
-      same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); for (let i = 0; i < 60 && await evaluate(`[...document.querySelectorAll('.typing-cover')].some(c=>!c.querySelector('img')?.naturalWidth)`); i++) await sleep(100);
-      check(`${name}: L${level} covers shown`, await evaluate(`[...document.querySelectorAll('.typing-cover img')].filter(i=>i.naturalWidth).length===${count}`)); await evaluate(`Promise.all([...document.querySelectorAll('.typing-cover img')].map(i=>i.decode())).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`); await shot(`${name}-L${level}-exercises`);
+      same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); for (let i = 0; i < 150 && await evaluate(`[...document.querySelectorAll('.typing-cover')].some(c=>!c.querySelector('img')?.naturalWidth)`); i++) await sleep(100);
+      const covers = await evaluate(`[...document.querySelectorAll('.typing-cover')].map(c=>{const i=c.querySelector('img');return i?(i.naturalWidth?'shown':i.complete?'failed':'loading'):'none'})`); check(`${name}: L${level} covers shown`, covers.length === count && covers.every(c => c === 'shown'), {covers}); await evaluate(`Promise.all([...document.querySelectorAll('.typing-cover img')].map(i=>i.decode())).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`); await shot(`${name}-L${level}-exercises`);
     }
     for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '3&set=classroom-routines', '3&set=greetings-manners', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5&set=about-me', '5&set=my-family', '5&set=my-favourite-food', '5&set=chinese-new-year']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
