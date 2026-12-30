@@ -11,7 +11,7 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-2';                           // written into diagnostics files
+export const BUILD = 'typing-c-3';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -106,9 +106,9 @@ function runPractice(root, options, lessons, win) {
   // Largest size that shows the whole exercise, chosen from the space only, so typing never changes sizes or positions.
   function fitPrompt() {
     const set = size => prompt.style.setProperty('--hanzi', `${size}px`), start = START_HANZI[options.level];
-    // First with one sentence per line; if that makes the text small, the sentences of a short text run on.
+    // First with one sentence per line; if that makes the text small, the sentences run on.
     for (const compact of [false, true]) {
-      const smallest = !compact && lesson.items.some(i => text.slice(i.start, i.start + i.length).includes('\n')) ? SCROLL_HANZI : MIN_HANZI;
+      const smallest = !compact && options.level >= 4 ? SCROLL_HANZI : MIN_HANZI;
       prompt.classList.toggle('compact', compact);
       for (let size = start; size >= smallest; size -= 2) { set(size); if (prompt.scrollHeight <= prompt.clientHeight + 1 && prompt.scrollWidth <= prompt.clientWidth + 1) return; }
     }

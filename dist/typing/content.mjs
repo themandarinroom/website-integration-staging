@@ -46,6 +46,14 @@ export function fromPhrase(item, setId) {
   return build(3, text, pinyin, source, [[0, text.replace(SENTENCE_END, '')]]);
 }
 
+/** A full sentence → Level 4, with the bonus words a person chose for it. `mark` closes a sentence published without a final
+ *  mark, for typing only. Items that are not sentences come back as words and are left out by Level 4. */
+export function fromSentence(item, setId, {mark = '', units = {}} = {}) {
+  let [text, pinyin, source] = read(item, setId);
+  if (!SENTENCE_END.test(text)) { if (!mark) return fromWord(item, setId); text += mark; }
+  return build(4, text, pinyin, source, (units[text] || []).map(word => [text.indexOf(word), word]));
+}
+
 /** One character from a fixed list → Level 1. */
 export const fromCharacter = (character, pinyin, source) => build(1, character, pinyin, source);
 

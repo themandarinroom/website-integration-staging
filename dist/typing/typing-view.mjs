@@ -18,7 +18,8 @@ export function recommendedMode({userAgent = '', platform = '', maxTouchPoints =
 export function readTypingParams(params, device, allowLog = false) {
   const level = Number(params.get('level'));
   const keyboard = params.get('keyboard');
-  return {level: LEVELS.some(l => l.id === level) ? level : null, set: findExercise(level, params.get('set'))?.id ?? null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: allowLog && params.get('log') === '1'};
+  const exercise = findExercise(level, params.get('set'));
+  return {level: LEVELS.some(l => l.id === level) ? level : null, set: exercise && (allowLog || !exercise.test) ? exercise.id : null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: allowLog && params.get('log') === '1'};
 }
 export function typingRoute({level = null, set = null, mode = null, log = false} = {}) {
   const query = [level && `level=${level}`, set && `set=${set}`, mode && `keyboard=${mode}`, log && 'log=1'].filter(Boolean).join('&');
@@ -42,7 +43,7 @@ export function levelsPage({mode, log}) {
 
 const typingTrail = ({mode, log}) => `<nav class="pinyin-trail" aria-label="Breadcrumb"><a href="#/hanzi">Hanzi</a><span class="pinyin-trail-sep" aria-hidden="true">/</span><a href="#/hanzi/practice">Practice</a><span class="pinyin-trail-sep" aria-hidden="true">/</span><a href="${typingRoute({mode, log})}">Typing</a></nav>`;
 
-/** The exercises of one level (Levels 1–3). */
+/** The exercises of one level (Levels 1–4). */
 export function exercisesPage({level, mode, log}) {
   const {name, colour} = LEVELS.find(l => l.id === level);
   return `<section class="pinyin-page hanzi-page typing-home">

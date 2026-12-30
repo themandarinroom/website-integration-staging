@@ -1,5 +1,5 @@
-// The five levels, the lesson format, and the Phase B sample texts that Levels 4 and 5 still use.
-// Levels 1–3 come from the Vocabulary Library (exercises.mjs). The engine does not care where a lesson comes from.
+// The five levels, the lesson format, and the Phase B sample texts: Level 5, and the owner's test sentences for Level 4
+// (exercise `sample`, testers only). Levels 1–4 come from the Vocabulary Library (exercises.mjs). The engine does not care where a lesson comes from.
 //   text       Chinese text; '\n' is a line break for layout
 //   pinyin     one entry per character of text ('' for punctuation and line breaks), no tones, ü written as ü
 //   units      approved words / phrases that earn the bonus: {start, text}; start = position in text
