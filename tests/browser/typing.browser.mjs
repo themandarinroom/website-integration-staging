@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {findExercise} from '../../dist/typing/exercises.mjs';
 
 const outDir = path.resolve(process.argv[2] || 'typing-browser-results');
 const base = (process.argv[3] || 'http://localhost:8860/').replace(/\/?$/, '/');
@@ -209,7 +210,9 @@ try {
   await size(810, 640, true);
   for (const [q, expected] of Object.entries(EXPECTED)) {
     await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0; const bad = [], before = await geometry();
-    const items = await evaluate(`[...document.querySelectorAll('.typing-item')].map(e=>[...e.querySelectorAll('.typing-hanzi')].map(c=>c.textContent).join(''))`), n = items.length; let slot = 0;
+    let items = await evaluate(`[...document.querySelectorAll('.typing-item')].map(e=>[...e.querySelectorAll('.typing-hanzi')].map(c=>c.textContent).join(''))`);
+    if (q.startsWith('5')) { const lines = findExercise(5, q.split('=')[1]).lines.map(l => l[0]); if (items.length !== 1 || items[0] !== lines.join('')) bad.push(['not one paragraph', items]); items = lines; }
+    const n = items.length; let slot = 0;
     const l = await layout(); if (l.visible.length || l.scrolls || l.off >= .6) bad.push(l);
     await evaluate(`document.querySelector('#typing-field').focus()`);
     for (const text of items) {
@@ -248,6 +251,12 @@ try {
     for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5&set=about-me', '5&set=my-family', '5&set=my-favourite-food', '5&set=chinese-new-year']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
       check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && l.corner && (name.startsWith('phone') || l.nameCut <= 1) && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      if (q.startsWith('5')) {
+        // Chinese paragraph: one block, first line two characters in, every other line from the same left edge, no line starts with a closing mark or ends with an opening one
+        const p = await evaluate(`(()=>{const line=document.querySelector('.typing-line').getBoundingClientRect(),rows=[];for(const c of document.querySelectorAll('.typing-cell')){const r=c.getBoundingClientRect(),t=Math.round(r.top);let row=rows.find(x=>x.top===t);if(!row)rows.push(row={top:t,left:r.left-line.left,cell:r.width,text:''});row.text+=c.lastChild.textContent}
+          return {blocks:document.querySelectorAll('.typing-line').length,indent:rows[0].left/parseFloat(getComputedStyle(document.querySelector('.typing-hanzi')).fontSize)/1.16,edges:rows.slice(1).map(r=>Math.round(r.left)),rows:rows.map(r=>r.text)}})()`);
+        check(`${name} L${q}: one paragraph, first line two characters in`, p.blocks === 1 && Math.abs(p.indent - 2) < .02 && p.edges.length > 0 && p.edges.every(x => x === 0) && !p.rows.some(t => /^[。，、！？：；”]/u.test(t) || /“$/u.test(t)), p);
+      }
       const hidden = await evaluate(`[...document.querySelectorAll('.typing-english')].every(e=>!e.offsetHeight)`); await click('#typing-english');
       const en = await layout(), under = await evaluate(`(()=>{const m=r=>r.left+r.width/2;return [...document.querySelectorAll('.typing-part')].map(p=>{const [a,b]=[...p.children].map(e=>e.getBoundingClientRect()),c=getComputedStyle(p.children[1]);return !!p.children[1].textContent&&b.top>=a.bottom-1&&Math.abs(m(a)-m(b))<1&&parseFloat(c.fontSize)===parseFloat(getComputedStyle(p.querySelector('.typing-pinyin')).fontSize)&&c.color==='rgb(59, 146, 209)'}).every(Boolean)})()`);
       check(`${name} L${q}: Show English puts it under every word, everything visible`, hidden && under && !en.visible.length && en.overflow <= 0 && en.scoreLines <= 2, {hidden, under, en}); await shot(`${name}-L${q.replace('&set=', '-')}-english`);

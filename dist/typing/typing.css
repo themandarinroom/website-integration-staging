@@ -39,11 +39,16 @@
 .typing-item,.typing-part{display:flex;flex-direction:column;align-items:center}
 .typing-line{display:flex;white-space:nowrap}
 [data-level="4"] .typing-item,[data-level="5"] .typing-item{flex-basis:100%;min-width:0}
-[data-level="4"] .typing-line,[data-level="5"] .typing-line{flex-wrap:wrap;justify-content:center}
+[data-level="4"] .typing-line{flex-wrap:wrap;justify-content:center}
+/* A short text is a Chinese paragraph: from the left edge, the first line two characters in. */
+[data-level="5"] .typing-part{align-items:stretch}
+[data-level="5"] .typing-line{flex-wrap:wrap;row-gap:calc(var(--hanzi)*.12)}
+[data-level="5"] .typing-line::before{content:"";flex:none;width:calc(var(--hanzi)*2.32)}
 /* English: same size as the pinyin. Words may be narrower than their English, so it may take two lines. */
 .typing-english{display:none;font-size:calc(var(--hanzi)/2);line-height:1.15;color:#3b92d1;text-align:center;max-width:calc(var(--hanzi)*4.5)}
 .typing-prompt.english .typing-english{display:block}
 [data-level="4"] .typing-english,[data-level="5"] .typing-english{max-width:100%}
+[data-level="5"] .typing-english{text-align:left;text-indent:2em;line-height:1.3;margin-top:calc(var(--hanzi)*.2)}
 .typing-group{display:inline-flex;white-space:nowrap}
 .typing-cell{position:relative;display:inline-flex;flex-direction:column;align-items:center;min-width:calc(var(--hanzi)*1.16);padding:0 calc(var(--hanzi)*.05);line-height:1.2;color:#7c8791}
 .typing-cell.mark{min-width:var(--hanzi);padding:0}
@@ -57,7 +62,7 @@
 @media(prefers-reduced-motion:reduce){.typing-cell.caret::before{animation:none}}
 #typing-english{white-space:nowrap}#typing-english span{margin-right:.28em}
 #typing-english[aria-pressed=true]{background:#e6f2fb;border-color:#3b92d1}
-[data-level="4"] .compact .typing-item,[data-level="5"] .compact .typing-item{flex-basis:auto}
+[data-level="4"] .compact .typing-item{flex-basis:auto}
 
 .typing-entry{display:flex;gap:8px;align-items:stretch;flex:none}
 .typing-field{flex:1;min-width:0;height:56px;box-sizing:border-box;margin:0;padding:9px 12px;border:2px solid #b9cbd8;border-radius:var(--tmr-radius-button,10px);background:#fff;color:var(--ink);font-family:inherit;font-size:26px;line-height:34px;overflow:auto;resize:none;overflow-wrap:anywhere;-webkit-appearance:none;appearance:none}

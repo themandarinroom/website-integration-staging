@@ -12,7 +12,7 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 56};
-export const BUILD = 'typing-c-8';                           // written into diagnostics files
+export const BUILD = 'typing-c-9';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -70,7 +70,7 @@ function runPractice(root, options, lessons, win) {
   const $ = id => root.querySelector(`#typing-${id}`);
   const page = root.querySelector('.typing-practice');
   const prompt = $('prompt'), status = $('status');
-  const native = options.mode === 'native';
+  const native = options.mode === 'native', paragraph = options.level === 5;
   const field = native ? $('field') : prompt;                // where the keyboard focus lives
   const lesson = joinLessons(lessons), text = Array.from(lesson.text);
   const slots = text.flatMap((ch, i) => /\s/u.test(ch) ? [] : [i]); // the characters to type, in order
@@ -86,7 +86,9 @@ function runPractice(root, options, lessons, win) {
   // ---- Model text --------------------------------------------------------------------------------------------
   function buildPrompt() {
     prompt.replaceChildren(); cells = [];
-    for (const item of lesson.items) {
+    // A short text is one paragraph: its sentences run on, and so does its English below. Everywhere else each item stands alone.
+    const shownItems = paragraph ? [{start: 0, length: text.length, english: lesson.items.map(i => i.english).join(' ')}] : lesson.items;
+    for (const item of shownItems) {
       const box = doc.createElement('div'); box.className = 'typing-item'; prompt.append(box);
       const english = item.english.split('\n');
       let line = null, group = null, joinNext = false;
@@ -98,7 +100,7 @@ function runPractice(root, options, lessons, win) {
       newLine();
       for (let i = item.start; i < item.start + item.length; i++) {
         const ch = text[i];
-        if (ch === '\n') { newLine(); continue; }
+        if (ch === '\n') { if (!paragraph) newLine(); continue; }
         // Punctuation stays on the line of the character it belongs to.
         const opening = OPENING.test(ch);
         if (!group || (!joinNext && (isHan(ch) || opening))) { group = doc.createElement('span'); group.className = 'typing-group'; line.append(group); }
@@ -119,7 +121,7 @@ function runPractice(root, options, lessons, win) {
     const set = size => prompt.style.setProperty('--hanzi', `${size}px`), start = START_HANZI[options.level];
     // First with one sentence per line; if that makes the text small, the sentences run on.
     for (const compact of [false, true]) {
-      const smallest = !compact && options.level >= 4 ? SCROLL_HANZI : MIN_HANZI;
+      const smallest = !compact && options.level === 4 ? SCROLL_HANZI : MIN_HANZI;
       prompt.classList.toggle('compact', compact);
       for (let size = start; size >= smallest; size -= 2) { set(size); if (prompt.scrollHeight <= prompt.clientHeight + 1 && prompt.scrollWidth <= prompt.clientWidth + 1) return; }
     }
@@ -198,7 +200,7 @@ function runPractice(root, options, lessons, win) {
     const outer = page.getBoundingClientRect(), at = cell.getBoundingClientRect(), english = cell.closest('.typing-part').lastChild.getBoundingClientRect();
     const {offsetWidth: width, offsetHeight: height} = box, end = $('keyboard').getBoundingClientRect().top - GAP;
     // Keep the English of this word readable when it is right below.
-    const below = (english.height && english.top - at.bottom < at.height / 2 ? english.bottom : at.bottom) + GAP;
+    const below = (!paragraph && english.height && english.top - at.bottom < at.height / 2 ? english.bottom : at.bottom) + GAP;
     const top = [below, at.bottom, at.top - GAP - height].find(y => y >= outer.top && y + height <= end) ?? Math.max(outer.top, end - height);
     const left = Math.max(outer.left + 8, Math.min(caret < cells.length ? at.left : at.right, outer.right - 8 - width));
     box.style.transform = `translate(${Math.round(left - outer.left)}px,${Math.round(top - outer.top)}px)`;
