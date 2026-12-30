@@ -111,8 +111,8 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `ce47035` (`c84dba6` + one capital letter in the Level 5 English), expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18 on `c84dba6`; every file identical. B2 and B3 pending |
 | 30 Dec 2026 | Clock and shortest times. Preview = `dist/` of `f16ecf6`, expires 29 Jan 2027 | Unit 305/305; Chrome 567/567 on the preview; WebKit view 18/18 (typing only, not the clock); every file identical. B2 and B3 pending |
-| 30 Dec 2026 | **B2, reported by the owner on build `f16ecf6`:** Mac Safari and Mac Chrome with the macOS Pinyin keyboard, C1–C9 pass; Mac Chrome with the page keyboard, B1–B15 pass | C7 (whole sentence typed, chosen in two steps) = 6 + 0 in both browsers. B16–B19 not reported. Not a Chromebook or iPad result |
-| 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 and B3 pending |
+| 30 Dec 2026 | **B2, reported by the owner on build `f16ecf6`:** Mac Safari and Mac Chrome with the macOS Pinyin keyboard, C1–C9 pass; Mac Chrome with the page keyboard, B1–B15 pass | C7 (whole sentence typed, chosen in two steps) = 6 + 0 in both browsers. B16–B20 passed later the same day, with preview `442a01c` live. **B2 complete.** Not a Chromebook or iPad result |
+| 30 Dec 2026 | Choices follow the cursor. Preview = `dist/` of `442a01c`, expires 29 Jan 2027 | Unit 305/305; Chrome 707/707 on the preview; WebKit view 18/18 (native typing only); every file identical. Owner check B20 passed; B3 pending |
 
 ## 7. Phase C content
 
