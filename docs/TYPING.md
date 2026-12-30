@@ -118,6 +118,7 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 30 Dec 2026 | **Owner, on the Mac, with preview `2aa9855` live:** B21 (Level 5 paragraphs) and B22 (new Level 3 exercises) pass | All Mac checks to date pass. Not a Chromebook or iPad result; B3 pending |
 | 30 Dec 2026 | **Owner decision:** open the PR, merge and deploy to Production now; iPad 7, iPad 9 and Chromebook checks (B3) deferred until school starts | Not tested on these devices. Watch: one unbroken run of pinyin on the iPad (§3), and the first fast run after a cold start |
 | 30 Dec 2026 | Credit line below the keyboard (owner request), same wording as the other tools: App created by Wei Wang · The Mandarin Room © 2026 · Typing v0.1 · Dec 2026. `VERSION` in `typing-view.mjs`; change it with each release | Unit 307/307; Chrome 1223/1223 on the Production build. Left out when the visible height is 520 px or less, so the text keeps its room |
+| 30 Dec 2026 | **Released to Production:** Hosting `b5dd315f0d0034b8` from `02160dc` (#16) | 112/112 files identical on both domains. B3 deferred until school starts |
 
 ## 7. Phase C content
 
