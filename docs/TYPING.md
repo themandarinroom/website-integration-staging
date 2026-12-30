@@ -1,13 +1,13 @@
 # Typing Practice (Hanzi → Practice)
 
-**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards, with sample content only.
+**Owner document** for the Chinese typing tool. Route: `#/hanzi/practice/typing`. Phase B (Dec 2026): input engine and keyboards. Phase C (from 30 Dec 2026): Levels 1–3 use the Vocabulary Library; Levels 4 and 5 still use sample texts.
 
 **Milestones:** B1 implementation and automated tests · B2 desktop browser acceptance · B3 physical device acceptance (iPad 7, iPad 9, Chromebook; about one month later). Phase C may start before B3. **Production needs B3.** A simulator or emulated viewport is never a B3 pass.
 
 ## 1. Structure
 
 ```text
-lessons.mjs ─────────────► session.mjs ◄── native-input.mjs   (device keyboard: IME events)
+exercises.mjs, lessons.mjs ► session.mjs ◄── native-input.mjs   (device keyboard: IME events)
 text, pinyin, units        text, points,  ◄── web-keyboard.mjs (page keyboard: physical + screen keys)
                            bonus, grey             ▲
 typing-app.mjs draws the session              candidates.mjs ◄── lexicon-data.mjs
@@ -20,12 +20,13 @@ typing-app.mjs draws the session              candidates.mjs ◄── lexicon-d
 | `web-keyboard.mjs` | One state machine for physical and screen keys: pinyin, choices, Shift, punctuation, caret, highlights |
 | `candidates.mjs` | Pinyin → Chinese. Takes letters only; it never sees the exercise or the bonus units |
 | `lexicon-data.mjs` | Generated word list. Do not edit; see §4 |
-| `lessons.mjs` | Levels, sample lessons, `validateLesson` |
+| `exercises.mjs` | The owner's exercises for Levels 1–3: which published sets, in which order |
+| `content.mjs` | Published content → lessons, or a reason for leaving it out |
+| `lessons.mjs` | Levels, sample lessons for Levels 4 and 5, `validateLesson` |
 | `diagnostics.mjs` | IME Diagnostics for testers (§3) |
-| `content.mjs` | Phase C preparation: published content → lessons (§7). Not used by the page yet |
 | `typing-view.mjs`, `typing-app.mjs`, `typing.css` | HTML, behaviour, styles |
 
-The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The word list loads only for the page keyboard. Nothing is stored or sent. Level and keyboard are in the address: `?level=4&keyboard=native|interactive`.
+The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The word list loads only for the page keyboard. Nothing is stored or sent. Level, exercise and keyboard are in the address: `?level=2&set=fruit&keyboard=native|interactive`. Published words are read when an exercise opens, so a change in the Vocabulary Library appears here without a release. If they cannot load, the page offers Try again.
 
 ## 2. Scoring rules
 
@@ -75,6 +76,7 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 | 忍者赛道 | in parts: 忍者 (1st), 赛道 (5th) | not a dictionary word; 赛道 rare |
 | 我可以借一支铅笔吗 | in parts: 我可以, 借, 一支 (4th), 铅笔, 吗 | whole sentence; no bonus is lost |
 
+- **30 Dec 2026:** all readings of a syllable are now offered (before: the first 40), because 愉 `yu` could not be typed by itself. The first two pages are unchanged for all 13,709 readings.
 - **Proposal (tried, not applied):** (1) a reviewed list of everyday nouns by category (animals, fruit, body, nature…) ranked higher for all exercises; (2) general additions 合上书, 赛道, 一支. Trial result: 442 of 444. 鸡 moved to 10th and needs a slightly higher rank. Both lists are general, never read from the current exercise.
 
 ## 5. Tests
@@ -91,8 +93,21 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 | 29 Dec 2026 | Staging preview, channel `chinese-typing`, `dist/` of `5aa50e1`, expires 12 Jan 2027 | 107/107 files identical; 120/120 emulated browser checks on the preview. Auth domains unchanged |
 | 29 Dec 2026 | B1: diagnostics, Phase C content adapter | Unit 296/296; Chrome 132/132; WebKit view 18/18; iPad 9 **simulator** with the system Pinyin keyboard: 7 checks as expected |
 | 29 Dec 2026 | Preview updated: `dist/` of `a589920`, expires 28 Jan 2027 | 109/109 files identical; Chrome 132/132 and WebKit view 18/18 on the preview. B2 (owner, Mac Safari and Chrome) and B3 pending |
+| 30 Dec 2026 | Phase C, Levels 1–3: 11 exercises. Preview = `dist/` of `5f2aa86`, expires 29 Jan 2027 | Unit 299/299; Chrome 184/184 locally and on the preview; 110/110 files identical. B2 and B3 pending |
 
-## 7. Phase C preparation
+## 7. Phase C content
+
+**Levels 1–3, chosen by the owner on 30 Dec 2026** (`exercises.mjs`):
+
+| Level | Exercises (items) | Rule |
+|---|---|---|
+| 1 | Numbers 11 · Nature 14 · Pets & Chinese Zodiac 14 · Pronouns & Gender 8 | Only the single characters of the sets. Pronouns & Gender is a fixed list, because the set has 男生/女生, not 男/女 |
+| 2 | Family 7 · Colours 15 · Fruit 20 · Food 17 · Countries 26 · Australian States and Territories 8 | Every item of the sets. The item is the bonus unit; single characters (我, 吃, 茶…) earn no bonus |
+| 3 | Chinese New Year & Christmas 6 | Chinese New Year III + Christmas III. The phrase earns 1 bonus; ！ must be typed and earns 0. 新年快乐！ is in both sets and used once |
+
+The same text is used once per exercise.
+
+**Sources counted on 29 Dec 2026, before this choice:**
 
 | Level | Source | Found on 29 Dec 2026 (published, read-only) |
 |---|---|---|
