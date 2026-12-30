@@ -34,8 +34,20 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 - One point per correct Hanzi. Punctuation must be the exact Chinese mark, and earns 0 (`DEFAULT_RULES`).
 - One submission that is exactly one approved unit at its position earns 1 bonus. Complete sentences never do.
 - Points are computed from the current text and its submissions, never added up. Deleting, retyping and repeated events cannot farm points.
-- Line breaks and spaces are layout: optional and never wrong. (Phase A required Enter; changed because a missing or extra space is invisible to a student.)
+- Line breaks and spaces are layout: optional and never wrong. The page keyboard's Enter only confirms a choice.
 - Units are reviewed data with a text position (`{start, text}`). Automatic word segmentation is not used.
+
+### Practice screen (owner decision, 30 Dec 2026)
+
+This replaces two Phase B rules: "finished text turns grey" and "no red marks".
+
+- The whole exercise is on one screen (`joinLessons`): one text, one item per line for the session, so scoring is unchanged. There is no Next button; Finish opens when everything is right.
+- **Grey** = not typed yet, **black** = right, **red** = what was typed instead of the right character. Pinyin and Hanzi change together; size and position never change.
+- The cursor moves on by itself after each choice, also into the next word or sentence. Clicking a character moves it there (page keyboard).
+- The page keyboard types straight into the text and has no text field; unconfirmed pinyin is shown beside the choices. The iPad needs a real text field for its own keyboard, so the field stays there.
+- Characters after a mistake turn black if they are right, but points wait until the mistake is fixed.
+- Text size is the largest that fits, down to 24 px. Short texts run on without line breaks when that keeps them larger. Below 24 px the text scrolls with the cursor (not needed at any tested size).
+- Level cards show level and title only. Exercise cards show English, Chinese and the cover of the first set. Numbers and Family have no saved cover, so they use the site's own picture (`art`).
 
 ## 3. Native keyboard: what counts as one submission
 
@@ -44,6 +56,7 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 - Paste, drop and unknown sources are refused, or earn nothing.
 - **iPad, one unbroken run of pinyin** (seen in the iPad 9 simulator, iPadOS 27.3, 29 Dec 2026; device check is B3): after `woxihuandalanqiu`, choosing 我喜欢 keeps the composition open (`我喜欢da lan qiu`). Choosing 打篮球 then sends one `compositionend` with the whole text. Result: 6 points, no bonus. Confirming each group before typing the next gives the bonus.
 - The step `我喜欢da lan qiu` is visible in `compositionupdate`. Using it as a boundary is possible but is a rule change: **owner decision, not implemented**.
+- **Open observation (iPad 9 simulator, 30 Dec 2026):** the first fast run after a cold start of the simulator gave 爸爸/妈妈/你 = 4 + 0 instead of 4 + 2. It was not recorded, and the same keys afterwards gave 4 + 2 (and 6 + 3 for three words). Likely the keyboard was not ready and took the run as one submission; not proven. Check on real devices (checklist A18).
 - A predicted word (tapped without pinyin) arrives as its own composition and counts as one submission.
 
 ### IME Diagnostics
@@ -94,6 +107,7 @@ The code loads only when the page opens (`openTyping` in `dist/app.mjs`). The wo
 | 29 Dec 2026 | B1: diagnostics, Phase C content adapter | Unit 296/296; Chrome 132/132; WebKit view 18/18; iPad 9 **simulator** with the system Pinyin keyboard: 7 checks as expected |
 | 29 Dec 2026 | Preview updated: `dist/` of `a589920`, expires 28 Jan 2027 | 109/109 files identical; Chrome 132/132 and WebKit view 18/18 on the preview. B2 (owner, Mac Safari and Chrome) and B3 pending |
 | 30 Dec 2026 | Phase C, Levels 1–3: 11 exercises. Preview = `dist/` of `5f2aa86`, expires 29 Jan 2027 | Unit 299/299; Chrome 184/184 locally and on the preview; 110/110 files identical. B2 and B3 pending |
+| 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
 
 ## 7. Phase C content
 
