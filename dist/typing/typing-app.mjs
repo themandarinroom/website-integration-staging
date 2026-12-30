@@ -11,7 +11,7 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-4';                           // written into diagnostics files
+export const BUILD = 'typing-c-5';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 

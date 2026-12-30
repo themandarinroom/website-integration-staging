@@ -37,7 +37,7 @@ export const LESSONS = Object.freeze({
     lesson(5, '我喜欢苹果、香蕉和西瓜；\n妹妹喜欢葡萄。\n妈妈问：“你呢？”', 'wo xi huan ping guo xiang jiao he xi gua mei mei xi huan pu tao ma ma wen ni ne',
       [[0, '我喜欢'], [1, '喜欢'], [3, '苹果'], [6, '香蕉'], [9, '西瓜'], [13, '妹妹'], [15, '喜欢'], [17, '葡萄'], [21, '妈妈']],
       [[0, '我喜欢苹果、香蕉和西瓜'], [13, '妹妹喜欢葡萄'], [21, '妈妈问'], [26, '你呢']], 'phase-b-sample',
-      'I like apples, bananas and watermelon;\nmy little sister likes grapes.\nMum asks, “What about you?”')
+      'I like apples, bananas and watermelon;\nMy little sister likes grapes.\nMum asks, “What about you?”')
   ]
 });
 
