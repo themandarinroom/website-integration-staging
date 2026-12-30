@@ -1,5 +1,5 @@
-// The five levels, the lesson format, and the Phase B sample texts: Level 5, and the owner's test sentences for Level 4
-// (exercise `sample`, testers only). Levels 1–4 come from the Vocabulary Library (exercises.mjs). The engine does not care where a lesson comes from.
+// The five levels, the lesson format, and the owner's test sentences (exercise `sample` of Level 4, testers only).
+// What students type is in exercises.mjs. The engine does not care where a lesson comes from.
 //   text       Chinese text; '\n' is a line break for layout
 //   pinyin     one entry per character of text ('' for punctuation and line breaks), no tones, ü written as ü
 //   units      approved words / phrases that earn the bonus: {start, text}; start = position in text
@@ -23,23 +23,11 @@ export function lesson(level, text, pinyin, units = [], sentences = [], source =
   });
 }
 
-export const LESSONS = Object.freeze({
-  4: [
-    lesson(4, '我喜欢打篮球。', 'wo xi huan da lan qiu', [[0, '我喜欢'], [1, '喜欢'], [3, '打篮球'], [4, '篮球']], [[0, '我喜欢打篮球']], 'phase-b-sample', 'I like playing basketball.'),
-    lesson(4, '你几岁了？', 'ni ji sui le', [[1, '几岁']], [[0, '你几岁了']], 'phase-b-sample', 'How old are you?'),
-    lesson(4, '你好，谢谢！', 'ni hao xie xie', [[0, '你好'], [3, '谢谢']], [[0, '你好，谢谢']], 'phase-b-sample', 'Hello, thank you!')
-  ],
-  5: [
-    lesson(5, '大家好！\n我叫安娜。\n我今年十一岁。\n我喜欢打篮球。', 'da jia hao wo jiao an na wo jin nian shi yi sui wo xi huan da lan qiu',
-      [[0, '大家'], [0, '大家好'], [5, '我叫'], [7, '安娜'], [11, '我今年'], [12, '今年'], [14, '十一'], [14, '十一岁'], [19, '我喜欢'], [20, '喜欢'], [22, '打篮球'], [23, '篮球']],
-      [[0, '大家好'], [5, '我叫安娜'], [11, '我今年十一岁'], [19, '我喜欢打篮球']], 'phase-b-sample',
-      'Hello, everyone!\nMy name is Anna.\nI am eleven years old this year.\nI like playing basketball.'),
-    lesson(5, '我喜欢苹果、香蕉和西瓜；\n妹妹喜欢葡萄。\n妈妈问：“你呢？”', 'wo xi huan ping guo xiang jiao he xi gua mei mei xi huan pu tao ma ma wen ni ne',
-      [[0, '我喜欢'], [1, '喜欢'], [3, '苹果'], [6, '香蕉'], [9, '西瓜'], [13, '妹妹'], [15, '喜欢'], [17, '葡萄'], [21, '妈妈']],
-      [[0, '我喜欢苹果、香蕉和西瓜'], [13, '妹妹喜欢葡萄'], [21, '妈妈问'], [26, '你呢']], 'phase-b-sample',
-      'I like apples, bananas and watermelon;\nMy little sister likes grapes.\nMum asks, “What about you?”')
-  ]
-});
+export const LESSONS = Object.freeze([
+  lesson(4, '我喜欢打篮球。', 'wo xi huan da lan qiu', [[0, '我喜欢'], [1, '喜欢'], [3, '打篮球'], [4, '篮球']], [[0, '我喜欢打篮球']], 'phase-b-sample', 'I like playing basketball.'),
+  lesson(4, '你几岁了？', 'ni ji sui le', [[1, '几岁']], [[0, '你几岁了']], 'phase-b-sample', 'How old are you?'),
+  lesson(4, '你好，谢谢！', 'ni hao xie xie', [[0, '你好'], [3, '谢谢']], [[0, '你好，谢谢']], 'phase-b-sample', 'Hello, thank you!')
+]);
 
 /** A whole exercise as one text, one item per line, so everything is on the screen and typing runs on from item to item.
  *  Line breaks are layout for the session: never typed, wrong or worth points. `items` = [{start, length, english}]. */

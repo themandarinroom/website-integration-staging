@@ -2,8 +2,8 @@
 import {createSession, isHan} from './session.mjs';
 import {createNativeInput} from './native-input.mjs';
 import {createWebKeyboard} from './web-keyboard.mjs';
-import {LESSONS, joinLessons} from './lessons.mjs';
-import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from './exercises.mjs';
+import {joinLessons} from './lessons.mjs';
+import {EXERCISES, buildExercise, coverOf, findExercise} from './exercises.mjs';
 import {loadVocabulary} from '../public-data.mjs';
 import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
 import {createTimer, formatTime, saveTime} from './timer.mjs';
@@ -11,8 +11,8 @@ import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, 
 
 const MIN_HANZI = 24;                                       // px; pinyin is always half. Small enough to show a whole exercise at once
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
-const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-c-7';                           // written into diagnostics files
+const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 56};
+export const BUILD = 'typing-c-8';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
 
@@ -23,7 +23,6 @@ let diagnosticsStore = null;                                // kept while the te
 export function mountTyping(root, params, {win = window} = {}) {
   const options = readTypingParams(params, win.navigator, diagnosticsAllowed(win.location.hostname));
   if (!options.level) { root.innerHTML = levelsPage(options); return () => {}; }
-  if (!exercisesFor(options.level).length) return runPractice(root, options, LESSONS[options.level], win);
   const exercise = findExercise(options.level, options.set);
   let release = () => {}, left = false;
   const leave = () => { left = true; release(); };

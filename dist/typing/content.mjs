@@ -54,6 +54,9 @@ export function fromSentence(item, setId, {mark = '', units = {}} = {}) {
   return build(4, text, pinyin, source, (units[text] || []).map(word => [text.indexOf(word), word]));
 }
 
+/** One line of an approved short text, with its approved bonus words → Level 5. */
+export const fromLine = (text, pinyin, units, source) => build(5, text, pinyin, source, units.map(word => [text.indexOf(word), word]));
+
 /** One character from a fixed list → Level 1. */
 export const fromCharacter = (character, pinyin, source) => build(1, character, pinyin, source);
 

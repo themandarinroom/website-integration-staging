@@ -204,8 +204,8 @@ try {
   }
 
   if (runs('exercises')) {
-  // Every exercise of Levels 1–4 from start to finish: each word typed as one submission, on one line, fully visible
-  const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6], '4&set=how-are-you': [16, 0, 5], '4&set=age': [15, 0, 5], '4&set=permission': [40, 0, 6], '4&set=classroom': [20, 0, 6]};
+  // Every exercise of Levels 1–5 from start to finish: each word typed as one submission, on one line, fully visible
+  const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6], '4&set=how-are-you': [16, 0, 5], '4&set=age': [15, 0, 5], '4&set=permission': [40, 0, 6], '4&set=classroom': [20, 0, 6], '5&set=about-me': [30, 0, 6], '5&set=my-family': [39, 0, 6], '5&set=my-favourite-food': [48, 0, 6], '5&set=chinese-new-year': [39, 0, 5]};
   await size(810, 640, true);
   for (const [q, expected] of Object.entries(EXPECTED)) {
     await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0; const bad = [], before = await geometry();
@@ -240,12 +240,12 @@ try {
     await open(`#/hanzi/practice/typing?keyboard=${mode}`);
     const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,hanzi:/\\p{Script=Han}/u.test(document.querySelector('.typing-levels').textContent),cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
     same(`${name}: level page`, home, {over: 0, hanzi: false, cards: 5, widths: 1}); await shot(`${name}-levels`);
-    for (const [level, count] of [[1, 4], [2, 6], [3, 1], [4, 4]]) {
+    for (const [level, count] of [[1, 4], [2, 6], [3, 1], [4, 4], [5, 4]]) {
       await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`);
       same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); for (let i = 0; i < 60 && await evaluate(`[...document.querySelectorAll('.typing-cover')].some(c=>!c.querySelector('img')?.naturalWidth)`); i++) await sleep(100);
       check(`${name}: L${level} covers shown`, await evaluate(`[...document.querySelectorAll('.typing-cover img')].filter(i=>i.naturalWidth).length===${count}`)); await evaluate(`Promise.all([...document.querySelectorAll('.typing-cover img')].map(i=>i.decode())).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`); await shot(`${name}-L${level}-exercises`);
     }
-    for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5']) {
+    for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5&set=about-me', '5&set=my-family', '5&set=my-favourite-food', '5&set=chinese-new-year']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
       check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && l.corner && (name.startsWith('phone') || l.nameCut <= 1) && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
       const hidden = await evaluate(`[...document.querySelectorAll('.typing-english')].every(e=>!e.offsetHeight)`); await click('#typing-english');

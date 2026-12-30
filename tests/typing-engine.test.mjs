@@ -6,7 +6,7 @@ import {createSession, ENTRY} from '../dist/typing/session.mjs';
 import {createNativeInput, diffEdit, reportedEdit} from '../dist/typing/native-input.mjs';
 import {parseLexicon, createCandidateEngine} from '../dist/typing/candidates.mjs';
 import {createWebKeyboard, ROWS, PUNCTUATION} from '../dist/typing/web-keyboard.mjs';
-import {LEVELS, LESSONS, joinLessons, validateLesson} from '../dist/typing/lessons.mjs';
+import {LEVELS, LESSONS, joinLessons, lesson as makeLesson, validateLesson} from '../dist/typing/lessons.mjs';
 import {createDiagnostics, diagnosticsAllowed, scoreChange, REASONS} from '../dist/typing/diagnostics.mjs';
 import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, collect} from '../dist/typing/content.mjs';
 import {EXERCISES, buildExercise, coverOf, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
@@ -18,10 +18,10 @@ import {parseRoute} from '../dist/routing.mjs';
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 // The published sets on 30 Dec 2026 (text and pinyin only). The page always reads the current ones.
 const SETS = JSON.parse(read('tests/fixtures/typing-sets.json'));
-const ALL = [...EXERCISES.flatMap(e => buildExercise(e, SETS).lessons), ...LESSONS[4], ...LESSONS[5]];
+const ALL = [...EXERCISES.flatMap(e => buildExercise(e, SETS).lessons)];
 const lexicon = parseLexicon(lexiconText);
 const engine = createCandidateEngine(lexicon);
-const SENTENCE = LESSONS[4][0]; // 我喜欢打篮球。
+const SENTENCE = LESSONS[0]; // 我喜欢打篮球。
 const score = s => { const {points, bonus} = s.snapshot(); return [points, bonus]; };
 function type(parts, lesson = SENTENCE) { const s = createSession(lesson); parts.forEach(p => s.append(p)); return s; }
 
@@ -47,10 +47,10 @@ test('punctuation: exact Chinese marks only, needed to finish, worth no points',
   s.append('.'); assert.equal(s.snapshot().complete, false); assert.equal(s.snapshot().done.includes(6), false);
   s.backspace(); s.append('。');
   assert.deepEqual([s.snapshot().complete, s.snapshot().points, s.snapshot().done.includes(6)], [true, 6, true]);
-  assert.equal(type(['你好', ',谢谢'], LESSONS[4][2]).snapshot().points, 2);
+  assert.equal(type(['你好', ',谢谢'], LESSONS[2]).snapshot().points, 2);
 });
 test('a unit submitted together with its following punctuation still earns its bonus', () => {
-  assert.deepEqual(score(type(['你好，', '谢谢！'], LESSONS[4][2])), [4, 2]);
+  assert.deepEqual(score(type(['你好，', '谢谢！'], LESSONS[2])), [4, 2]);
 });
 test('wrong text: no points, no deduction, nothing after it counts until it is fixed; then intact submissions count', () => {
   const s = type(['我', '喜换', '打篮球']);
@@ -76,7 +76,7 @@ test('blocked entry earns nothing; unclear entry earns points but no bonus', () 
   s.reset(); s.append('我喜欢', ENTRY.unclear); assert.deepEqual(score(s), [3, 0]);
 });
 test('line breaks and spaces are layout: optional, never wrong, worth nothing', () => {
-  const lesson = LESSONS[5][0];
+  const lesson = makeLesson(5, '大家好！\n我叫安娜。', 'da jia hao wo jiao an na', [[0, '大家'], [5, '我叫'], [7, '安娜']], [[0, '大家好'], [5, '我叫安娜']]);
   const without = type(['大家好', '！', '我叫', '安娜', '。'], lesson).snapshot();
   const withBreak = type(['大家好', '！', '\n', '我叫', ' ', '安娜', '。'], lesson).snapshot();
   assert.deepEqual([withBreak.points, withBreak.bonus, withBreak.progress], [without.points, without.bonus, without.progress]);
@@ -285,7 +285,7 @@ test('punctuation map, Shift on both keyboards, and Shift labels', () => {
   assert.equal(PUNCTUATION['.'], '。');
 });
 test('punctuation confirms waiting pinyin as its own submission', () => {
-  const b = board(LESSONS[4][2]); b.keys('nihao'); b.tap(','); b.keys('xiexie'); b.tap('!');
+  const b = board(LESSONS[2]); b.keys('nihao'); b.tap(','); b.keys('xiexie'); b.tap('!');
   assert.deepEqual([b.session.value(), ...score(b.session), b.session.snapshot().complete], ['你好，谢谢！', 4, 2, true]);
 });
 test('caret: fix a wrong character in the middle without retyping the rest', () => {
@@ -310,7 +310,7 @@ test('five levels, valid lessons, one engine for all of them', () => {
     const han = l.pinyin.filter(Boolean).length;
     assert.deepEqual([s.snapshot().points, s.snapshot().bonus, s.snapshot().complete], [han, 0, true], l.text);
   }
-  assert.deepEqual(LESSONS[4][0].units.map(u => u.text), ['我喜欢', '喜欢', '打篮球', '篮球']);
+  assert.deepEqual(LESSONS[0].units.map(u => u.text), ['我喜欢', '喜欢', '打篮球', '篮球']);
   assert(validateLesson({...SENTENCE, units: [{start: 2, text: '喜欢'}]}).length);
 });
 test('keyboard choice: recommended by device, always changeable, kept in the address', () => {
@@ -397,7 +397,7 @@ test('published content becomes ordinary lessons; what does not fit is left out 
 });
 test('Levels 1–3: the exercises and contents the owner chose', () => {
   const texts = (level, id) => buildExercise(findExercise(level, id), SETS).lessons.map(l => l.text);
-  assert.deepEqual([1, 2, 3, 4, 5].map(l => exercisesFor(l).length), [4, 6, 1, 4, 0]);
+  assert.deepEqual([1, 2, 3, 4, 5].map(l => exercisesFor(l).length), [4, 6, 1, 4, 4]);
   assert.equal(texts(1, 'numbers').join(''), '零一二三四五六七八九十');
   assert.equal(texts(1, 'nature').join(''), '日月山水云河湖海岛树花草根果');
   assert.equal(texts(1, 'animals').join(''), '狗猫马鸟鼠牛虎兔龙蛇羊猴鸡猪'); // 马 and 狗 are in both sets, used once
@@ -423,12 +423,22 @@ test('Level 4: the owner\'s four exercises, sentences and bonus words', () => {
   assert(!/sample|Test/.test(exercisesPage({level: 4, mode: 'native'})));
 });
 test('English: every word, sentence and line of a short text has its own; it never reaches the session', () => {
-  for (const l of [...ALL, ...LESSONS[4]]) { const lines = l.english.split('\n'); assert.equal(lines.length, l.text.split('\n').length, l.text); assert(lines.every(x => x.trim()), l.text); }
+  for (const l of ALL) { const lines = l.english.split('\n'); assert.equal(lines.length, l.text.split('\n').length, l.text); assert(lines.every(x => x.trim()), l.text); }
   const english = (level, id) => buildExercise(findExercise(level, id), SETS).lessons.map(l => l.english);
   assert.deepEqual(english(1, 'pronouns'), ['you', 'you (polite)', 'I', 'he', 'she', 'it', 'male', 'female']);
   assert.equal(english(2, 'family')[0], 'dad'); assert.equal(english(4, 'classroom')[0], 'I understand.');
-  assert.deepEqual(joinLessons(LESSONS[4]).items.map(i => i.english), LESSONS[4].map(l => l.english));
+  assert.deepEqual(joinLessons(LESSONS).items.map(i => i.english), LESSONS.map(l => l.english));
   assert(!/english/i.test(read('dist/typing/session.mjs'))); assert.match(practicePage({level: 4, mode: 'native'}), /aria-label="Show English"/);
+});
+test('Level 5: the four approved short texts', () => {
+  const made = Object.fromEntries(exercisesFor(5).map(e => [e.id, buildExercise(e, [])])); // no published set is needed
+  for (const {lessons, skipped} of Object.values(made)) { assert.deepEqual(skipped, []); for (const l of lessons) { const s = createSession(l); s.append(l.text); assert.equal(s.snapshot().bonus, 0, l.text); } }
+  assert.deepEqual(Object.values(made).map(m => [m.lessons.length, m.lessons.flatMap(l => l.pinyin).filter(Boolean).length]), [[6, 30], [6, 39], [6, 48], [5, 39]]);
+  const play = (id, parts) => { const s = createSession(joinLessons(made[id].lessons)); for (const p of parts.split('/')) s.append(p); const r = s.snapshot(); return [r.points, r.bonus, r.complete]; };
+  assert.deepEqual(play('about-me', '大家/好/！/我叫/安娜/。/我/今年/十一岁/。/我是/澳大利亚人/。/我/喜欢/画画/和/游泳/。/你呢/？'), [30, 10, true]);
+  assert.deepEqual(play('my-family', '我家/有/五个/人/：/爸爸/、/妈妈/、/哥哥/、/妹妹/和/我/。/爸爸/喜欢/做饭/。/妈妈/喜欢/读书/。/我们/有/一只/小狗/。/它/很/可爱/！'), [39, 16, true]);
+  assert.deepEqual(play('my-favourite-food', '我/喜欢/吃/水果/。/我喜欢/苹果/、/草莓/和/西瓜/。/弟弟/不喜欢/香蕉/。/他喜欢/吃/冰淇淋/和/巧克力/。/我们/都/喜欢/喝果汁/！/你喜欢/吃什么/？'), [48, 17, true]);
+  assert.deepEqual(play('chinese-new-year', '春节/到了/！/我们/吃饺子/和/年糕/。/爸爸/妈妈/给我/红包/。/我/和/姐姐/看舞龙/、/舞狮/。/我/说/：/“/新年/快乐/！/恭喜/发财/！/”'), [39, 16, true]);
 });
 test('Levels 1–3: a whole word or phrase earns 1 bonus, a single character none, ！ no points', () => {
   for (const e of EXERCISES.filter(e => e.level < 4)) for (const l of buildExercise(e, SETS).lessons) {
@@ -442,12 +452,12 @@ test('Levels 1–3: addresses and pages', () => {
   const p = q => readTypingParams(new URLSearchParams(q), {});
   assert.equal(p('level=2&set=fruit').set, 'fruit'); assert.equal(p('level=1&set=fruit').set, null); assert.equal(p('level=4&set=x').set, null);
   assert.equal(typingRoute({level: 2, set: 'fruit', mode: 'native'}), '#/hanzi/practice/typing?level=2&set=fruit&keyboard=native');
-  for (const level of [1, 2, 3, 4]) assert.equal((exercisesPage({level, mode: 'native'}).match(/&set=/g) || []).length, exercisesFor(level).length);
+  for (const level of [1, 2, 3, 4, 5]) assert.equal((exercisesPage({level, mode: 'native'}).match(/&set=/g) || []).length, exercisesFor(level).length);
   assert.match(practicePage({level: 1, set: 'animals', mode: 'native'}), /Pets &amp; Chinese Zodiac/);
   assert(!/typing-retry/.test(wordsPage({level: 1, set: 'nature', mode: 'native'}))); assert.match(wordsPage({level: 1, set: 'nature', mode: 'native'}, true), /typing-retry/);
 });
 test('a whole exercise is one text: same points and bonus, positions kept, nothing to press between items', () => {
-  for (const list of [...EXERCISES.map(e => buildExercise(e, SETS).lessons), LESSONS[4], LESSONS[5]]) {
+  for (const list of [...EXERCISES.map(e => buildExercise(e, SETS).lessons)]) {
     const all = joinLessons(list), s = createSession(all); assert.deepEqual(validateLesson(all), []); assert.equal(all.items.length, list.length);
     let points = 0, bonus = 0;
     for (const l of list) { // each item typed as one submission, then its mark
