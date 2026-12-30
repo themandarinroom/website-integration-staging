@@ -1,0 +1,130 @@
+/* Typing Practice (Hanzi → Practice). Colours, fonts and radii come from tmr-tokens.css; cards from pinyin.css. */
+.typing-modes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.typing-modes a{display:inline-flex;align-items:center;min-height:var(--tmr-control-height,44px);padding:0 16px;border:1px solid var(--line);border-radius:var(--tmr-radius-button,10px);color:var(--ink);text-decoration:none;font-weight:600}
+.typing-modes a[aria-current]{background:var(--tmr-green-soft,#e2f0e9);border-color:var(--green);color:#1c6242}
+.typing-mode-note{color:var(--muted);margin:0 0 18px;line-height:1.45}
+.typing-levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.typing-levels .pinyin-nav-card{padding:18px 16px;min-height:0}
+.typing-levels .pinyin-nav-card h2{font-size:19px}
+.typing-exercises{grid-template-columns:repeat(3,minmax(0,1fr))}
+.typing-exercises.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.typing-modes button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border:1px solid var(--green);border-radius:var(--tmr-radius-button,10px);background:var(--tmr-green-soft,#e2f0e9);color:#1c6242;cursor:pointer}
+.typing-levels .pinyin-nav-card h2 span{display:block;font-size:15px;margin-bottom:4px}
+.typing-cover{display:flex;align-items:center;justify-content:center;height:150px;margin-bottom:6px}
+.typing-cover img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.pinyin-nav-card.mint{background:var(--tmr-mint)}
+
+/* Practice uses the whole visible window; the site header and footer come back on leaving. */
+.typing-active{overflow:hidden}
+.typing-active .site-header,.typing-active .site-footer,.typing-active .skip-link{display:none}
+.typing-practice{position:fixed;left:0;right:0;top:0;height:var(--typing-height,100vh);transform:translateY(var(--typing-top,0));z-index:20;display:flex;flex-direction:column;background:var(--tmr-page,#fff);color:var(--ink);padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+.typing-practice button,.typing-practice a{touch-action:manipulation}
+.typing-practice button{font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+.typing-practice :focus-visible{outline:3px solid #216daf;outline-offset:2px}
+.typing-bar{display:flex;align-items:center;gap:14px;min-height:52px;flex:none;border-bottom:1px solid var(--line)}
+.typing-bar h1{font-size:17px;margin:0;white-space:nowrap;display:flex;min-width:0}
+.typing-bar h1 b{font-weight:inherit;overflow:hidden;text-overflow:ellipsis}
+.typing-bar h1 span{color:var(--muted);font-weight:500;margin-left:6px}
+.typing-back,.typing-entry button,#typing-log-open,.typing-log button,.typing-finish a,.typing-finish button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tmr-control-height,44px);padding:0 14px;border:1px solid #cfdae2;border-radius:var(--tmr-radius-button,10px);background:#fff;color:var(--ink);text-decoration:none;font-weight:600}
+.typing-practice .primary{background:var(--green);border-color:var(--green);color:#fff}
+.typing-practice .primary:disabled{background:#eef2f4;border-color:#dfe6ea;color:#7f8d9b;cursor:default}
+.typing-score{flex:none;white-space:nowrap;display:flex;gap:18px;margin:0 0 0 auto;text-align:right}
+.typing-score div{display:flex;align-items:center;gap:8px}
+.typing-score dt{font-size:13px;color:var(--muted)}
+.typing-score dd{margin:0;font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;min-width:1.3em}
+
+.typing-stage{flex:1 1 50%;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 0 4px}
+.typing-prompt{--hanzi:56px;flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:safe center;gap:calc(var(--hanzi)*.12) calc(var(--hanzi)*.55);-webkit-overflow-scrolling:touch}
+.typing-prompt:focus,.typing-prompt:focus-visible{outline:none}
+.typing-item,.typing-part{display:flex;flex-direction:column;align-items:center}
+.typing-line{display:flex;white-space:nowrap}
+[data-level="4"] .typing-item,[data-level="5"] .typing-item{flex-basis:100%;min-width:0}
+[data-level="4"] .typing-line{flex-wrap:wrap;justify-content:center}
+/* A short text is a Chinese paragraph: from the left edge, the first line two characters in. */
+[data-level="5"] .typing-part{align-items:stretch}
+[data-level="5"] .typing-line{flex-wrap:wrap;row-gap:calc(var(--hanzi)*.12)}
+[data-level="5"] .typing-line::before{content:"";flex:none;width:calc(var(--hanzi)*2.32)}
+/* English: same size as the pinyin. Words may be narrower than their English, so it may take two lines. */
+.typing-english{display:none;font-size:calc(var(--hanzi)/2);line-height:1.15;color:#3b92d1;text-align:center;max-width:calc(var(--hanzi)*4.5)}
+.typing-prompt.english .typing-english{display:block}
+[data-level="4"] .typing-english,[data-level="5"] .typing-english{max-width:100%}
+[data-level="5"] .typing-english{text-align:left;text-indent:2em;line-height:1.3;margin-top:calc(var(--hanzi)*.2)}
+.typing-group{display:inline-flex;white-space:nowrap}
+.typing-cell{position:relative;display:inline-flex;flex-direction:column;align-items:center;min-width:calc(var(--hanzi)*1.16);padding:0 calc(var(--hanzi)*.05);line-height:1.2;color:#7c8791}
+.typing-cell.mark{min-width:var(--hanzi);padding:0}
+.typing-hanzi{font-size:var(--hanzi);font-weight:500}
+.typing-pinyin{font-size:calc(var(--hanzi)/2)}
+/* Typing changes colour only: same size, weight and position. Grey = to type, black = right, red = wrong. */
+.typing-cell.done{color:#111111}
+.typing-cell.wrong{color:#c62828}
+.typing-cell.caret::before{content:"";position:absolute;left:-1px;bottom:calc(var(--hanzi)*.1);width:3px;height:var(--hanzi);background:#216daf;animation:typing-caret 1.1s step-end infinite}
+@keyframes typing-caret{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.typing-cell.caret::before{animation:none}}
+#typing-english{white-space:nowrap}#typing-english span{margin-right:.28em}
+#typing-english[aria-pressed=true]{background:#e6f2fb;border-color:#3b92d1}
+[data-level="4"] .compact .typing-item{flex-basis:auto}
+
+.typing-entry{display:flex;gap:8px;align-items:stretch;flex:none}
+.typing-field{flex:1;min-width:0;height:56px;box-sizing:border-box;margin:0;padding:9px 12px;border:2px solid #b9cbd8;border-radius:var(--tmr-radius-button,10px);background:#fff;color:var(--ink);font-family:inherit;font-size:26px;line-height:34px;overflow:auto;resize:none;overflow-wrap:anywhere;-webkit-appearance:none;appearance:none}
+.typing-entry .typing-field:focus{outline:none;border-color:#216daf}
+textarea.typing-field::placeholder{white-space:nowrap;font-size:18px;color:#6c7f90}
+.typing-choices{position:absolute;left:0;top:0;z-index:1;max-width:calc(100% - 16px);box-sizing:border-box;padding:3px 5px 4px;border:1px solid #9fb6c6;border-radius:10px;background:#fff;box-shadow:0 4px 16px #10243a40;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.typing-choices[hidden]{display:none}
+.typing-buffer{display:block;overflow:hidden;white-space:nowrap;font-size:18px;line-height:22px;color:#216daf;padding:0 6px}
+.typing-entry .typing-status{flex:1;min-width:0;align-self:center}
+.typing-status{flex:none;margin:0;min-height:22px;font-size:15px;line-height:22px;color:#4c6078;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.typing-keyboard{flex:1 1 50%;min-height:min(267px,56%);display:flex;flex-direction:column;gap:5px;margin:0 -14px;padding:6px 10px 8px;background:#e9eff3;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.typing-candidates{display:flex;gap:2px;height:44px}
+.typing-candidates>div{flex:0 1 auto;min-width:0;display:flex;align-items:center;overflow-x:auto;white-space:nowrap;color:#4c6078}
+.typing-candidates button{flex:none;min-width:44px;height:44px;border:0;border-radius:8px;background:#fff;padding:0 10px;font-size:22px;white-space:nowrap}
+.typing-candidates button small{font-size:13px;color:var(--muted);margin-right:5px}
+.typing-candidates [data-choice="0"]{background:var(--tmr-green-soft,#e2f0e9)}
+.typing-candidates button:disabled{color:#b3bfc9;cursor:default}
+.typing-row{display:flex;gap:5px;flex:1;min-height:0;justify-content:center}
+.typing-key{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 2px;border:1px solid #cbd7df;border-radius:8px;background:#fff;font-size:20px;line-height:1}
+.typing-key.wide{flex-grow:1.7;font-size:15px;background:#f6f9fb}
+.typing-key.space{flex-grow:6;font-size:15px}
+.typing-key-main{font-size:inherit;font-weight:600}
+.typing-key.mark{font-size:26px}
+.typing-key-small{position:absolute;left:8px;top:6px;font-size:16px;color:var(--muted)}
+.typing-practice .typing-key.active{background:#216daf;border-color:#216daf;color:#fff}
+.typing-key.active .typing-key-small{color:#fff}
+
+/* The other tools' footer: left, centre, right. Low, so that the exercise still fits one screen. */
+.typing-credit{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;box-sizing:border-box;width:min(100%,1124px);margin:0 auto;padding:5px 0 calc(5px + env(safe-area-inset-bottom));color:#68766f;font-size:12px;line-height:16px}
+.typing-credit span:nth-child(2){text-align:center}.typing-credit span:last-child{text-align:right}
+
+.typing-finish{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#fffffff5;font-size:19px;text-align:center}
+.typing-finish h2{font-size:30px;margin:0 0 6px}.typing-finish p{margin:0}
+.typing-finish>div{display:flex;gap:10px;margin-top:14px}
+.typing-times{display:flex;gap:12px;margin:10px 0 0}.typing-times div{padding:8px 14px;border:1px solid var(--line);border-radius:10px}
+.typing-times dt{font-size:14px;color:var(--muted)}.typing-times dd{margin:0}
+.typing-clock,.typing-times dd{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-variant-numeric:tabular-nums}
+.typing-clock{flex:none;padding:3px 10px;border-radius:8px;background:#10231b;color:#7df0a8;font-size:22px;letter-spacing:.04em}
+.typing-times dd{font-size:26px}.typing-record{color:#1d7a46;font-weight:700}
+.typing-log{position:absolute;inset:0;z-index:2;background:#fff;padding:14px;display:flex;flex-direction:column;gap:8px}
+.typing-log[hidden]{display:none}
+.typing-log p,.typing-log h2{margin:0}.typing-log textarea{flex:1;font:13px/1.4 ui-monospace,Menlo,monospace}.typing-log div{display:flex;flex-wrap:wrap;gap:8px}
+
+@media(max-width:999px){
+  /* Two-line labels leave room for the exercise name beside the clock. */
+  .typing-score dt{white-space:normal;line-height:1.1;width:66px}.typing-score div+div dt{width:96px}
+  .typing-levels{gap:10px}.typing-levels .pinyin-nav-card{padding:14px 12px}.typing-levels .pinyin-nav-card h2{font-size:17px}
+  .typing-cover{height:110px}
+}
+@media(max-width:700px){
+  .typing-credit{grid-template-columns:1fr;gap:0;padding-top:3px;text-align:center;line-height:14px}.typing-credit span:last-child{text-align:center}
+  .typing-levels,.typing-exercises,.typing-exercises.four{grid-template-columns:minmax(0,1fr)}
+  .typing-practice{padding-left:8px;padding-right:8px}
+  .typing-bar{gap:8px}.typing-bar h1{font-size:15px}.typing-score{gap:10px}.typing-score div{flex-direction:column-reverse;gap:0}.typing-score dt{font-size:10px}.typing-score dd{font-size:18px;line-height:1.1}
+  .typing-entry button{padding:0 10px}.typing-field{font-size:22px}
+  .typing-keyboard{margin:0 -8px;padding-left:4px;padding-right:4px;gap:4px}.typing-row{gap:3px}.typing-key{font-size:16px;border-radius:6px;}.typing-key.mark{font-size:18px}.typing-key.wide{font-size:11px}.typing-key-small{font-size:10px;left:2px;top:2px}
+}
+/* Phone: the scores and the count matter more than the name, which stays for screen readers. */
+@media(max-width:480px){.typing-entry #typing-english span{display:none}.typing-bar h1 b{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+  .typing-back{padding:0 9px}.typing-score{gap:8px}.typing-score dt{width:52px}.typing-score div+div dt{width:66px}.typing-score div{align-items:center;text-align:center}.typing-clock{font-size:16px;padding:3px 6px;letter-spacing:0}
+  .typing-times{gap:6px}.typing-times div{padding:6px 8px}.typing-times dd{font-size:19px}
+}
+/* Little height (iPad landscape with its keyboard open): keep text, field and score; tighten the rest. */
+@media(max-height:520px){.typing-credit{display:none}.typing-bar{min-height:46px}.typing-keyboard{gap:3px;padding-top:4px}}

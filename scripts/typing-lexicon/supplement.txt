@@ -1,0 +1,343 @@
+# Primary-school words that are missing from, or rare in, the general dictionary. General vocabulary only: never add
+# text just because an exercise uses it (candidates must stay independent of the answers).
+# word            (reading taken from the source dictionary)
+# word<TAB>pinyin (reading given here; v = ü)
+墨尔本
+袋鼠
+考拉
+悉尼
+堪培拉	kan pei la
+布里斯班	bu li si ban
+珀斯	po si
+阿德莱德	a de lai de
+达尔文
+霍巴特	huo ba te
+鸸鹋	er miao
+袋熊	dai xiong
+鸭嘴兽	ya zui shou
+安娜
+丽丽
+玛丽
+体育课
+数学课	shu xue ke
+中文课	zhong wen ke
+英文课	ying wen ke
+音乐课	yin yue ke
+美术课	mei shu ke
+科学课	ke xue ke
+铅笔盒	qian bi he
+橡皮
+蜡笔
+彩色笔	cai se bi
+剪刀
+胶水
+尺子
+书包
+打篮球
+踢足球
+打网球	da wang qiu
+打乒乓球	da ping pang qiu
+打羽毛球	da yu mao qiu
+打排球	da pai qiu
+打板球	da ban qiu
+板球	ban qiu
+橄榄球
+网球
+乒乓球
+羽毛球
+滑板
+滑雪
+骑自行车
+骑马
+画画	hua hua
+唱歌
+跳舞
+跑步
+游泳
+冰淇淋
+冰激凌	bing ji ling
+三明治
+汉堡包	han bao bao
+薯条
+披萨	pi sa
+比萨饼	bi sa bing
+寿司
+饺子
+面条
+包子
+炒饭
+米饭
+果汁
+橙汁
+牛奶
+巧克力
+草莓
+菠萝
+芒果
+蓝莓	lan mei
+橙子
+橘子
+桃子
+梨子
+柠檬
+西红柿
+胡萝卜
+黄瓜
+土豆
+玉米
+熊猫
+老虎
+狮子
+大象
+长颈鹿
+猴子
+兔子
+老鼠
+斑马
+鳄鱼
+企鹅
+海豚
+鲨鱼
+乌龟
+蝴蝶
+蜜蜂
+蚂蚁
+蜘蛛
+小狗
+小猫
+小鸟
+小鱼	xiao yu
+粉红色
+橙色
+紫色
+灰色
+棕色
+眼睛
+鼻子
+耳朵
+嘴巴
+头发
+肚子
+爷爷
+奶奶
+外公
+外婆
+叔叔
+阿姨
+哥哥
+姐姐
+弟弟
+妹妹
+春节
+中秋节
+端午节
+元宵节
+月饼
+粽子
+灯笼
+舞龙	wu long
+舞狮	wu shi
+红包
+星期一
+星期二
+星期三
+星期四
+星期五
+星期六
+星期天
+星期日
+晴天
+阴天
+下雨
+下雪
+刮风
+校服
+帽子
+裤子
+裙子
+袜子
+鞋子
+脚趾头	jiao zhi tou
+金鱼	jin yu
+仓鼠	cang shu
+豚鼠	tun shu
+蜥蜴	xi yi
+马马虎虎	ma ma hu hu
+树熊	shu xiong
+金丝猴	jin si hou
+丹顶鹤	dan ding he
+雪豹	xue bao
+藏羚羊	zang ling yang
+甜甜圈	tian tian quan
+棒棒糖	bang bang tang
+泡泡糖	pao pao tang
+沙拉	sha la
+桔子	ju zi
+猕猴桃	mi hou tao
+树干	shu gan
+仙人掌	xian ren zhang
+彩虹色	cai hong se
+维多利亚	wei duo li ya
+新南威尔士	xin nan wei er shi
+昆士兰	kun shi lan
+塔斯马尼亚	ta si ma ni ya
+北领地	bei ling di
+首都直辖区	shou du zhi xia qu
+校务处	xiao wu chu
+游乐场	you le chang
+医务室	yi wu shi
+小卖部	xiao mai bu
+足球场	zu qiu chang
+忍者	ren zhe
+文具袋	wen ju dai
+削笔刀	xue bi dao
+胶棒	jiao bang
+水彩笔	shui cai bi
+毛笔	mao bi
+荧光笔	ying guang bi
+胶带	jiao dai
+订书机	ding shu ji
+春联	chun lian
+福字	fu zi
+年糕	nian gao
+鞭炮	bian pao
+生肖	sheng xiao
+十二生肖	shi er sheng xiao
+除夕	chu xi
+年夜饭	nian ye fan
+拜年	bai nian
+压岁钱	ya sui qian
+剪纸	jian zhi
+中国结	zhong guo jie
+年兽	nian shou
+年年有余	nian nian you yu
+斯里兰卡	si li lan ka
+萨摩亚	sa mo ya
+老挝	lao wo
+跳绳	tiao sheng
+澳式橄榄球	ao shi gan lan qiu
+圣诞袜	sheng dan wa
+驯鹿	xun lu
+雪橇	xue qiao
+铃铛	ling dang
+姜饼人	jiang bing ren
+拐杖糖	guai zhang tang
+花环	hua huan
+贺卡	he ka
+彩灯	cai deng
+火鸡	huo ji
+布丁	bu ding
+烟囱	yan cong
+露营	lu ying
+远足	yuan zu
+园艺	yuan yi
+遛狗	liu gou
+美发师	mei fa shi
+牙医	ya yi
+轮船	lun chuan
+救护车	jiu hu che
+坐好	zuo hao
+合上	he shang
+# Numbers 11–99
+十一	shi yi
+十二	shi er
+十三	shi san
+十四	shi si
+十五	shi wu
+十六	shi liu
+十七	shi qi
+十八	shi ba
+十九	shi jiu
+二十	er shi
+二十一	er shi yi
+二十二	er shi er
+二十三	er shi san
+二十四	er shi si
+二十五	er shi wu
+二十六	er shi liu
+二十七	er shi qi
+二十八	er shi ba
+二十九	er shi jiu
+三十	san shi
+三十一	san shi yi
+三十二	san shi er
+三十三	san shi san
+三十四	san shi si
+三十五	san shi wu
+三十六	san shi liu
+三十七	san shi qi
+三十八	san shi ba
+三十九	san shi jiu
+四十	si shi
+四十一	si shi yi
+四十二	si shi er
+四十三	si shi san
+四十四	si shi si
+四十五	si shi wu
+四十六	si shi liu
+四十七	si shi qi
+四十八	si shi ba
+四十九	si shi jiu
+五十	wu shi
+五十一	wu shi yi
+五十二	wu shi er
+五十三	wu shi san
+五十四	wu shi si
+五十五	wu shi wu
+五十六	wu shi liu
+五十七	wu shi qi
+五十八	wu shi ba
+五十九	wu shi jiu
+六十	liu shi
+六十一	liu shi yi
+六十二	liu shi er
+六十三	liu shi san
+六十四	liu shi si
+六十五	liu shi wu
+六十六	liu shi liu
+六十七	liu shi qi
+六十八	liu shi ba
+六十九	liu shi jiu
+七十	qi shi
+七十一	qi shi yi
+七十二	qi shi er
+七十三	qi shi san
+七十四	qi shi si
+七十五	qi shi wu
+七十六	qi shi liu
+七十七	qi shi qi
+七十八	qi shi ba
+七十九	qi shi jiu
+八十	ba shi
+八十一	ba shi yi
+八十二	ba shi er
+八十三	ba shi san
+八十四	ba shi si
+八十五	ba shi wu
+八十六	ba shi liu
+八十七	ba shi qi
+八十八	ba shi ba
+八十九	ba shi jiu
+九十	jiu shi
+九十一	jiu shi yi
+九十二	jiu shi er
+九十三	jiu shi san
+九十四	jiu shi si
+九十五	jiu shi wu
+九十六	jiu shi liu
+九十七	jiu shi qi
+九十八	jiu shi ba
+九十九	jiu shi jiu
+# Ages
+一岁	yi sui
+两岁	liang sui
+三岁	san sui
+四岁	si sui
+五岁	wu sui
+六岁	liu sui
+七岁	qi sui
+八岁	ba sui
+九岁	jiu sui
+十岁	shi sui
+十一岁	shi yi sui
+十二岁	shi er sui
