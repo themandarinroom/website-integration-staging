@@ -108,13 +108,13 @@ This replaces two Phase B rules: "finished text turns grey" and "no red marks".
 | 29 Dec 2026 | Preview updated: `dist/` of `a589920`, expires 28 Jan 2027 | 109/109 files identical; Chrome 132/132 and WebKit view 18/18 on the preview. B2 (owner, Mac Safari and Chrome) and B3 pending |
 | 30 Dec 2026 | Phase C, Levels 1–3: 11 exercises. Preview = `dist/` of `5f2aa86`, expires 29 Jan 2027 | Unit 299/299; Chrome 184/184 locally and on the preview; 110/110 files identical. B2 and B3 pending |
 | 30 Dec 2026 | Owner's five changes: one-screen exercises, grey/black/red, running cursor, simpler cards, covers. Preview = `dist/` of `6548158`, expires 29 Jan 2027 | Unit 301/301; Chrome 259/259 locally and on the preview; WebKit view 18/18; 110/110 files identical. B2 and B3 pending |
-| 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `c84dba6`, expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18; every file identical. B2 and B3 pending |
+| 30 Dec 2026 | Level 4 (four exercises) and Show English. Preview = `dist/` of `ce47035` (`c84dba6` + one capital letter in the Level 5 English), expires 29 Jan 2027 | Unit 303/303; Chrome 554/554 on the preview; WebKit view 18/18 on `c84dba6`; every file identical. B2 and B3 pending |
 
 ## 7. Phase C content
 
 **Level 4, approved by the owner on 30 Dec 2026:** How Are You? 5 sentences, Age 5, Asking Permission 6, Classroom Communication 6. Bonus words are written by sentence in `exercises.mjs`. A whole sentence in one submission earns no bonus. Classroom Communication is published without final marks, so typing adds 。; the database is unchanged. Known limit: the page keyboard does not offer 借一支铅笔 as one choice (借 + 一支铅笔 works and earns 1).
 
-**Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and awaits the owner's review.
+**Show English:** a button in every exercise shows the published English under each word or sentence, in light blue (#3b92d1) at the pinyin size; the same button hides it. Off at the start, never affects typing or points. English for 男, 女 and the two Level 5 samples was written for this tool and approved by the owner on 30 Dec 2026.
 
 **Levels 1–3, chosen by the owner on 30 Dec 2026** (`exercises.mjs`):
 
