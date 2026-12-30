@@ -105,7 +105,7 @@ export function createCandidateEngine(lexicon) {
     const add = (text, end) => { if (out.size < MAX_CANDIDATES && !out.has(text)) out.set(text, {text, letters: end}); };
     // 1. The whole input: dictionary words and the best multi-word conversions, by cost.
     const whole = [
-      ...at(first).filter(w => w.end === input.length).slice(0, 40).map(w => ({text: w.word, cost: w.cost + WORD_COST, single: w.count === 1})),
+      ...at(first).filter(w => w.end === input.length).map(w => ({text: w.word, cost: w.cost + WORD_COST, single: w.count === 1})),
       ...best[input.length].slice(0, SENTENCES).filter(p => p.words > 1 && p.cost <= best[input.length][0].cost + SENTENCE_SPREAD)
     ].sort((a, b) => a.cost - b.cost);
     whole.forEach(c => add(c.text, input.length));

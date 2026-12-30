@@ -1,5 +1,5 @@
-// Phase C preparation: turns published teaching content into typing lessons. Pure: no network, no page.
-// Not used by the student page yet. Input engine, candidate engine and scoring do not import this file; they only
+// Turns published teaching content into typing lessons. Pure: no network, no page. exercises.mjs decides which content
+// goes together. Input engine, candidate engine and scoring do not import this file; they only
 // receive a finished lesson, so a new content source never changes how typing works.
 import {lesson, validateLesson} from './lessons.mjs';
 
@@ -31,6 +31,23 @@ export function fromVocabularyItem(item, setId) {
   if (SENTENCE_END.test(text)) return build(4, text, item.pinyin, source);
   return hanCount(text) === 1 ? build(1, text, item.pinyin, source) : build(2, text, item.pinyin, source, [[0, text]]);
 }
+
+const read = (item, setId) => [String(item.chinese || '').trim(), item.pinyin, `vocabulary:${setId}/${item.id}`];
+
+/** Any item of a word exercise → Level 2. A single character is typed too, but one character never earns the bonus. */
+export function fromWord(item, setId) {
+  const [text, pinyin, source] = read(item, setId);
+  return build(2, text, pinyin, source, hanCount(text) > 1 ? [[0, text]] : []);
+}
+
+/** An item the owner chose as a phrase → Level 3. The words before the final mark are the one bonus unit. */
+export function fromPhrase(item, setId) {
+  const [text, pinyin, source] = read(item, setId);
+  return build(3, text, pinyin, source, [[0, text.replace(SENTENCE_END, '')]]);
+}
+
+/** One character from a fixed list → Level 1. */
+export const fromCharacter = (character, pinyin, source) => build(1, character, pinyin, source);
 
 /** One Speaking Practice line ({words: [{hanzi, pinyin}]}) → Level 4. Its word boxes are not treated as bonus units. */
 export function fromSpeakingLine(line, practiceId, lineId) {

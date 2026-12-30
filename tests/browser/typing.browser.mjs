@@ -1,6 +1,6 @@
 // Chinese Typing Phase B: automated browser check (headless Chrome via the DevTools protocol; read-only site).
 //   node tests/browser/typing.browser.mjs <outDir> <base URL of dist/> [part]
-// Parts are independent and may run at the same time: keyboard, native, chromebook, ipad (default: all, one after another).
+// Parts are independent and may run at the same time: keyboard, native, exercises, chromebook, chromebook-window, ipad, ipad-keyboard (default: all, one after another).
 // Emulated viewports and Chrome's own composition events. This is NOT a real iPad or Chromebook acceptance test.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import path from 'node:path';
 const outDir = path.resolve(process.argv[2] || 'typing-browser-results');
 const base = (process.argv[3] || 'http://localhost:8860/').replace(/\/?$/, '/');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PARTS = ['keyboard', 'native', 'chromebook', 'ipad'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
+const PARTS = ['keyboard', 'native', 'exercises', 'chromebook', 'chromebook-window', 'ipad', 'ipad-keyboard'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
 if (part !== 'all' && !PARTS.includes(part)) throw new Error(`Unknown part ${part}`);
 const runs = name => part === 'all' || part === name;
 fs.mkdirSync(path.join(outDir, 'screenshots'), {recursive: true});
@@ -68,6 +68,7 @@ const layout = () => evaluate(`(()=>{const box=s=>document.querySelector(s)?.get
    off:Math.max(...[...document.querySelectorAll('.typing-cell:not(.mark)')].map(e=>Math.abs(mid(e.children[0])-mid(e.children[1])))),
    prompt:p.clientHeight,scrolls:p.scrollHeight>p.clientHeight+1,keyboardShare:document.querySelector('.typing-keyboard')?Math.round(box('.typing-keyboard').height/innerHeight*100):0,
    minKey:Math.min(...[...document.querySelectorAll('.typing-key')].map(k=>Math.min(k.offsetWidth,k.offsetHeight)),999),
+   scoreLines:Math.max(...[...document.querySelectorAll('.typing-score dt')].map(e=>Math.round(e.offsetHeight/parseFloat(getComputedStyle(e).fontSize)))),
    header:getComputedStyle(document.querySelector('.site-header')).display}})()`);
 
 let s;
@@ -119,19 +120,19 @@ try {
   await tap('Backspace'); await keys('da'); await pick('打'); await keys('lanqiu'); await tap(' '); await tap('.'); await click('#typing-next');
   s = await read(); same('Next keeps the total', [s.text, s.points, s.bonus], ['', 6, 2]);
 
-  // Finishing a level, then playing again
-  await open('#/hanzi/practice/typing?level=2&keyboard=interactive');
-  for (const [py, zh] of [['xiongmao', '熊猫'], ['lanqiu', '篮球'], ['lvse', '绿色'], ['aodaliya', '澳大利亚']]) { await keys(py); await pick(zh); await click('#typing-next'); }
-  same('Level 2 finished: 10 points, 4 bonus', await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`), [10, 4]); await shot('level-complete');
+  // Finishing an exercise, then playing again
+  await open('#/hanzi/practice/typing?level=2&keyboard=interactive'); await click('.typing-exercises a'); for (let i = 0; i < 60 && !await evaluate(`!!document.querySelector('.typing-practice')&&!/Loading/.test(document.querySelector('#typing-candidates').textContent)`); i++) await sleep(100);
+  for (const [py, zh] of [['baba', '爸爸'], ['mama', '妈妈'], ['gege', '哥哥'], ['jiejie', '姐姐'], ['wo', '我'], ['didi', '弟弟'], ['meimei', '妹妹']]) { await keys(py); await pick(zh); await click('#typing-next'); }
+  same('Level 2 Family finished: 13 points, 6 bonus', await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`), [13, 6]); await shot('level-complete');
   await tap('a'); await click('.typing-finish button'); s = await read(); same('Play again starts from zero', [s.points, s.bonus, s.buffer, s.text], [0, 0, '', '']);
   }
 
   // 2. Native keyboard: real composition events from Chrome
+  const compose = async (letters, text) => { for (let i = 1; i <= letters.length; i++) await send('Input.imeSetComposition', {text: letters.slice(0, i), selectionStart: i, selectionEnd: i}); const mid = await read(); await send('Input.insertText', {text}); return mid; };
   if (runs('native')) {
   await size(810, 1080, true); await open('#/hanzi/practice/typing?level=4&keyboard=native');
   check('native mode shows no website keyboard', await evaluate(`!document.querySelector('.typing-keyboard')&&document.querySelector('#typing-field').tagName==='TEXTAREA'`));
   await evaluate(`document.querySelector('#typing-field').focus()`);
-  const compose = async (letters, text) => { for (let i = 1; i <= letters.length; i++) await send('Input.imeSetComposition', {text: letters.slice(0, i), selectionStart: i, selectionEnd: i}); const mid = await read(); await send('Input.insertText', {text}); return mid; };
   const mid = await compose('woxihuan', '我喜欢'); same('IME: nothing judged during composition', [mid.points, mid.bonus, mid.done, mid.status], [0, 0, 0, '']);
   s = await read(); same('IME: 我喜欢 confirmed once = 3 + 1', [s.text, s.points, s.bonus], ['我喜欢', 3, 1]);
   await compose('dalanqiu', '打篮球'); await send('Input.insertText', {text: '.'}); s = await read(); same('IME: English full stop is not accepted', [s.points, s.bonus, s.next, s.status], [6, 2, false, 'Use Chinese punctuation.']);
@@ -170,25 +171,54 @@ try {
   await size(810, 1010, true);
   }
 
+  if (runs('exercises')) {
+  // Every exercise of Levels 1–3 from start to finish: each word typed as one submission, on one line, fully visible
+  const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6]};
+  await size(810, 640, true);
+  for (const [q, expected] of Object.entries(EXPECTED)) {
+    await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0, n = 0; const bad = [];
+    for (; n < 40 && !await evaluate(`!!document.querySelector('.typing-finish')`); n++) {
+      const text = await evaluate(`[...document.querySelectorAll('.typing-hanzi')].map(e=>e.textContent).join('')`), words = text.replace('！', ''), count = [...words].length;
+      const l = await layout(), rows = await evaluate(`new Set([...document.querySelectorAll('.typing-cell')].map(e=>e.offsetTop)).size`);
+      if (l.visible.length || l.scrolls || rows !== 1 || l.off >= .6) bad.push([text, rows, l]);
+      await evaluate(`document.querySelector('#typing-field').focus()`); await compose('a', words); if (words !== text) await send('Input.insertText', {text: '！'});
+      points += count; bonus += count > 1; await click('#typing-next');
+    }
+    const total = await evaluate(`[...document.querySelectorAll('.typing-finish b')].map(b=>+b.textContent)`);
+    same(`L${q}: ${n} items completed, totals right, one line each`, [total, n, bad], [expected?.slice(0, 2) ?? [points, bonus], expected?.[2] ?? n, []]);
+  }
+  // The word list cannot be reached: a message and Try again, not an empty page
+  await send('Network.enable'); await send('Network.setBlockedURLs', {urls: ['*firestore.googleapis.com*']}); const quiet = problems.length;
+  await send('Page.navigate', {url: 'about:blank'}); await send('Page.navigate', {url: base + '#/hanzi/practice/typing?level=1&set=nature&keyboard=native'}); for (let i = 0; i < 80 && !await evaluate(`!!document.querySelector('#typing-retry')`); i++) await sleep(100);
+  check('words cannot load: message with Try again', await evaluate(`!!document.querySelector('#typing-retry')`)); await shot('words-failed');
+  await send('Network.setBlockedURLs', {urls: []}); await sleep(200); problems.length = quiet; await click('#typing-retry'); for (let i = 0; i < 80 && !await evaluate(`!!document.querySelector('.typing-practice')`); i++) await sleep(100);
+  check('Try again loads the words', await evaluate(`document.querySelector('.typing-hanzi')?.textContent==='日'`));
+
+  }
+
   // 3. Layout at each size, every level. "keyboard-open" sizes stand in for the space left above the iPad keyboard.
   const SIZES = {'chromebook-1366x768': [1366, 768, 'interactive'], 'chromebook-1366x768-browser-window': [1366, 625, 'interactive'], 'chromebook-1280x720': [1280, 720, 'interactive'], 'chromebook-1280x720-browser-window': [1280, 580, 'interactive'], desktop: [1440, 900, 'interactive'],
     'ipad-portrait': [810, 1080, 'native'], 'ipad-landscape': [1080, 810, 'native'], 'ipad-portrait-keyboard-open': [810, 640, 'native'], 'ipad-landscape-keyboard-open': [1080, 340, 'native'],
     'ipad-portrait-interactive': [810, 1010, 'interactive'], 'ipad-landscape-interactive': [1080, 740, 'interactive'], 'phone-native': [375, 667, 'native']};
   for (const [name, [w, h, mode]] of Object.entries(SIZES)) {
-    if (!runs(/ipad|phone/.test(name) ? 'ipad' : 'chromebook')) continue;
+    if (!runs(/ipad|phone/.test(name) ? (/open|phone/.test(name) ? 'ipad-keyboard' : 'ipad') : /window|desktop/.test(name) ? 'chromebook-window' : 'chromebook')) continue;
     await size(w, h, /ipad|phone/.test(name));
     await open(`#/hanzi/practice/typing?keyboard=${mode}`);
     const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
     same(`${name}: level page`, home, {over: 0, cards: 5, widths: 1}); await shot(`${name}-levels`);
+    for (const [level, count] of [[1, 4], [2, 6], [3, 1]]) {
+      await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`);
+      same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); await shot(`${name}-L${level}-exercises`);
+    }
     for (const level of [1, 2, 3, 4, 5]) {
-      await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`); const l = await layout();
-      check(`${name} L${level}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 32 && l.header === 'none' && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
-      if (level > 3) await shot(`${name}-L${level}`);
+      await open(`#/hanzi/practice/typing?level=${level}${['', '&set=animals', '&set=australia', '&set=festivals'][level] || ''}&keyboard=${mode}`); const l = await layout();
+      check(`${name} L${level}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 32 && l.header === 'none' && l.scoreLines <= 2 && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
+      if (level > 1) await shot(`${name}-L${level}`);
     }
   }
   // 4. Leaving the page: listeners and full-window layout are gone; the site is back
   if (runs('keyboard')) {
-  await size(1366, 768); await open('#/hanzi/practice/typing?level=1&keyboard=interactive'); await evaluate(`location.hash='#/hanzi/practice'`); await sleep(500);
+  await size(1366, 768); await open('#/hanzi/practice/typing?level=1&set=numbers&keyboard=interactive'); await evaluate(`location.hash='#/hanzi/practice'`); await sleep(500);
   same('leaving restores the site header', await evaluate(`[document.documentElement.className,getComputedStyle(document.querySelector('.site-header')).display!=='none',document.querySelector('main h1').textContent]`), ['', true, 'Practice']);
   check('after leaving, letter keys are not captured', await evaluate(`(()=>{const e=new KeyboardEvent('keydown',{key:'a',code:'KeyA',bubbles:true,cancelable:true});document.dispatchEvent(e);return !e.defaultPrevented})()`));
   await shot('practice-page');

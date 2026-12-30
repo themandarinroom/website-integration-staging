@@ -9,11 +9,15 @@ import {createWebKeyboard, ROWS, PUNCTUATION} from '../dist/typing/web-keyboard.
 import {LEVELS, LESSONS, validateLesson} from '../dist/typing/lessons.mjs';
 import {createDiagnostics, diagnosticsAllowed, scoreChange, REASONS} from '../dist/typing/diagnostics.mjs';
 import {plainPinyin, fromVocabularyItem, fromSpeakingLine, withReviewedUnits, collect} from '../dist/typing/content.mjs';
+import {EXERCISES, buildExercise, exercisesFor, findExercise} from '../dist/typing/exercises.mjs';
 import lexiconText from '../dist/typing/lexicon-data.mjs';
-import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage} from '../dist/typing/typing-view.mjs';
+import {recommendedMode, readTypingParams, typingRoute, levelsPage, practicePage, exercisesPage, wordsPage} from '../dist/typing/typing-view.mjs';
 import {parseRoute} from '../dist/routing.mjs';
 
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+// The published sets on 30 Dec 2026 (text and pinyin only). The page always reads the current ones.
+const SETS = JSON.parse(read('tests/fixtures/typing-sets.json'));
+const ALL = [...EXERCISES.flatMap(e => buildExercise(e, SETS).lessons), ...LESSONS[4], ...LESSONS[5]];
 const lexicon = parseLexicon(lexiconText);
 const engine = createCandidateEngine(lexicon);
 const SENTENCE = LESSONS[4][0]; // 我喜欢打篮球。
@@ -194,7 +198,7 @@ test('candidates are independent of the exercise and of scoring', () => {
   assert.notEqual(texts('da')[0], '打'); // the answer 打 is not promoted
 });
 test('every exercise can be typed: each character, and each bonus unit as one submission', () => {
-  for (const l of Object.values(LESSONS).flat()) {
+  for (const l of ALL) {
     const letters = (start, n) => l.pinyin.slice(start, start + n).join('').replace(/ü/g, 'v');
     Array.from(l.text).forEach((c, i) => { if (l.pinyin[i]) assert(texts(letters(i, 1)).includes(c), `${c} ${l.pinyin[i]}`); });
     for (const u of l.units) assert(texts(letters(u.start, Array.from(u.text).length)).slice(0, 18).includes(u.text), u.text);
@@ -294,7 +298,8 @@ test('unknown and browser keys are left to the browser', () => {
 // ---- Lessons, levels, pages ------------------------------------------------------------------------------------------
 test('five levels, valid lessons, one engine for all of them', () => {
   assert.deepEqual(LEVELS.map(l => l.name), ['Characters', 'Words', 'Phrases', 'Sentences', 'Short Texts']);
-  for (const {id} of LEVELS) for (const l of LESSONS[id]) {
+  for (const {id} of LEVELS) assert(ALL.some(l => l.level === id));
+  for (const l of ALL) {
     assert.deepEqual(validateLesson(l), [], l.text);
     const s = createSession(l); Array.from(l.text).forEach(c => s.append(c));
     const han = l.pinyin.filter(Boolean).length;
@@ -308,7 +313,7 @@ test('keyboard choice: recommended by device, always changeable, kept in the add
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', platform: 'MacIntel', maxTouchPoints: 5}), 'native'); // iPadOS
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (X11; CrOS x86_64) Chrome', maxTouchPoints: 10}), 'interactive');
   assert.equal(recommendedMode({userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0}), 'interactive');
-  assert.deepEqual(readTypingParams(p('level=4&keyboard=interactive'), {userAgent: 'iPad'}), {level: 4, mode: 'interactive', log: false});
+  assert.deepEqual(readTypingParams(p('level=4&keyboard=interactive'), {userAgent: 'iPad'}), {level: 4, set: null, mode: 'interactive', log: false});
   assert.equal(readTypingParams(p('level=9&keyboard=x'), {userAgent: 'iPad'}).level, null);
   assert.equal(readTypingParams(p('level=4&log=1'), {}).log, false); // needs a place where diagnostics are allowed
   assert.equal(readTypingParams(p('level=4&log=1'), {}, true).log, true);
@@ -383,7 +388,35 @@ test('published content becomes ordinary lessons; what does not fit is left out 
   const all = collect([v('鸡', 'ji'), v('鸡', 'ji'), v('A', 'a'), ok]);
   assert.deepEqual([all.levels[1].length, all.levels[4].length, all.skipped.length], [1, 1, 2]);
 });
+test('Levels 1–3: the exercises and contents the owner chose', () => {
+  const texts = (level, id) => buildExercise(findExercise(level, id), SETS).lessons.map(l => l.text);
+  assert.deepEqual([1, 2, 3, 4, 5].map(l => exercisesFor(l).length), [4, 6, 1, 0, 0]);
+  assert.equal(texts(1, 'numbers').join(''), '零一二三四五六七八九十');
+  assert.equal(texts(1, 'nature').join(''), '日月山水云河湖海岛树花草根果');
+  assert.equal(texts(1, 'animals').join(''), '狗猫马鸟鼠牛虎兔龙蛇羊猴鸡猪'); // 马 and 狗 are in both sets, used once
+  assert.equal(texts(1, 'pronouns').join(''), '你您我他她它男女');
+  assert.deepEqual(['family', 'colours', 'fruit', 'food', 'countries', 'australia'].map(id => texts(2, id).length), [7, 15, 20, 17, 26, 8]);
+  assert.deepEqual(texts(3, 'festivals'), ['新年快乐！', '恭喜发财！', '万事如意！', '年年有余！', '圣诞快乐！', '假期愉快！']);
+  for (const e of EXERCISES) { const r = buildExercise(e, SETS); assert.deepEqual(r.missing, []); for (const s of r.skipped) assert.equal(s.problem, 'same text already included'); }
+  assert.deepEqual(buildExercise(findExercise(2, 'family'), []), {lessons: [], skipped: [], missing: ['year2-family']});
+});
+test('Levels 1–3: a whole word or phrase earns 1 bonus, a single character none, ！ no points', () => {
+  for (const e of EXERCISES) for (const l of buildExercise(e, SETS).lessons) {
+    const words = l.text.replace('！', ''), n = Array.from(words).length, s = createSession(l); s.append(words);
+    assert.deepEqual([s.snapshot().points, s.snapshot().bonus], [n, n > 1 ? 1 : 0], l.text);
+    if (words !== l.text) { assert.equal(s.snapshot().complete, false); s.append('！'); }
+    assert.deepEqual([s.snapshot().points, s.snapshot().bonus, s.snapshot().complete], [n, n > 1 ? 1 : 0, true], l.text);
+  }
+});
+test('Levels 1–3: addresses and pages', () => {
+  const p = q => readTypingParams(new URLSearchParams(q), {});
+  assert.equal(p('level=2&set=fruit').set, 'fruit'); assert.equal(p('level=1&set=fruit').set, null); assert.equal(p('level=4&set=x').set, null);
+  assert.equal(typingRoute({level: 2, set: 'fruit', mode: 'native'}), '#/hanzi/practice/typing?level=2&set=fruit&keyboard=native');
+  for (const level of [1, 2, 3]) assert.equal((exercisesPage({level, mode: 'native'}).match(/&set=/g) || []).length, exercisesFor(level).length);
+  assert.match(practicePage({level: 1, set: 'animals', mode: 'native'}), /Pets &amp; Chinese Zodiac/);
+  assert(!/typing-retry/.test(wordsPage({level: 1, set: 'nature', mode: 'native'}))); assert.match(wordsPage({level: 1, set: 'nature', mode: 'native'}, true), /typing-retry/);
+});
 test('engines stay independent of the content source', () => {
-  for (const f of ['session', 'native-input', 'web-keyboard', 'candidates']) assert(!/lessons|content/.test((read(`dist/typing/${f}.mjs`).match(/^import .*$/gm) || []).join()), f);
-  assert(!/from '\.\/(session|candidates|native-input|web-keyboard)/.test(read('dist/typing/content.mjs')));
+  for (const f of ['session', 'native-input', 'web-keyboard', 'candidates']) assert(!/lessons|content|exercises/.test((read(`dist/typing/${f}.mjs`).match(/^import .*$/gm) || []).join()), f);
+  for (const f of ['content', 'exercises']) assert(!/from '\.\/(session|candidates|native-input|web-keyboard)/.test(read(`dist/typing/${f}.mjs`)), f);
 });

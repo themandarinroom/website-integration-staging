@@ -1,7 +1,9 @@
 // Typing Practice pages: pure HTML renderers (no DOM, no network). Behaviour is in typing-app.mjs.
 import {LEVELS} from './lessons.mjs';
+import {exercisesFor, findExercise} from './exercises.mjs';
 import {ROWS} from './web-keyboard.mjs';
 
+const html = text => text.replace(/&/g, '&amp;');
 export const TYPING_ROUTE = '#/hanzi/practice/typing';
 export const MODES = Object.freeze({native: 'Native Chinese Keyboard', interactive: 'Interactive Pinyin Keyboard'});
 
@@ -12,14 +14,14 @@ export function recommendedMode({userAgent = '', platform = '', maxTouchPoints =
   return iPad || /Android/.test(userAgent) ? 'native' : 'interactive';
 }
 
-/** The choices live in the address (no browser storage): ?level=4&keyboard=native */
+/** The choices live in the address (no browser storage): ?level=1&set=numbers&keyboard=native */
 export function readTypingParams(params, device, allowLog = false) {
   const level = Number(params.get('level'));
   const keyboard = params.get('keyboard');
-  return {level: LEVELS.some(l => l.id === level) ? level : null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: allowLog && params.get('log') === '1'};
+  return {level: LEVELS.some(l => l.id === level) ? level : null, set: findExercise(level, params.get('set'))?.id ?? null, mode: MODES[keyboard] ? keyboard : recommendedMode(device), log: allowLog && params.get('log') === '1'};
 }
-export function typingRoute({level = null, mode = null, log = false} = {}) {
-  const query = [level && `level=${level}`, mode && `keyboard=${mode}`, log && 'log=1'].filter(Boolean).join('&');
+export function typingRoute({level = null, set = null, mode = null, log = false} = {}) {
+  const query = [level && `level=${level}`, set && `set=${set}`, mode && `keyboard=${mode}`, log && 'log=1'].filter(Boolean).join('&');
   return TYPING_ROUTE + (query ? `?${query}` : '');
 }
 
@@ -38,18 +40,42 @@ export function levelsPage({mode, log}) {
   </section>`;
 }
 
+const typingTrail = ({mode, log}) => `<nav class="pinyin-trail" aria-label="Breadcrumb"><a href="#/hanzi">Hanzi</a><span class="pinyin-trail-sep" aria-hidden="true">/</span><a href="#/hanzi/practice">Practice</a><span class="pinyin-trail-sep" aria-hidden="true">/</span><a href="${typingRoute({mode, log})}">Typing</a></nav>`;
+
+/** The exercises of one level (Levels 1–3). */
+export function exercisesPage({level, mode, log}) {
+  const {name, description, colour} = LEVELS.find(l => l.id === level);
+  return `<section class="pinyin-page hanzi-page typing-home">
+  ${typingTrail({mode, log})}
+  <header class="pinyin-heading"><h1>${level}. ${name}</h1>
+  <p>${description}</p></header>
+  <div class="typing-levels typing-exercises${exercisesFor(level).length === 4 ? ' four' : ''}">${exercisesFor(level).map(e =>
+    `<a class="pinyin-nav-card ${colour}" href="${typingRoute({level, set: e.id, mode, log})}"><span class="typing-sample" lang="zh-Hans">${e.sample}</span><h2>${html(e.name)}</h2><p lang="zh-Hans">${e.chinese}</p></a>`).join('')}</div>
+  </section>`;
+}
+
+/** Shown while the words load, and when they cannot be loaded. */
+export function wordsPage({level, set, mode, log}, failed = false) {
+  return `<section class="pinyin-page hanzi-page typing-words">
+  ${typingTrail({mode, log})}
+  <header class="pinyin-heading"><h1>${html(findExercise(level, set).name)}</h1></header>
+  ${failed ? `<p role="alert">The words could not load. Check your connection and try again.</p>
+  <div class="typing-modes"><button type="button" id="typing-retry">Try again</button><a href="${typingRoute({level, mode, log})}">Exercises</a></div>` : '<p role="status">Loading the words…</p>'}
+  </section>`;
+}
+
 function keyButton(k) {
   const main = `<span class="typing-key-main">${k.label}</span>`;
   const small = k.top || k.hint ? `<span class="typing-key-small">${k.top || k.hint}</span>` : '';
   return `<button type="button" tabindex="-1" class="typing-key${k.size ? ` ${k.size}` : ''}${/^(Comma|Period|Semicolon|Quote|Backslash|Slash)$/.test(k.code) ? ' mark' : ''}" data-code="${k.code}"${k.shiftLabel ? ` data-label="${k.label}" data-shift-label="${k.shiftLabel}"` : ''}>${small}${main}</button>`;
 }
 
-export function practicePage({level, mode, log}) {
-  const {name} = LEVELS.find(l => l.id === level);
+export function practicePage({level, set = null, mode, log}) {
+  const {name} = findExercise(level, set) || LEVELS.find(l => l.id === level);
   return `<section class="typing-practice" data-mode="${mode}" data-level="${level}">
   <header class="typing-bar">
-    <a class="typing-back" href="${typingRoute({mode, log})}">Levels</a>
-    <h1>${name} <span id="typing-count"></span></h1>
+    <a class="typing-back" href="${typingRoute({level: set && level, mode, log})}">${set ? 'Exercises' : 'Levels'}</a>
+    <h1><b>${html(name)}</b> <span id="typing-count"></span></h1>
     ${log ? '<button type="button" id="typing-log-open">Diagnostics</button>' : ''}
     <dl class="typing-score"><div><dt>Character Points</dt><dd id="typing-points">0</dd></div><div><dt>Word &amp; Phrase Bonus</dt><dd id="typing-bonus">0</dd></div></dl>
   </header>

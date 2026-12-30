@@ -3,23 +3,52 @@ import {createSession, isHan} from './session.mjs';
 import {createNativeInput} from './native-input.mjs';
 import {createWebKeyboard} from './web-keyboard.mjs';
 import {LESSONS} from './lessons.mjs';
+import {buildExercise, exercisesFor, findExercise} from './exercises.mjs';
+import {loadVocabulary} from '../public-data.mjs';
 import {createDiagnostics, deviceInfo, diagnosticsAllowed, scoreChange, viewportInfo} from './diagnostics.mjs';
-import {levelsPage, practicePage, readTypingParams, typingRoute} from './typing-view.mjs';
+import {exercisesPage, levelsPage, practicePage, readTypingParams, typingRoute, wordsPage} from './typing-view.mjs';
 
 const MIN_HANZI = 32;                                       // px; pinyin is always half
 const SCROLL_HANZI = 36;                                    // used when the text has to scroll anyway
 const START_HANZI = {1: 96, 2: 80, 3: 72, 4: 56, 5: 44};
-export const BUILD = 'typing-b-2';                           // written into diagnostics files
+export const BUILD = 'typing-c-1';                           // written into diagnostics files
 const OPENING = /[“‘（《]/u;
 
+const ONE_LINE_MIN = 40;                                    // Levels 1–3: smaller text rather than a word split over two lines
+
+let vocabulary = null;                                      // published sets: one request per visit, again after a failure
 let diagnosticsStore = null;                                // kept while the tester moves between levels; never saved
 
 /** Shows the page for these route parameters inside `root`. Returns a function that removes everything again. */
 export function mountTyping(root, params, {win = window} = {}) {
-  const doc = root.ownerDocument;
   const options = readTypingParams(params, win.navigator, diagnosticsAllowed(win.location.hostname));
   if (!options.level) { root.innerHTML = levelsPage(options); return () => {}; }
+  if (!exercisesFor(options.level).length) return runPractice(root, options, LESSONS[options.level], win);
+  const exercise = findExercise(options.level, options.set);
+  if (!exercise) { root.innerHTML = exercisesPage(options); return () => {}; }
 
+  let release = () => {}, left = false;
+  async function open() {
+    root.innerHTML = wordsPage(options);
+    try {
+      const sets = exercise.sets ? await (vocabulary ||= loadVocabulary()) : [];
+      if (left) return;
+      const {lessons} = buildExercise(exercise, sets);
+      if (!lessons.length) throw new Error('No published words');
+      release = runPractice(root, options, lessons, win);
+    } catch {
+      vocabulary = null;
+      if (left) return;
+      root.innerHTML = wordsPage(options, true);
+      root.querySelector('#typing-retry').addEventListener('click', open);
+    }
+  }
+  open();
+  return () => { left = true; release(); };
+}
+
+function runPractice(root, options, lessons, win) {
+  const doc = root.ownerDocument;
   root.innerHTML = practicePage(options);
   const stop = new AbortController();
   const on = (target, type, handler, extra = {}) => target?.addEventListener(type, handler, {signal: stop.signal, ...extra});
@@ -27,7 +56,6 @@ export function mountTyping(root, params, {win = window} = {}) {
   const page = root.querySelector('.typing-practice');
   const field = $('field'), prompt = $('prompt'), status = $('status');
   const native = options.mode === 'native';
-  const lessons = LESSONS[options.level];
   const results = lessons.map(() => ({points: 0, bonus: 0})); // one slot per exercise: repeating one replaces its score
   let index = 0, session, input, keyboard, engine = null, shown = null, note = '', cells = [];
   doc.documentElement.classList.add('typing-active');
@@ -53,6 +81,10 @@ export function mountTyping(root, params, {win = window} = {}) {
   // Largest size that fits the space, chosen from the space only, so typing never changes sizes or positions.
   function fitPrompt() {
     let size = START_HANZI[options.level];
+    if (options.level <= 3 && cells.length) {
+      const oneLine = () => cells.every(c => !c || c.offsetTop === cells[0].offsetTop) && prompt.scrollHeight <= prompt.clientHeight + 1 && prompt.scrollWidth <= prompt.clientWidth + 1;
+      for (let s = size; s >= ONE_LINE_MIN; s -= 4) { prompt.style.setProperty('--hanzi', `${s}px`); if (oneLine()) return; }
+    }
     prompt.style.setProperty('--hanzi', `${size}px`);
     while (size > MIN_HANZI && (prompt.scrollHeight > prompt.clientHeight + 1 || prompt.scrollWidth > prompt.clientWidth + 1)) { size -= 4; prompt.style.setProperty('--hanzi', `${size}px`); }
     if (prompt.scrollHeight > prompt.clientHeight + 1) prompt.style.setProperty('--hanzi', `${Math.min(SCROLL_HANZI, START_HANZI[options.level])}px`);
@@ -118,7 +150,7 @@ export function mountTyping(root, params, {win = window} = {}) {
   // ---- Diagnostics (testers only; see diagnostics.mjs) ---------------------------------------------------------
   // Watches the session from outside, so scoring runs the same code with or without it.
   function observeSession(lesson) {
-    record('exercise', {level: options.level, number: index + 1, keyboard: options.mode, text: lesson.text});
+    record('exercise', {level: options.level, set: options.set, number: index + 1, keyboard: options.mode, text: lesson.text});
     for (const name of ['edit', 'restore']) {
       const original = session[name];
       session[name] = function (...args) {
@@ -131,14 +163,14 @@ export function mountTyping(root, params, {win = window} = {}) {
     }
   }
   function wireDiagnostics() {
-    const text = () => JSON.stringify(diagnostics.report({build: BUILD, exportedAt: new Date().toISOString(), level: options.level, keyboard: options.mode, device: deviceInfo(win)}), null, 1);
+    const text = () => JSON.stringify(diagnostics.report({build: BUILD, exportedAt: new Date().toISOString(), level: options.level, set: options.set, keyboard: options.mode, device: deviceInfo(win)}), null, 1);
     const show = open => { $('log').hidden = !open; keyboard?.releaseAll(); if (open) { if (native) field.blur(); $('log-text').value = text(); } };
     on($('log-open'), 'click', () => show(true)); on($('log-close'), 'click', () => { show(false); field.focus({preventScroll: true}); });
     on($('log-clear'), 'click', () => { diagnostics.clear(); show(true); });
     on($('log-copy'), 'click', async () => { const t = $('log-text'); try { await win.navigator.clipboard.writeText(t.value); } catch { t.select(); doc.execCommand('copy'); } });
     on($('log-export'), 'click', () => {
       const url = win.URL.createObjectURL(new win.Blob([text()], {type: 'application/json'})), a = doc.createElement('a');
-      a.href = url; a.download = `typing-diagnostics-L${options.level}-${options.mode}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      a.href = url; a.download = `typing-diagnostics-L${options.level}${options.set ? `-${options.set}` : ''}-${options.mode}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
       a.click(); win.setTimeout(() => win.URL.revokeObjectURL(url), 60000);
     });
     const key = e => record(e.type, {key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat, isComposing: e.isComposing, ...(native ? {} : {pinyin: keyboard.state().buffer, lit: [...keyboard.state().held]})});
@@ -170,7 +202,7 @@ export function mountTyping(root, params, {win = window} = {}) {
   function finish() {
     const sum = key => results.reduce((n, r) => n + r[key], 0);
     const box = doc.createElement('div'); box.className = 'typing-finish'; box.setAttribute('role', 'status');
-    box.innerHTML = `<h2>Level complete!</h2><p>Character Points: <b>${sum('points')}</b></p><p>Word &amp; Phrase Bonus: <b>${sum('bonus')}</b></p><div><a class="primary" href="${typingRoute({mode: options.mode, log: options.log})}">Levels</a><button type="button">Play again</button></div>`;
+    box.innerHTML = `<h2>${options.set ? 'Exercise' : 'Level'} complete!</h2><p>Character Points: <b>${sum('points')}</b></p><p>Word &amp; Phrase Bonus: <b>${sum('bonus')}</b></p><div><a class="primary" href="${typingRoute({level: options.set && options.level, mode: options.mode, log: options.log})}">${options.set ? 'Exercises' : 'Levels'}</a><button type="button">Play again</button></div>`;
     finished = true; keyboard?.releaseAll(); if (native) field.blur();
     page.append(box);
     box.querySelector('button').addEventListener('click', () => { box.remove(); finished = false; index = 0; results.forEach((r, i) => { results[i] = {points: 0, bonus: 0}; }); load(); });

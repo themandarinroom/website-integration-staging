@@ -1,13 +1,13 @@
-// Test content for Phase B. Not the Phrase Library and not connected to the Vocabulary or Speaking data.
-// A later provider only has to return the same shape; the engine does not care where a lesson comes from.
+// The five levels, the lesson format, and the Phase B sample texts that Levels 4 and 5 still use.
+// Levels 1–3 come from the Vocabulary Library (exercises.mjs). The engine does not care where a lesson comes from.
 //   text       Chinese text; '\n' is a line break for layout
 //   pinyin     one entry per character of text ('' for punctuation and line breaks), no tones, ü written as ü
 //   units      approved words / phrases that earn the bonus: {start, text}; start = position in text
 //   sentences  complete sentences (without the final punctuation): never earn the bonus
 export const LEVELS = Object.freeze([
   {id: 1, name: 'Characters', description: 'Type single characters.', sample: '日 月 山', colour: 'mint'},
-  {id: 2, name: 'Words', description: 'Type whole words.', sample: '熊猫', colour: 'blue'},
-  {id: 3, name: 'Phrases', description: 'Type groups of words.', sample: '打篮球', colour: 'yellow'},
+  {id: 2, name: 'Words', description: 'Type whole words.', sample: '苹果', colour: 'blue'},
+  {id: 3, name: 'Phrases', description: 'Type groups of words.', sample: '新年快乐', colour: 'yellow'},
   {id: 4, name: 'Sentences', description: 'Type full sentences.', sample: '你好吗？', colour: 'lavender'},
   {id: 5, name: 'Short Texts', description: 'Type several sentences.', sample: '大家好！…', colour: 'pink'}
 ]);
@@ -23,18 +23,6 @@ export function lesson(level, text, pinyin, units = [], sentences = [], source =
 }
 
 export const LESSONS = Object.freeze({
-  1: [['日', 'ri'], ['月', 'yue'], ['山', 'shan'], ['水', 'shui'], ['人', 'ren'], ['女', 'nü']].map(([t, p]) => lesson(1, t, p)),
-  2: [
-    lesson(2, '熊猫', 'xiong mao', [[0, '熊猫']]),
-    lesson(2, '篮球', 'lan qiu', [[0, '篮球']]),
-    lesson(2, '绿色', 'lü se', [[0, '绿色']]),
-    lesson(2, '澳大利亚', 'ao da li ya', [[0, '澳大利亚']])
-  ],
-  3: [
-    lesson(3, '我喜欢', 'wo xi huan', [[0, '我喜欢'], [1, '喜欢']]),
-    lesson(3, '打篮球', 'da lan qiu', [[0, '打篮球'], [1, '篮球']]),
-    lesson(3, '我的妈妈', 'wo de ma ma', [[0, '我的'], [0, '我的妈妈'], [2, '妈妈']])
-  ],
   4: [
     lesson(4, '我喜欢打篮球。', 'wo xi huan da lan qiu', [[0, '我喜欢'], [1, '喜欢'], [3, '打篮球'], [4, '篮球']], [[0, '我喜欢打篮球']]),
     lesson(4, '你几岁了？', 'ni ji sui le', [[1, '几岁']], [[0, '你几岁了']]),
