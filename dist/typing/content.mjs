@@ -40,10 +40,11 @@ export function fromWord(item, setId) {
   return build(2, text, pinyin, source, hanCount(text) > 1 ? [[0, text]] : []);
 }
 
-/** An item the owner chose as a phrase → Level 3. The words before the final mark are the one bonus unit. */
-export function fromPhrase(item, setId) {
+/** An item the owner chose as a phrase → Level 3. The words before the final mark are the bonus unit, with any
+ *  smaller ones a person chose. */
+export function fromPhrase(item, setId, units = {}) {
   const [text, pinyin, source] = read(item, setId);
-  return build(3, text, pinyin, source, [[0, text.replace(SENTENCE_END, '')]]);
+  return build(3, text, pinyin, source, [[0, text.replace(SENTENCE_END, '')], ...(units[text] || []).map(word => [text.indexOf(word), word])]);
 }
 
 /** A full sentence → Level 4, with the bonus words a person chose for it. `mark` closes a sentence published without a final

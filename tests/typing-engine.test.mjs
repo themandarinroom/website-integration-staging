@@ -204,8 +204,8 @@ test('every exercise can be typed: each character, and each bonus unit as one su
     Array.from(l.text).forEach((c, i) => { if (l.pinyin[i]) assert(texts(letters(i, 1)).includes(c), `${c} ${l.pinyin[i]}`); });
     for (const u of l.units) {
       const offered = texts(letters(u.start, Array.from(u.text).length)).slice(0, 18).includes(u.text);
-      // Known limit of the word list (owner decision open): on the page keyboard this one takes 借 + 一支铅笔, also 1 bonus.
-      assert.equal(offered, u.text !== '借一支铅笔', u.text);
+      // Known limit of the word list: on the page keyboard these take 借 + 一支铅笔 and 合上 + 书, also 1 bonus each.
+      assert.equal(offered, !['借一支铅笔', '合上书'].includes(u.text), u.text);
     }
   }
 });
@@ -397,7 +397,7 @@ test('published content becomes ordinary lessons; what does not fit is left out 
 });
 test('Levels 1–3: the exercises and contents the owner chose', () => {
   const texts = (level, id) => buildExercise(findExercise(level, id), SETS).lessons.map(l => l.text);
-  assert.deepEqual([1, 2, 3, 4, 5].map(l => exercisesFor(l).length), [4, 6, 1, 4, 4]);
+  assert.deepEqual([1, 2, 3, 4, 5].map(l => exercisesFor(l).length), [4, 6, 3, 4, 4]);
   assert.equal(texts(1, 'numbers').join(''), '零一二三四五六七八九十');
   assert.equal(texts(1, 'nature').join(''), '日月山水云河湖海岛树花草根果');
   assert.equal(texts(1, 'animals').join(''), '狗猫马鸟鼠牛虎兔龙蛇羊猴鸡猪'); // 马 and 狗 are in both sets, used once
@@ -429,6 +429,14 @@ test('English: every word, sentence and line of a short text has its own; it nev
   assert.equal(english(2, 'family')[0], 'dad'); assert.equal(english(4, 'classroom')[0], 'I understand.');
   assert.deepEqual(joinLessons(LESSONS).items.map(i => i.english), LESSONS.map(l => l.english));
   assert(!/english/i.test(read('dist/typing/session.mjs'))); assert.match(practicePage({level: 4, mode: 'native'}), /aria-label="Show English"/);
+});
+test('Level 3: the phrases the owner chose from Classroom Routines and Greetings & Manners', () => {
+  for (const [id, points] of [['classroom-routines', 36], ['greetings-manners', 29]]) {
+    const e = findExercise(3, id), {lessons, skipped, missing} = buildExercise(e, SETS); assert.deepEqual([skipped, missing], [[], []]);
+    assert.deepEqual(lessons.map(l => l.text), e.only); const s = createSession(joinLessons(lessons)); for (const l of lessons) s.append(l.text);
+    assert.deepEqual([s.snapshot().points, s.snapshot().bonus, s.snapshot().complete], [points, e.only.length, true]);
+  }
+  const close = buildExercise(findExercise(3, 'classroom-routines'), SETS).lessons.find(l => l.text === '合上书'); assert.deepEqual(score(type(['合上', '书'], close)), [3, 1]);
 });
 test('Level 5: the four approved short texts', () => {
   const made = Object.fromEntries(exercisesFor(5).map(e => [e.id, buildExercise(e, [])])); // no published set is needed

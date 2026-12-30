@@ -1,6 +1,7 @@
 // Chinese Typing Phase B: automated browser check (headless Chrome via the DevTools protocol; read-only site).
 //   node tests/browser/typing.browser.mjs <outDir> <base URL of dist/> [part]
-// Parts are independent and may run at the same time: keyboard, native, exercises, chromebook, chromebook-window, ipad, ipad-keyboard (default: all, one after another).
+// Parts are independent: keyboard, native, exercises, and one per screen size (default: all, one after another). `list` prints them.
+//   Fast: node … list | xargs -P 7 -I{} node … <outDir> <base> {}
 // Emulated viewports and Chrome's own composition events. This is NOT a real iPad or Chromebook acceptance test.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,12 @@ import {findExercise} from '../../dist/typing/exercises.mjs';
 const outDir = path.resolve(process.argv[2] || 'typing-browser-results');
 const base = (process.argv[3] || 'http://localhost:8860/').replace(/\/?$/, '/');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PARTS = ['keyboard', 'native', 'exercises', 'chromebook', 'chromebook-window', 'ipad', 'ipad-keyboard'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
+// "keyboard-open" sizes stand in for the space left above the iPad keyboard.
+const SIZES = {'chromebook-1366x768': [1366, 768, 'interactive'], 'chromebook-1366x768-browser-window': [1366, 625, 'interactive'], 'chromebook-1280x720': [1280, 720, 'interactive'], 'chromebook-1280x720-browser-window': [1280, 580, 'interactive'], desktop: [1440, 900, 'interactive'],
+  'ipad-portrait': [810, 1080, 'native'], 'ipad-landscape': [1080, 810, 'native'], 'ipad-portrait-keyboard-open': [810, 640, 'native'], 'ipad-landscape-keyboard-open': [1080, 340, 'native'],
+  'ipad-portrait-interactive': [810, 1010, 'interactive'], 'ipad-landscape-interactive': [1080, 740, 'interactive'], 'phone-native': [375, 667, 'native']};
+const PARTS = [...Object.keys(SIZES), 'keyboard', 'native', 'exercises'], part = process.argv[4] || 'all', PORT = 9334 + PARTS.indexOf(part) + 1;
+if (process.argv[2] === 'list') { console.log(PARTS.join('\n')); process.exit(0); }
 if (part !== 'all' && !PARTS.includes(part)) throw new Error(`Unknown part ${part}`);
 const runs = name => part === 'all' || part === name;
 fs.mkdirSync(path.join(outDir, 'screenshots'), {recursive: true});
@@ -206,7 +212,7 @@ try {
 
   if (runs('exercises')) {
   // Every exercise of Levels 1–5 from start to finish: each word typed as one submission, on one line, fully visible
-  const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6], '4&set=how-are-you': [16, 0, 5], '4&set=age': [15, 0, 5], '4&set=permission': [40, 0, 6], '4&set=classroom': [20, 0, 6], '5&set=about-me': [30, 0, 6], '5&set=my-family': [39, 0, 6], '5&set=my-favourite-food': [48, 0, 6], '5&set=chinese-new-year': [39, 0, 5]};
+  const EXPECTED = {'1&set=numbers': [11, 0, 11], '1&set=nature': [14, 0, 14], '1&set=animals': [14, 0, 14], '1&set=pronouns': [8, 0, 8], '2&set=family': [13, 6, 7], '2&set=colours': [33, 15, 15], '2&set=fruit': null, '2&set=food': null, '2&set=countries': null, '2&set=australia': null, '3&set=festivals': [24, 6, 6], '3&set=classroom-routines': [36, 11, 11], '3&set=greetings-manners': [29, 9, 9], '4&set=how-are-you': [16, 0, 5], '4&set=age': [15, 0, 5], '4&set=permission': [40, 0, 6], '4&set=classroom': [20, 0, 6], '5&set=about-me': [30, 0, 6], '5&set=my-family': [39, 0, 6], '5&set=my-favourite-food': [48, 0, 6], '5&set=chinese-new-year': [39, 0, 5]};
   await size(810, 640, true);
   for (const [q, expected] of Object.entries(EXPECTED)) {
     await open(`#/hanzi/practice/typing?level=${q}&keyboard=native`); let points = 0, bonus = 0; const bad = [], before = await geometry();
@@ -233,22 +239,19 @@ try {
 
   }
 
-  // 3. Layout at each size, every level. "keyboard-open" sizes stand in for the space left above the iPad keyboard.
-  const SIZES = {'chromebook-1366x768': [1366, 768, 'interactive'], 'chromebook-1366x768-browser-window': [1366, 625, 'interactive'], 'chromebook-1280x720': [1280, 720, 'interactive'], 'chromebook-1280x720-browser-window': [1280, 580, 'interactive'], desktop: [1440, 900, 'interactive'],
-    'ipad-portrait': [810, 1080, 'native'], 'ipad-landscape': [1080, 810, 'native'], 'ipad-portrait-keyboard-open': [810, 640, 'native'], 'ipad-landscape-keyboard-open': [1080, 340, 'native'],
-    'ipad-portrait-interactive': [810, 1010, 'interactive'], 'ipad-landscape-interactive': [1080, 740, 'interactive'], 'phone-native': [375, 667, 'native']};
+  // 3. Layout at each size, every level.
   for (const [name, [w, h, mode]] of Object.entries(SIZES)) {
-    if (!runs(/ipad|phone/.test(name) ? (/open|phone/.test(name) ? 'ipad-keyboard' : 'ipad') : /window|desktop/.test(name) ? 'chromebook-window' : 'chromebook')) continue;
+    if (!runs(name)) continue;
     await size(w, h, /ipad|phone/.test(name));
     await open(`#/hanzi/practice/typing?keyboard=${mode}`);
     const home = await evaluate(`({over:document.documentElement.scrollWidth-innerWidth,hanzi:/\\p{Script=Han}/u.test(document.querySelector('.typing-levels').textContent),cards:document.querySelectorAll('.typing-levels a').length,widths:new Set([...document.querySelectorAll('.typing-levels a')].map(a=>Math.round(a.getBoundingClientRect().width))).size})`);
     same(`${name}: level page`, home, {over: 0, hanzi: false, cards: 5, widths: 1}); await shot(`${name}-levels`);
-    for (const [level, count] of [[1, 4], [2, 6], [3, 1], [4, 4], [5, 4]]) {
+    for (const [level, count] of [[1, 4], [2, 6], [3, 3], [4, 4], [5, 4]]) {
       await open(`#/hanzi/practice/typing?level=${level}&keyboard=${mode}`);
       same(`${name}: L${level} exercises`, await evaluate(`[document.documentElement.scrollWidth-innerWidth,document.querySelectorAll('.typing-exercises a').length]`), [0, count]); for (let i = 0; i < 60 && await evaluate(`[...document.querySelectorAll('.typing-cover')].some(c=>!c.querySelector('img')?.naturalWidth)`); i++) await sleep(100);
       check(`${name}: L${level} covers shown`, await evaluate(`[...document.querySelectorAll('.typing-cover img')].filter(i=>i.naturalWidth).length===${count}`)); await evaluate(`Promise.all([...document.querySelectorAll('.typing-cover img')].map(i=>i.decode())).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`); await shot(`${name}-L${level}-exercises`);
     }
-    for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5&set=about-me', '5&set=my-family', '5&set=my-favourite-food', '5&set=chinese-new-year']) {
+    for (const q of ['1&set=animals', '1&set=numbers', '2&set=countries', '2&set=fruit', '2&set=australia', '3&set=festivals', '3&set=classroom-routines', '3&set=greetings-manners', '4&set=how-are-you', '4&set=permission', '4&set=classroom', '5&set=about-me', '5&set=my-family', '5&set=my-favourite-food', '5&set=chinese-new-year']) {
       await open(`#/hanzi/practice/typing?level=${q}&keyboard=${mode}`); const l = await layout();
       check(`${name} L${q}: everything visible, 2:1, centred`, !l.visible.length && l.overflow <= 0 && l.pinyin * 2 === l.hanzi && l.off < 0.6 && l.hanzi >= 24 && l.header === 'none' && l.scoreLines <= 2 && l.corner && (name.startsWith('phone') || l.nameCut <= 1) && (name.startsWith('phone') || !l.scrolls) && l.prompt >= 60 && (mode === 'native' || (l.keyboardShare >= 42 && l.keyboardShare <= 56 && l.minKey >= 44)), l);
       if (q.startsWith('5')) {
@@ -270,7 +273,7 @@ try {
         for (const slot of [0, Math.floor(n / 2), n - 1]) {
           while (typed < slot) { await tap('.'); typed++; }
           for (const english of [false, true]) { if (english) await evaluate(`document.querySelector('#typing-english').click()`);
-            for (const py of ['wo', 'woxihuandalanqiu']) { await keys(py); const p = await spot(); if (!p.inside || !p.clear || !p.beside || !p.choices || p.near > 8 + (english ? p.cell : 0)) bad.push([slot, english, py, p]); if (slot && py === 'wo') await shot(`${name}-L${q.replace('&set=', '-')}-choices-${slot}${english ? '-english' : ''}`); await tap('Escape'); }
+            for (const py of ['wo', 'woxihuandalanqiu']) { await keys(py); const p = await spot(); if (!p.inside || !p.clear || !p.beside || !p.choices || p.near > 8 + (english ? p.cell : 0)) bad.push([slot, english, py, p]); if (slot === Math.floor(n / 2) && !english && py === 'wo') await shot(`${name}-L${q.replace('&set=', '-')}-choices-${slot}`); await tap('Escape'); }
             if (english) await evaluate(`document.querySelector('#typing-english').click()`); }
         }
         same(`${name} L${q}: choices stand at the cursor, clear of the character and the keys`, bad, []);

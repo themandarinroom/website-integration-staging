@@ -1,6 +1,7 @@
 // The exercises of all five levels, as grouped and approved by the owner (30 Dec 2026).
 //   sets        published Vocabulary Library sets, in this order; the same text is used once per exercise
 //   kind        characters: only the single characters of those sets · words: every item · phrases: the item is one unit
+//               `only` = the phrases the owner chose from those sets; `units` = more bonus words by phrase
 //               sentences: the full sentences; `units` = the owner's bonus words by sentence, `mark` = final mark to add
 //   characters  a fixed list instead of sets: [character, pinyin, English]
 //   lines       a short text approved by the owner: [text, pinyin, English, bonus words] by line
@@ -26,6 +27,10 @@ export const EXERCISES = Object.freeze([
   {level: 2, id: 'countries', name: 'Countries', chinese: '国家', kind: 'words', sets: ['year5-countries', 'year5-countries-ii', 'year5-countries-iii']},
   {level: 2, id: 'australia', name: 'Australian States and Territories', chinese: '澳大利亚各州和直辖区', kind: 'words', sets: ['year4-australian-states']},
   {level: 3, id: 'festivals', name: 'Chinese New Year & Christmas', chinese: '春节和圣诞节', kind: 'phrases', sets: ['year5-chinese-new-year-iii', 'year6-christmas-iii']},
+  {level: 3, id: 'classroom-routines', name: 'Classroom Routines', chinese: '课堂常规', kind: 'phrases', sets: ['prep-classroom-routines-i', 'year1-classroom-routines-ii', 'year2-classroom-routines-iii'],
+    only: ['站起来', '听我说', '看这里', '放下手', '跟我读', '打开书', '合上书', '再说一遍', '保持安静', '收拾东西', '等一下'], units: {'合上书': ['合上']}}, // the page keyboard offers 合上 + 书
+  {level: 3, id: 'greetings-manners', name: 'Greetings & Manners', chinese: '问候与礼貌用语', kind: 'phrases', sets: ['prep-greetings-manners-i', 'year1-greetings-manners-ii', 'year2-greetings-manners-iii'],
+    only: ['不客气', '早上好', '上午好', '下午好', '晚上好', '对不起', '没关系', '不好意思', '打扰一下']},
   {level: 4, id: 'how-are-you', name: 'How Are You?', chinese: '你好吗', kind: 'sentences', sets: ['year2-how-are-you'],
     units: {'我很好。': ['很好'], '我不好。': ['不好'], '我马马虎虎。': ['马马虎虎']}},
   {level: 4, id: 'age', name: 'Age', chinese: '年龄', kind: 'sentences', sets: ['year3-age'], art: 'assets/vocabulary-covers/age.webp',
@@ -80,8 +85,8 @@ export function buildExercise(exercise, vocabulary = []) {
   if (exercise.characters) return {...pick(exercise, exercise.characters.map(([c, p, english]) => withEnglish(fromCharacter(c, p, `list:${exercise.id}`), english))), missing: []};
   if (exercise.lines) return {...pick(exercise, exercise.lines.map(([text, pinyin, english, units]) => withEnglish(fromLine(text, pinyin, units, `text:${exercise.id}`), english))), missing: []};
   const sets = exercise.sets.map(id => [id, vocabulary.find(s => s.id === id)]);
-  const make = {characters: fromVocabularyItem, words: fromWord, phrases: fromPhrase, sentences: (item, id) => fromSentence(item, id, exercise)}[exercise.kind];
-  return {...pick(exercise, sets.flatMap(([id, set]) => (set?.items || []).map(item => withEnglish(make(item, id), item.english)))), missing: sets.filter(([, set]) => !set).map(([id]) => id)};
+  const make = {characters: fromVocabularyItem, words: fromWord, phrases: (item, id) => fromPhrase(item, id, exercise.units), sentences: (item, id) => fromSentence(item, id, exercise)}[exercise.kind];
+  return {...pick(exercise, sets.flatMap(([id, set]) => (set?.items || []).filter(item => !exercise.only || exercise.only.includes(String(item.chinese || '').trim())).map(item => withEnglish(make(item, id), item.english)))), missing: sets.filter(([, set]) => !set).map(([id]) => id)};
 }
 const withEnglish = (result, english) => result.lesson ? {...result, lesson: {...result.lesson, english: String(english || '').trim()}} : result;
 function pick({level}, results) {
