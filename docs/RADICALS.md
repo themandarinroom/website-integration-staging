@@ -48,6 +48,8 @@ Imported from `dist/sight-characters/`, not copied: `stroke-player.mjs`, `voice.
 
 ### v0.8.3 (1 January 2027, owner accepted)
 
+Released on 1 January 2027: Hosting `00d1eee1fe5e495b` from `14479d5` (#23), together with the changes of v0.8.1 and v0.8.2. Rollback: `be0a2c5fcae2456c`. Tests on real devices are still deferred; they are not a pass.
+
 Owner: 扌 and 牜 are written stroke by stroke as well, in the same way as the eight forms of v0.8.2.
 
 ### v0.8.2 (1 January 2027, local, never released)
