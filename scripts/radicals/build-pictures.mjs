@@ -18,10 +18,10 @@ const CUTS = {'dog.png': [505, 530, 1019, 521], 'insect.png': [503, 477, 1029, 4
   'speech.png': [449, 431, 990, 768], 'food.png': [454, 533, 1005, 729], 'metal.png': [494, 522, 1085, 723], 'thread.png': [528, 487, 1005, 676], 'jade.png': [458, 522, 997, 751], 'knife.png': [550, 464, 1004, 731],
   'sun.png': [498, 517, 960, 764], 'rain.png': [524, 514, 1007, 752], 'foot.png': [512, 488, 1012, 686], 'movement.png': [546, 522, 1012, 737], 'walk.png': [491, 390, 898, 793], 'step.png': [482, 493, 1083, 706],
   'big.png': [498, 535, 1029, 770], 'small.png': [422, 510, 1041, 838], 'enclosure.png': [491, 505, 997, 891], 'roof.png': [495, 483, 1067, 750], 'door.png': [524, 427, 1046, 818], 'eye.png': [469, 449, 982, 670]};
-const W = 1536, H = 1024, MARGIN = .94;
+const MARGIN = .94, SINGLE = {'Watercolor breakfast with toast and berries.png': '1254,1254'}; // one picture on its own sheet, not 3:2
 // One picture of a sheet: cut, cleaned of haze and of single faint specks, and centred on a clear 3:2 canvas. Never enlarged.
-function cell(from, index, to) {
-  const [y, a, b, c] = CUTS[path.basename(from)], [x0, y0, x1, y1] = [[0, 0, a, y], [a, 0, b, y], [b, 0, W, y], [0, y, c, H], [c, y, W, H]][index], w = x1 - x0, h = y1 - y0;
+function cell(from, index, to, [W, H]) {
+  const [y, a, b, c] = CUTS[path.basename(from)] ?? [H, W, W, W], [x0, y0, x1, y1] = [[0, 0, a, y], [a, 0, b, y], [b, 0, W, y], [0, y, c, H], [c, y, W, H]][index], w = x1 - x0, h = y1 - y0;
   const all = execFileSync('ffmpeg', ['-v', 'error', '-i', from, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 1e8}), p = Buffer.alloc(w * h * 4);
   for (let j = 0; j < h; j++) all.copy(p, j * w * 4, ((y0 + j) * W + x0) * 4, ((y0 + j) * W + x1) * 4);
   const alpha = i => p[i * 4 + 3], seen = new Uint8Array(w * h); let l = w, r = 0, t = h, d = 0;
@@ -47,10 +47,10 @@ for (const {id, radicals} of RADICAL_GROUPS) for (const {slug} of radicals.filte
     const source = sheet ?? single;
     const from = path.join(owner, c.sourceFolder, source), png = fs.readFileSync(from), to = path.join(root, 'dist', asset);
     const size = [png.readUInt32BE(16), png.readUInt32BE(20)], colourType = png[25];
-    if (size.join() !== '1536,1024' || colourType !== 6) throw new Error(`${from}: expected a 1536 x 1024 PNG with transparency, found ${size} type ${colourType}`);
+    if (size.join() !== (SINGLE[source] ?? '1536,1024') || colourType !== 6) throw new Error(`${from}: expected a 1536 x 1024 PNG with transparency, found ${size} type ${colourType}`);
     fs.mkdirSync(path.dirname(to), {recursive: true});
     const clean = path.join(temp, source);
-    if (sheet) { cell(from, index, clean); if (pngs) { const keep = path.join(pngs, slug, `${path.basename(asset, '.webp')}.png`); fs.mkdirSync(path.dirname(keep), {recursive: true}); fs.copyFileSync(clean, keep); } }
+    if (sheet) { cell(from, index, clean, size); if (pngs) { const keep = path.join(pngs, slug, `${path.basename(asset, '.webp')}.png`); fs.mkdirSync(path.dirname(keep), {recursive: true}); fs.copyFileSync(clean, keep); } }
     else execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-vf', `format=rgba,lutrgb=a='if(lte(val,${CLEAR[source] ?? 16}),0,val)'`, clean]);
     execFileSync('cwebp', ['-quiet', '-q', '82', '-alpha_q', '100', '-m', '6', '-resize', String(width), String(Math.round(width / 1.5)), clean, '-o', to]);
     console.log(asset, `${Math.round(png.length / 1024)} KB -> ${Math.round(fs.statSync(to).size / 1024)} KB`);

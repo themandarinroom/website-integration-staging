@@ -6,7 +6,7 @@
 // whole-card links and equal-width card grids. No Chinese titles, arrows, circles or Introduction badges.
 // Typing Practice (dist/typing/) and Radicals (dist/radicals/) are built. The other five activities are not, so their cards
 // open an honest Coming soon page.
-import {OPEN_RADICALS, radicalPage} from '../radicals/radicals.mjs?v=radicals-h-1';
+import {OPEN_RADICALS, radicalPage} from '../radicals/radicals.mjs?v=radicals-i-3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 

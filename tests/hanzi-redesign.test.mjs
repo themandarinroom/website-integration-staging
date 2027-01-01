@@ -156,7 +156,7 @@ test('H01–H07 illustrations: the owner-supplied set, transparent WebP, declare
 test('wiring: stylesheet and modules are cache-busted and allowlisted; the old Basic Characters dialog code is kept', () => {
   const index = read('dist/index.html');
   assert.match(index, /<link rel="stylesheet" href="hanzi\/hanzi\.css\?v=hanzi-a-2">/);
-  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=radicals-h-1'/);
+  assert.match(app, /from '\.\/hanzi\/hanzi-view\.mjs\?v=radicals-i-3'/);
   const verify = read('scripts/verify-payload.mjs');
   for (const file of ['hanzi/hanzi-view.mjs', 'hanzi/hanzi.css', ...HOME_ART.map(([id]) => `assets/hanzi/home-${id}.webp`), ...Object.values(HANZI_ART).map(([n]) => `assets/hanzi/${n}.webp`)])
     assert(verify.includes(`'${file}'`), file);

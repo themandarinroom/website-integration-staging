@@ -5,8 +5,8 @@ import {renderUnit,focusLesson} from './unit-viewer/unit-renderer.mjs';
 import {getStudentUnit} from './unit-viewer/student-data.mjs';
 import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopicResources} from './catalog.mjs';
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
-import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=radicals-h-1';
-import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=radicals-h-1';
+import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=radicals-i-3';
+import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=radicals-i-3';
 import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-home-4';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
 
@@ -24,7 +24,7 @@ function openTyping(params,isCurrent){
 const radicalSlug=page=>page==='hanzi-radicals'?null:page.startsWith('hanzi-radical-')?page.slice(14):undefined;
 let releaseRadicals=()=>{};
 function openRadicals(slug,isCurrent){
-  import('./radicals/radicals-app.mjs?v=radicals-h-1').then(({loadRadicals})=>loadRadicals(slug)).then(mount=>{if(isCurrent())releaseRadicals=mount(main);})
+  import('./radicals/radicals-app.mjs?v=radicals-i-3').then(({loadRadicals})=>loadRadicals(slug)).then(mount=>{if(isCurrent())releaseRadicals=mount(main);})
     .catch(()=>{if(isCurrent())main.innerHTML='<p role="alert">This page could not load. Please reload the page.</p>';});
 }
 const allResources=()=>[...state.vocabulary,...state.units];

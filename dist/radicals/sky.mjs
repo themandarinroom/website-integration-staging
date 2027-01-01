@@ -26,7 +26,7 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 雨 are often related to rain or weather.'
   }),
   foot: Object.freeze({
-    hanzi: '足', pinyin: 'zu zi pang', name: '足字旁', english: 'Foot', variant: Object.freeze({from: '足', to: '⻊', cutFrom: '跑', strokes: 7}),
+    hanzi: '足', pinyin: 'zu zi pang', name: '足字旁', english: 'Foot', variant: Object.freeze({from: '足', to: '⻊', cutFrom: '跑', strokes: 7, play: true}),
     sourceFolder, picture: picture('foot', 0, 'foot'),
     examples: Object.freeze([
       example('foot', 1, '跑', 'pao', 'run', 'run'), example('foot', 2, '跳', 'tiao', 'jump', 'jump'),

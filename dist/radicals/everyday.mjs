@@ -7,7 +7,7 @@ const example = (folder, cell, hanzi, pinyin, english, name, more = {}) => Objec
 const sourceFolder = 'Radicals_Everyday_Life_Transparent_PNG_Sheets';
 export const CONTENT = Object.freeze({
   speech: Object.freeze({
-    hanzi: '言', pinyin: 'yan zi pang', name: '言字旁', english: 'Speech', variant: Object.freeze({from: '言', to: '讠'}),
+    hanzi: '言', pinyin: 'yan zi pang', name: '言字旁', english: 'Speech', variant: Object.freeze({from: '言', to: '讠', play: true}),
     sourceFolder, picture: picture('speech', 0, 'speech'),
     examples: Object.freeze([
       example('speech', 1, '说', 'shuo', 'speak', 'speak'), example('speech', 2, '谢', 'xie', 'thank', 'thank'),
@@ -16,16 +16,17 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 言 or 讠 are often related to speech or language.'
   }),
   food: Object.freeze({
-    hanzi: '食', pinyin: 'shi zi pang', name: '食字旁', english: 'Food', variant: Object.freeze({from: '食', to: '饣'}),
+    hanzi: '食', pinyin: 'shi zi pang', name: '食字旁', english: 'Food', variant: Object.freeze({from: '食', to: '饣', play: true}),
     sourceFolder, picture: picture('food', 0, 'food'),
     examples: Object.freeze([
-      example('food', 1, '饭', 'fan', 'rice', 'rice'), example('food', 2, '饱', 'bao', 'full', 'full'),
-      example('food', 3, '饿', 'e', 'hungry', 'hungry'), example('food', 4, '饼', 'bing', 'pancake', 'pancake')
+      example('food', 1, '饭', 'fan', 'cooked rice', 'rice'), // not 米 (owner)
+      example('food', 0, '餐', 'can', 'meal', 'meal', {picture: Object.freeze({...picture('food', 0, 'meal'), sheet: 'Watercolor breakfast with toast and berries.png'})}), // the owner's own breakfast picture
+      example('food', 3, '饿', 'e', 'hungry', 'hungry'), example('food', 2, '饱', 'bao', 'full', 'full')
     ]),
     note: 'Characters with 食 or 饣 are often related to food or eating.'
   }),
   metal: Object.freeze({
-    hanzi: '金', pinyin: 'jin zi pang', name: '金字旁', english: 'Metal', variant: Object.freeze({from: '金', to: '钅'}),
+    hanzi: '金', pinyin: 'jin zi pang', name: '金字旁', english: 'Metal', variant: Object.freeze({from: '金', to: '钅', play: true}),
     sourceFolder, picture: picture('metal', 0, 'metal'),
     examples: Object.freeze([
       example('metal', 1, '钱', 'qian', 'money', 'money'), example('metal', 2, '锁', 'suo', 'lock', 'lock'),
@@ -52,7 +53,7 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 王 are often related to jade or precious things.'
   }),
   knife: Object.freeze({
-    hanzi: '刀', pinyin: 'dao zi pang', name: '刀字旁', english: 'Knife', variant: Object.freeze({from: '刀', to: '刂'}),
+    hanzi: '刀', pinyin: 'dao zi pang', name: '刀字旁', english: 'Knife', variant: Object.freeze({from: '刀', to: '刂', play: true}),
     sourceFolder, picture: picture('knife', 0, 'knife'),
     examples: Object.freeze([
       example('knife', 1, '切', 'qie', 'cut', 'cut'), example('knife', 2, '削', 'xiao', 'peel', 'peel'),

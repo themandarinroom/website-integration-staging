@@ -11,7 +11,7 @@
 | C | 火 (灯 烧 炒 灭), 山 (岛 峰 岩 峡), 土 (地 墨 坐 墙) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
 | D | Animals, before People & Body (owner, 1 January 2027): 犬 (狗 猫 哭 默), 虫 (虹 蛇 蚊 虾), 鸟 (鸡 鸭 鹅 鹰), 鱼 (鲨 鲸 鲑 鲜), 马 (骑 妈 驴 驰), 牛 (牢 牵 物 牧) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
 | E | People & Body: 人 (你 他 休 从), 女 (妈 姐 妹 安), 口 (吃 喝 唱 和), 心 (快 怕 想 蕊), 手 (打 拍 拿 掌), 月 (肩 膝 朋 明) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
-| F | Everyday Life: 言 (说 谢 诗 警), 食 (饭 饱 饿 饼), 金 (钱 锁 钉 针), 纟 (红 纸 线 丝), 王 (球 珠 玩 琴), 刀 (切 削 剪 刃) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
+| F | Everyday Life: 言 (说 谢 诗 警), 食 (饭 餐 饿 饱), 金 (钱 锁 钉 针), 纟 (红 纸 线 丝), 王 (球 珠 玩 琴), 刀 (切 削 剪 刃) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
 | G | Sky & Movement: 日 (晶 晴 白 草), 雨 (雪 雷 雾 霉), 足 (跑 跳 踢 路), 辶 (进 近 远 迎), 走 (起 赶 超 越), 彳 (往 行 待 街) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
 | H | Shapes & Structures: 大 (天 太 美 夸), 小 (少 尖 尘 乐), 囗 (国 园 回 图), 宀 (家 宝 室 客), 门 (问 闪 闷 闭), 目 (眼 睡 眉 看) | Accepted by the owner on 1 January 2027 (local version); released with v0.8.0 |
 
@@ -45,6 +45,18 @@ Imported from `dist/sight-characters/`, not copied: `stroke-player.mjs`, `voice.
 - No tones in pinyin. Example characters are whole characters: only the strokes of the radical are coloured.
 
 ## 5. Versions
+
+### v0.8.3 (1 January 2027, owner accepted)
+
+Owner: 扌 and 牜 are written stroke by stroke as well, in the same way as the eight forms of v0.8.2.
+
+### v0.8.2 (1 January 2027, local, never released)
+
+Owner's changes. 亻 忄 犭 讠 饣 钅 刂 ⻊ are written stroke by stroke: once after the radical itself, then with their own arrow at the lower right (`play` in `variant`). They and the original form beside them are a little larger (60 px, was 46 px). 食: 饭 is cooked rice, so that it is not taken for 米; 餐 (meal) replaces 饼, with the owner's breakfast picture; order 饭 餐 饿 饱. To rebuild the picture, put `Watercolor breakfast with toast and berries.png` into the owner's Everyday Life folder.
+
+### v0.8.1 (1 January 2027, local, never released)
+
+Owner's changes: 虾 is prawn (was shrimp); the elephant of 大 is shown larger and the ant of 小 smaller. Only the size on the page changes (`pictureSize`), not the picture files.
 
 ### v0.8.0 (1 January 2027, owner accepted; first public release)
 
