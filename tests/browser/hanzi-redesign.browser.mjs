@@ -44,9 +44,12 @@ const send = (method, params = {}) => new Promise((resolve, reject) => { const n
 const evaluate = async expression => (await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true})).result.value;
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 
+// Pages loaded only when opened (Typing Practice, Radicals) need longer on a real host than on this computer: wait for the heading.
+const opened = async () => { for (let i = 0; i < 80 && !await evaluate(`!!document.querySelector('main h1')`); i++) await sleep(100); };
 async function go(hash, {reload = false} = {}) {
   if (reload) await send('Page.reload', {ignoreCache: true}); else await send('Page.navigate', {url: base + hash});
   await sleep(900);
+  await opened();
   // Wait for visible images; lazy images below the fold may never load, so cap the wait.
   await evaluate(`Promise.race([Promise.all([...document.images].filter(i=>i.loading!=='lazy'||i.getBoundingClientRect().top<innerHeight).map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;}))),new Promise(r=>setTimeout(r,4000))])`);
   await sleep(150);

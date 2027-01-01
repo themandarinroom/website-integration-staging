@@ -4,7 +4,9 @@
 //         · Practice (Typing Practice, Sorting, Character Builder)
 // The section pages reuse the Pinyin Basics/Practice card components (pinyin.css): breadcrumb trail, heading,
 // whole-card links and equal-width card grids. No Chinese titles, arrows, circles or Introduction badges.
-// Typing Practice is built (dist/typing/). The other six activities are not, so their cards open an honest Coming soon page.
+// Typing Practice (dist/typing/) and Radicals (dist/radicals/) are built. The other five activities are not, so their cards
+// open an honest Coming soon page.
+import {OPEN_RADICALS, radicalPage} from '../radicals/radicals.mjs?v=radicals-h-1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -19,6 +21,7 @@ export const HANZI_ROUTES = Object.freeze({
 // Browser-tab titles for the app (… · The Mandarin Room).
 export const HANZI_TITLES = Object.freeze({
   'hanzi-dictionary': 'Dictionary', 'hanzi-basics': 'Basics', 'hanzi-strokes': 'Strokes', 'hanzi-radicals': 'Radicals',
+  ...Object.fromEntries(OPEN_RADICALS.map(r => [radicalPage(r.slug), `${r.hanzi} · Radicals`])),
   'hanzi-sight-characters': 'Sight Characters', 'hanzi-origins': 'Origins', 'hanzi-36-characters': '36 Characters',
   'hanzi-practice': 'Practice', 'hanzi-typing': 'Typing Practice', 'hanzi-sorting': 'Sorting', 'hanzi-character-builder': 'Character Builder'
 });
@@ -57,7 +60,7 @@ function sectionPage({title, subtitle, grid, cards}) {
 export function basicsPage() {
   return sectionPage({title: 'Basics', subtitle: 'Explore the building blocks of Chinese characters.', grid: 'hanzi-nav-grid-2', cards: [
     {href: HANZI_ROUTES.strokes, colour: 'yellow', title: 'Strokes', description: 'Learn basic strokes and stroke order.', art: 'strokes', available: false},
-    {href: HANZI_ROUTES.radicals, colour: 'yellow', title: 'Radicals', description: 'Discover common radicals and character families.', art: 'radicals', available: false}
+    {href: HANZI_ROUTES.radicals, colour: 'yellow', title: 'Radicals', description: 'Discover common radicals and character families.', art: 'radicals', available: true}
   ]});
 }
 
@@ -80,7 +83,6 @@ export function practicePage() {
 const COMING_SOON = Object.freeze({
   'hanzi-dictionary': [[[HANZI_ROUTES.hanzi, 'Hanzi']], 'Dictionary'],
   'hanzi-strokes': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.basics, 'Basics']], 'Strokes'],
-  'hanzi-radicals': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.basics, 'Basics']], 'Radicals'],
   'hanzi-origins': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.sight, 'Sight Characters']], 'Origins'],
   'hanzi-36-characters': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.sight, 'Sight Characters']], '36 Characters'],
   'hanzi-sorting': [[[HANZI_ROUTES.hanzi, 'Hanzi'], [HANZI_ROUTES.practice, 'Practice']], 'Sorting'],
