@@ -48,6 +48,8 @@ Imported from `dist/sight-characters/`, not copied: `stroke-player.mjs`, `voice.
 
 ### v0.8.0 (1 January 2027, owner accepted; first public release)
 
+Released on 1 January 2027: Hosting `be0a2c5fcae2456c` from `e5b8434` (#21). Rollback: `179f2f6918a6db51`. iPad 7, iPad 9, Chromebook and phone tests are deferred until school starts; they are not a pass.
+
 The six Shapes & Structures radicals open, each with four characters: all 36 radicals are now open. In 天 and 美 the lower 大 is coloured, in 乐 the lower 小, in 眉 and 看 the lower 目. No radical of this group changes its form, so none is shown. The pages are rose, like the group's band on the home page. 乐 is le (happy) and 闷 is men (stuffy): check 乐, 闷, 少 and 看 on the iPads and a Chromebook.
 
 ### v0.7.0 (1 January 2027, owner accepted, local only)
