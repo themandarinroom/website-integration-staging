@@ -1,5 +1,5 @@
 import {TOPICS,LEGACY_TOPIC_IDS} from './catalog.mjs';
-import {OPEN_RADICALS,RADICALS_PATH,radicalPage} from './radicals/radicals.mjs?v=radicals-h-1';
+import {OPEN_RADICALS,RADICALS_PATH,radicalPage} from './radicals/radicals.mjs?v=radicals-i-3';
 
 // Hanzi sub-page paths → app page names (see dist/hanzi/hanzi-view.mjs HANZI_ROUTES).
 export const HANZI_PAGES=Object.freeze({

@@ -35,9 +35,9 @@ const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; 
 const js = async expression => { const r = await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Page.bringToFront'); await send('Emulation.setFocusEmulationEnabled', {enabled: true});
 // Records speech and every start of the stroke animation.
-await send('Page.addScriptToEvaluateOnNewDocument', {source: `(()=>{let now=null;window.__said=[];window.__plays=0;window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}};
+await send('Page.addScriptToEvaluateOnNewDocument', {source: `(()=>{let now=null;window.__said=[];window.__plays=0;window.__forms=0;window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}};
  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[{name:'Tingting',lang:'zh-CN',localService:true}],speak(u){window.__said.push(u.text+'|'+u.voice?.name);now=u;setTimeout(()=>{if(now!==u)return;u.onstart?.();setTimeout(()=>{if(now!==u)return;now=null;u.onend?.()},300)},10)},cancel(){const u=now;now=null;u?.onerror?.()}}});
- new MutationObserver(l=>{for(const m of l)if(m.oldValue!==null&&m.target.dataset?.state==='playing')window.__plays++}).observe(document,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-state']})})()`});
+ new MutationObserver(l=>{for(const m of l)if(m.oldValue!==null&&m.target.dataset?.state==='playing'){if(m.target.closest('[data-form-strokes]'))window.__forms++;else window.__plays++}}).observe(document,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-state']})})()`});
 const HOME = '#/hanzi/basics/radicals', WATER = `${HOME}/water`;
 const until = async (test, ms = 20000) => { for (let t = 0; t < ms; t += 60) { if (await js(test).catch(() => false)) return true; await sleep(60); } return false; };
 const ready = `[...document.querySelectorAll('.rad-page')].length===1&&[...document.images].every(i=>i.complete)`;
@@ -46,6 +46,7 @@ const view = async ([w, h, touch, dpr = 1]) => { await send('Emulation.setDevice
 const shot = async name => { const h = await js('document.documentElement.scrollHeight'), w = await js('innerWidth'); fs.writeFileSync(path.join(out, `${part}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true, clip: {x: 0, y: 0, width: w, height: h, scale: 1}})).data, 'base64')); };
 const press = async selector => { const [x, y] = await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
+const FORMS = {person: '亻', heart: '忄', hand: '扌', dog: '犭', ox: '牜', speech: '讠', food: '饣', metal: '钅', knife: '刂', foot: '⻊'}, FORM_STROKES = {person: 2, heart: 3, hand: 3, dog: 3, ox: 4, speech: 2, food: 3, metal: 5, knife: 2, foot: 7}, formDone = `document.querySelector('[data-form-strokes] svg')?.dataset.state==='done'`;
 const done = `document.querySelector('.hc-strokes')?.dataset.state==='done'`;
 
 if (VIEWS[kind]) {
@@ -60,7 +61,7 @@ if (VIEWS[kind]) {
   for (const [slug, usual, other = {}] /* first and last coloured stroke, or three separate ones */ of group === 'shapes'
     ? [['big', [0, 2], {0: [1, 3], 2: [6, 8]}], ['small', [0, 2], {3: [2, 4]}], ['enclosure', [0, 1, 7], {1: [0, 1, 6], 2: [0, 1, 5]}], ['roof', [0, 2]], ['door', [0, 2]], ['eye', [0, 4], {2: [4, 8], 3: [4, 8]}]]
     : group === 'sky' ? [['sun', [0, 3], {0: [0, 11], 2: [1, 4], 3: [3, 6]}], ['rain', [0, 7]], ['foot', [0, 6]], ['movement', [4, 6]], ['walk', [0, 6]], ['step', [0, 2]]]
-    : group === 'everyday' ? [['speech', [0, 1], {3: [12, 18]}], ['food', [0, 2]], ['metal', [0, 4]], ['thread', [0, 2], {3: [0, 4]}], ['jade', [0, 3], {3: [0, 7]}], ['knife', [2, 3], {1: [7, 8], 2: [9, 10], 3: [0, 1]}]]
+    : group === 'everyday' ? [['speech', [0, 1], {3: [12, 18]}], ['food', [0, 2], {1: [7, 15]}], ['metal', [0, 4]], ['thread', [0, 2], {3: [0, 4]}], ['jade', [0, 3], {3: [0, 7]}], ['knife', [2, 3], {1: [7, 8], 2: [9, 10], 3: [0, 1]}]]
     : group === 'people' ? [['person', [0, 1], {3: [0, 3]}], ['woman', [0, 2], {3: [3, 5]}], ['mouth', [0, 2], {3: [5, 7]}], ['heart', [0, 2], {2: [9, 12], 3: [3, 14]}], ['hand', [0, 2], {2: [6, 9], 3: [8, 11]}], ['moon', [0, 3], {0: [4, 7], 2: [0, 7], 3: [4, 7]}]]
     : group === 'animals' ? [['dog', [0, 2], {2: [6, 9], 3: [12, 15]}], ['insect', [0, 5]], ['bird', [], {0: [2, 6], 1: [5, 9], 2: [7, 11], 3: [13, 17]}], ['fish', [0, 7], {0: [7, 14]}], ['horse', [0, 2], {1: [3, 5]}], ['ox', [0, 3], {0: [3, 6], 1: [5, 8]}]]
     : [['water', [0, 2]], ['wood', [0, 3], {1: [0, 7]}], ['grass', [0, 2]], ['fire', [0, 3], {3: [1, 4]}], ['mountain', [0, 2], {0: [4, 6]}], ['earth', [0, 2], {1: [12, 14], 2: [4, 6]}]]) {
@@ -79,6 +80,11 @@ if (VIEWS[kind]) {
   check(`${slug}: ${phone ? 'one column' : 'two columns with level top and bottom'}`, phone ? e.f[0] >= e.m[1] : Math.abs(e.m[0] - e.f[0]) < 1 && Math.abs(e.m[1] - e.f[1]) < 1 && e.f[2] > e.m[2], e);
   results.push({name: `${part}: ${slug}: page bottom ${Math.round(e.bottom)} of ${VIEWS[kind][1]} px`, ok: true});
   check(`${slug}: no stroke touches the replay arrow, and it stays in the panel`, await js(`(()=>{const r=document.querySelector('.rad-replay svg').getBoundingClientRect(),m=document.querySelector('.rad-main').getBoundingClientRect();return r.right<m.right-4&&[...document.querySelectorAll('.rad-strokes .hc-stroke-ghost')].map(p=>p.getBoundingClientRect()).every(p=>p.right<r.left||p.left>r.right||p.bottom<r.top||p.top>r.bottom)})()`));
+  if (FORMS[slug]) {
+    await until(formDone); await sleep(60);
+    const g = await js(`(()=>{const box=s=>document.querySelector(s).getBoundingClientRect(),a=box('[data-form-replay] svg'),m=box('.rad-main'),b=box('[data-form-replay]'),s=document.querySelector('[data-form-strokes]');return {n:s.querySelectorAll('.hc-stroke-line').length,clear:[...document.querySelectorAll('.rad-forms path')].filter(p=>!p.closest('defs')).map(p=>p.getBoundingClientRect()).every(p=>p.right<a.left||p.bottom<a.top),right:a.left>=s.getBoundingClientRect().right-4&&a.top>s.getBoundingClientRect().top+s.offsetHeight/2,inside:a.right<m.right-4&&a.bottom<m.bottom-4,size:[a.width,a.height,b.width,b.height].join(),fill:getComputedStyle(s.querySelector('.hc-stroke-ghost')).fill,viewBox:s.firstElementChild.getAttribute('viewBox')}})()`);
+    check(`${slug}: ${FORMS[slug]} is written in ${g.n} strokes, its arrow at the lower right touches nothing and stays in the panel`, g.n === FORM_STROKES[slug] && g.clear && g.right && g.inside && g.size === '18,18,44,44' && g.fill === 'rgb(17, 17, 17)' && g.viewBox !== '0 0 1024 1024', g);
+  } else check(`${slug}: one replay arrow`, await js(`document.querySelectorAll('.rad-replay').length===1`));
   await shot(slug);
   }
 }
@@ -119,9 +125,14 @@ if (part === 'behaviour') {
 }
 if (kind === 'behaviour' && group) {
   await view(VIEWS.desktop); await go(HOME); let first = true;
-  for (const [slug, words] of group === 'shapes' ? [['big', '大字头天太美夸'], ['small', '小字头少尖尘乐'], ['enclosure', '国字框国园回图'], ['roof', '宝盖头家宝室客'], ['door', '门字框问闪闷闭'], ['eye', '目字旁眼睡眉看']] : group === 'sky' ? [['sun', '日字旁晶晴白草'], ['rain', '雨字头雪雷雾霉'], ['foot', '足字旁跑跳踢路'], ['movement', '走之底进近远迎'], ['walk', '走字旁起赶超越'], ['step', '双人旁往行待街']] : group === 'everyday' ? [['speech', '言字旁说谢诗警'], ['food', '食字旁饭饱饿饼'], ['metal', '金字旁钱锁钉针'], ['thread', '绞丝旁红纸线丝'], ['jade', '王字旁球珠玩琴'], ['knife', '刀字旁切削剪刃']] : group === 'people' ? [['person', '人字旁你他休从'], ['woman', '女字旁妈姐妹安'], ['mouth', '口字旁吃喝唱和'], ['heart', '心字旁快怕想蕊'], ['hand', '手字旁打拍拿掌'], ['moon', '月字旁肩膝朋明']] : [['dog', '犬字旁狗猫哭默'], ['insect', '虫字旁虹蛇蚊虾'], ['bird', '鸟字旁鸡鸭鹅鹰'], ['fish', '鱼字旁鲨鲸鲑鲜'], ['horse', '马字旁骑妈驴驰'], ['ox', '牛字旁牢牵物牧']]) {
-    await js('window.__plays=0;window.__said.length=0'); await press(`${first ? '.rad-card' : '.rad-tab'}[href="${HOME}/${slug}"]`); first = false;
+  for (const [slug, words] of group === 'shapes' ? [['big', '大字头天太美夸'], ['small', '小字头少尖尘乐'], ['enclosure', '国字框国园回图'], ['roof', '宝盖头家宝室客'], ['door', '门字框问闪闷闭'], ['eye', '目字旁眼睡眉看']] : group === 'sky' ? [['sun', '日字旁晶晴白草'], ['rain', '雨字头雪雷雾霉'], ['foot', '足字旁跑跳踢路'], ['movement', '走之底进近远迎'], ['walk', '走字旁起赶超越'], ['step', '双人旁往行待街']] : group === 'everyday' ? [['speech', '言字旁说谢诗警'], ['food', '食字旁饭餐饿饱'], ['metal', '金字旁钱锁钉针'], ['thread', '绞丝旁红纸线丝'], ['jade', '王字旁球珠玩琴'], ['knife', '刀字旁切削剪刃']] : group === 'people' ? [['person', '人字旁你他休从'], ['woman', '女字旁妈姐妹安'], ['mouth', '口字旁吃喝唱和'], ['heart', '心字旁快怕想蕊'], ['hand', '手字旁打拍拿掌'], ['moon', '月字旁肩膝朋明']] : [['dog', '犬字旁狗猫哭默'], ['insect', '虫字旁虹蛇蚊虾'], ['bird', '鸟字旁鸡鸭鹅鹰'], ['fish', '鱼字旁鲨鲸鲑鲜'], ['horse', '马字旁骑妈驴驰'], ['ox', '牛字旁牢牵物牧']]) {
+    await js('window.__plays=0;window.__forms=0;window.__said.length=0'); await press(`${first ? '.rad-card' : '.rad-tab'}[href="${HOME}/${slug}"]`); first = false;
     await until(`location.hash.endsWith('${slug}')&&document.querySelectorAll('.rad-tab[aria-current]').length===1`); await until(done); await sleep(600);
+    if (FORMS[slug]) {
+      check(`${slug}: ${FORMS[slug]} is written after the radical`, await until(formDone) && await js('window.__forms') === 1, await js('window.__forms'));
+      await press('[data-form-replay]'); await sleep(250); check(`${slug}: its arrow writes only ${FORMS[slug]} again`, await js(`window.__forms===2&&window.__plays===1&&document.querySelector('[data-form-strokes] svg').dataset.state==='playing'`), await js('[window.__forms,window.__plays]'));
+      await until(formDone); await sleep(900); check(`${slug}: it does not repeat by itself`, await js('window.__forms===2'));
+    }
     check(`opening ${slug}: the strokes play once, no sound`, await js('window.__plays===1&&window.__said.length===0'), await js('window.__plays'));
     for (const w of [words.slice(0, 3), ...words.slice(3)]) { await press(`[data-say="${w}"]`); await sleep(650); }
     check(`${slug}: five speakers say the right words`, (await js('window.__said.join()')) === [words.slice(0, 3), ...words.slice(3)].map(x => `${x}|Tingting`).join(), await js('window.__said'));

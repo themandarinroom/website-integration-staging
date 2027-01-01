@@ -1,7 +1,7 @@
 // Radicals home and the Radical Explorer: pure HTML (no DOM, no network). One Explorer template serves every radical.
-import {RADICAL_GROUPS, RADICALS_PATH, radicalHref} from './radicals.mjs?v=radicals-h-1';
-import {SHAPES} from './radical-shapes.mjs?v=radicals-h-1';
-import {versionTag} from './version.mjs?v=radicals-h-1';
+import {RADICAL_GROUPS, RADICALS_PATH, radicalHref} from './radicals.mjs?v=radicals-i-3';
+import {SHAPES} from './radical-shapes.mjs?v=radicals-i-3';
+import {versionTag} from './version.mjs?v=radicals-i-3';
 const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const BACK = '<svg class="rad-back" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg>'; // as in the owner's final design
 const ARROW = '<svg class="rad-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></svg>';
@@ -38,9 +38,9 @@ export function explorerPage(radical, content, strokes) {
       <p class="rad-pinyin" lang="zh-Latn-pinyin">${c.pinyin}</p>
       <div class="rad-name"><h1 lang="zh-Hans">${c.name}</h1>${say(c.name)}</div>
       <div class="rad-big"><div class="rad-strokes" role="img" aria-label="${c.hanzi}" data-strokes></div><button type="button" class="rad-replay" data-replay aria-label="Play the strokes again">${REPLAY}</button></div>
-      ${picture(c.picture, 'rad-main-art')}
+      ${picture(c.picture, c.pictureSize ? `rad-main-art is-${c.pictureSize}` : 'rad-main-art')}
       <p class="rad-meaning">${c.english}</p>
-      ${c.variant ? `<p class="rad-variant"><span class="rad-forms" role="img" aria-label="Original form: ${c.variant.from} becomes ${c.variant.to}">${glyph(strokes[c.variant.from], 'rad-form')}<span aria-hidden="true">→</span>${glyph(SHAPES[c.variant.to] ?? strokes[c.variant.to], 'rad-form')}</span></p>` : '<div class="rad-no-form"></div>'}
+      ${c.variant ? `<div class="rad-variant${c.variant.play ? ' is-played' : ''}"><span class="rad-forms" role="img" aria-label="Original form: ${c.variant.from} becomes ${c.variant.to}">${glyph(strokes[c.variant.from], 'rad-form')}<span aria-hidden="true">→</span>${c.variant.play ? '<span class="rad-form" data-form-strokes></span>' : glyph(SHAPES[c.variant.to] ?? strokes[c.variant.to], 'rad-form')}</span>${c.variant.play ? `<button type="button" class="rad-replay" data-form-replay aria-label="Play the strokes of ${c.variant.to} again">${REPLAY}</button>` : ''}</div>` : '<div class="rad-no-form"></div>'}
     </section>
     <section class="rad-family" aria-labelledby="rad-family-title"><h2 id="rad-family-title">Character Family</h2>
       <div class="rad-examples">${c.examples.map(e => `<div class="rad-example">

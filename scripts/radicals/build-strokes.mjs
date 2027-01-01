@@ -35,8 +35,8 @@ for (const {id, radicals} of RADICAL_GROUPS) {
     rows.set(c.hanzi, {outlines: strokes, medians});
     if (c.variant) rows.set(c.variant.from, {outlines: data(c.variant.from).strokes, ...rows.get(c.variant.from)});
     if (c.variant && !RADICALS.some(r => r.hanzi === c.variant.to)) { // a second form that is not one of the 36, such as 犭
-      const {to, cutFrom, strokes: count} = c.variant, form = cutFrom ? data(cutFrom).strokes.slice(0, count) : data(to).strokes;
-      rows.set(to, {viewBox: box(form), outlines: form});
+      const {to, cutFrom, strokes: count, play} = c.variant, d = data(cutFrom ?? to), form = d.strokes.slice(0, count);
+      rows.set(to, {viewBox: box(form), outlines: form, ...(play && {medians: d.medians.slice(0, count)})});
     }
     for (const e of c.examples) {
       const d = data(e.hanzi), radical = e.radicalStrokes ?? d.radStrokes;

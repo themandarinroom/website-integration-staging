@@ -8,7 +8,7 @@ const sourceFolder = 'Radicals_Shapes_Structures_Transparent_PNG_Sheets_v2';
 export const CONTENT = Object.freeze({
   big: Object.freeze({
     hanzi: '大', pinyin: 'da zi tou', name: '大字头', english: 'Big',
-    sourceFolder, picture: picture('big', 0, 'big'),
+    sourceFolder, picture: picture('big', 0, 'big'), pictureSize: 'large',
     examples: Object.freeze([
       example('big', 1, '天', 'tian', 'sky', 'sky', {radicalStrokes: [1, 2, 3]}), example('big', 2, '太', 'tai', 'too', 'too'),
       example('big', 3, '美', 'mei', 'beautiful', 'beautiful', {radicalStrokes: [6, 7, 8]}), example('big', 4, '夸', 'kua', 'praise', 'praise')
@@ -17,7 +17,7 @@ export const CONTENT = Object.freeze({
   }),
   small: Object.freeze({
     hanzi: '小', pinyin: 'xiao zi tou', name: '小字头', english: 'Small',
-    sourceFolder, picture: picture('small', 0, 'small'),
+    sourceFolder, picture: picture('small', 0, 'small'), pictureSize: 'small',
     examples: Object.freeze([
       example('small', 1, '少', 'shao', 'few', 'few'), example('small', 2, '尖', 'jian', 'sharp', 'sharp'),
       example('small', 3, '尘', 'chen', 'dust', 'dust'), example('small', 4, '乐', 'le', 'happy', 'happy', {radicalStrokes: [2, 3, 4]})

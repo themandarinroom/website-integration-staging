@@ -7,7 +7,7 @@ const example = (folder, cell, hanzi, pinyin, english, name, more = {}) => Objec
 const sourceFolder = 'Radicals_Animals';
 export const CONTENT = Object.freeze({
   dog: Object.freeze({
-    hanzi: '犬', pinyin: 'quan zi pang', name: '犬字旁', english: 'Dog', variant: Object.freeze({from: '犬', to: '犭'}),
+    hanzi: '犬', pinyin: 'quan zi pang', name: '犬字旁', english: 'Dog', variant: Object.freeze({from: '犬', to: '犭', play: true}),
     sourceFolder, picture: picture('dog', 0, 'dog'),
     examples: Object.freeze([
       example('dog', 1, '狗', 'gou', 'dog', 'puppy'), example('dog', 2, '猫', 'mao', 'cat', 'cat'),
@@ -20,7 +20,7 @@ export const CONTENT = Object.freeze({
     sourceFolder, picture: picture('insect', 0, 'insect'),
     examples: Object.freeze([
       example('insect', 1, '虹', 'hong', 'rainbow', 'rainbow'), example('insect', 2, '蛇', 'she', 'snake', 'snake'),
-      example('insect', 3, '蚊', 'wen', 'mosquito', 'mosquito'), example('insect', 4, '虾', 'xia', 'shrimp', 'shrimp')
+      example('insect', 3, '蚊', 'wen', 'mosquito', 'mosquito'), example('insect', 4, '虾', 'xia', 'prawn', 'shrimp')
     ]),
     note: 'Characters with 虫 are often related to insects or other small creatures.'
   }),
@@ -52,7 +52,7 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 马 are often related to horses.'
   }),
   ox: Object.freeze({
-    hanzi: '牛', pinyin: 'niu zi pang', name: '牛字旁', english: 'Ox', variant: Object.freeze({from: '牛', to: '牜', cutFrom: '物', strokes: 4}), // the source has no 牜 of its own
+    hanzi: '牛', pinyin: 'niu zi pang', name: '牛字旁', english: 'Ox', variant: Object.freeze({from: '牛', to: '牜', cutFrom: '物', strokes: 4, play: true}), // the source has no 牜 of its own
     sourceFolder, picture: picture('ox', 0, 'ox'),
     examples: Object.freeze([
       example('ox', 1, '牢', 'lao', 'jail', 'jail', {picture: picture('ox', 1, 'jail', 'Watercolor cattle and jail stickers.png')}), example('ox', 2, '牵', 'qian', 'lead', 'lead', {radicalStrokes: [5, 6, 7, 8]}), // 牢: jail, with its own sheet (owner)

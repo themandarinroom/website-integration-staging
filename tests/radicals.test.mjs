@@ -96,7 +96,7 @@ test('People & Body: content, and the strokes that are coloured', () => {
 test('Everyday Life: content, and the strokes that are coloured', () => {
   const rows = s => EVERYDAY[s].examples.map(e => [e.hanzi, e.pinyin, e.english, e.picture.asset.split('/').pop(), EVERYDAY_STROKES[e.hanzi].outlines.length, EVERYDAY_STROKES[e.hanzi].radical.join()].join(' '));
   assert.deepEqual(rows('speech'), ['说 shuo speak speak.webp 9 0,1', '谢 xie thank thank.webp 12 0,1', '诗 shi poem poem.webp 8 0,1', '警 jing police police.webp 19 12,13,14,15,16,17,18']);
-  assert.deepEqual(rows('food'), ['饭 fan rice rice.webp 7 0,1,2', '饱 bao full full.webp 8 0,1,2', '饿 e hungry hungry.webp 10 0,1,2', '饼 bing pancake pancake.webp 9 0,1,2']);
+  assert.deepEqual(rows('food'), ['饭 fan cooked rice rice.webp 7 0,1,2', '餐 can meal meal.webp 16 7,8,9,10,11,12,13,14,15', '饿 e hungry hungry.webp 10 0,1,2', '饱 bao full full.webp 8 0,1,2']);
   assert.deepEqual(rows('metal'), ['钱 qian money money.webp 10 0,1,2,3,4', '锁 suo lock lock.webp 12 0,1,2,3,4', '钉 ding nail nail.webp 7 0,1,2,3,4', '针 zhen needle needle.webp 7 0,1,2,3,4']);
   assert.deepEqual(rows('thread'), ['红 hong red red.webp 6 0,1,2', '纸 zhi paper paper.webp 7 0,1,2', '线 xian thread spool.webp 8 0,1,2', '丝 si silk silk.webp 5 0,1,2,3,4']);
   assert.deepEqual(rows('jade'), ['球 qiu ball ball.webp 11 0,1,2,3', '珠 zhu pearl pearl.webp 10 0,1,2,3', '玩 wan play play.webp 8 0,1,2,3', '琴 qin piano piano.webp 12 0,1,2,3,4,5,6,7']);
@@ -105,7 +105,7 @@ test('Everyday Life: content, and the strokes that are coloured', () => {
   for (const [s, name, form] of [['speech', '言字旁', '言 becomes 讠'], ['food', '食字旁', '食 becomes 饣'], ['metal', '金字旁', '金 becomes 钅'], ['thread', '绞丝旁', '糸 becomes 纟'], ['jade', '王字旁', '玉 becomes 王'], ['knife', '刀字旁', '刀 becomes 刂']]) {
     const html = explorerPage(RADICALS.find(r => r.slug === s), EVERYDAY[s], EVERYDAY_STROKES);
     assert(html.includes(`<h1 lang="zh-Hans">${name}</h1>`) && html.includes(`Original form: ${form}`) && !/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(html), s);
-    assert.deepEqual([EVERYDAY[s].picture, ...EVERYDAY[s].examples.map(e => e.picture)].map(p => `${p.sheet} ${p.cell}`), [0, 1, 2, 3, 4].map(n => `${s}.png ${n}`), 'five places of one sheet, in order');
+    assert.deepEqual([EVERYDAY[s].picture, ...EVERYDAY[s].examples.map(e => e.picture)].map(p => `${p.sheet} ${p.cell}`), s === 'food' ? ['food.png 0', 'food.png 1', 'Watercolor breakfast with toast and berries.png 0', 'food.png 3', 'food.png 2'] : [0, 1, 2, 3, 4].map(n => `${s}.png ${n}`), 'the right place of the right sheet');
   }
 });
 test('Shapes & Structures: content, and the strokes that are coloured', () => {
@@ -117,6 +117,7 @@ test('Shapes & Structures: content, and the strokes that are coloured', () => {
   assert.deepEqual(rows('door'), ['问 wen ask ask.webp 6 0,1,2', '闪 shan flash flash.webp 5 0,1,2', '闷 men stuffy stuffy.webp 7 0,1,2', '闭 bi close close.webp 6 0,1,2']);
   assert.deepEqual(rows('eye'), ['眼 yan eye eyes.webp 11 0,1,2,3,4', '睡 shui sleep sleep.webp 13 0,1,2,3,4', '眉 mei eyebrow eyebrow.webp 9 4,5,6,7,8', '看 kan look look.webp 9 4,5,6,7,8']);
   assert.deepEqual(Object.values(FORMS).map(c => c.english), ['Big', 'Small', 'Enclosure', 'Roof', 'Door', 'Eye']);
+  assert.deepEqual(Object.values(FORMS).map(c => c.pictureSize), ['large', 'small', undefined, undefined, undefined, undefined]); // owner: a big elephant, a small ant
   for (const [s, name] of [['big', '大字头'], ['small', '小字头'], ['enclosure', '国字框'], ['roof', '宝盖头'], ['door', '门字框'], ['eye', '目字旁']]) {
     const html = explorerPage(RADICALS.find(r => r.slug === s), FORMS[s], FORM_STROKES);
     assert(html.includes(`<h1 lang="zh-Hans">${name}</h1>`) && !/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(html) && !html.includes('rad-variant'), s);
@@ -143,7 +144,7 @@ test('Sky & Movement: content, and the strokes that are coloured', () => {
 test('Animals: content, and the strokes that are coloured', () => {
   const rows = s => ANIMALS[s].examples.map(e => [e.hanzi, e.pinyin, e.english, e.picture.asset.split('/').pop(), ANIMAL_STROKES[e.hanzi].outlines.length, ANIMAL_STROKES[e.hanzi].radical.join()].join(' '));
   assert.deepEqual(rows('dog'), ['狗 gou dog puppy.webp 8 0,1,2', '猫 mao cat cat.webp 11 0,1,2', '哭 ku cry cry.webp 10 6,7,8,9', '默 mo silent silent.webp 16 12,13,14,15']);
-  assert.deepEqual(rows('insect'), ['虹 hong rainbow rainbow.webp 9 0,1,2,3,4,5', '蛇 she snake snake.webp 11 0,1,2,3,4,5', '蚊 wen mosquito mosquito.webp 10 0,1,2,3,4,5', '虾 xia shrimp shrimp.webp 9 0,1,2,3,4,5']);
+  assert.deepEqual(rows('insect'), ['虹 hong rainbow rainbow.webp 9 0,1,2,3,4,5', '蛇 she snake snake.webp 11 0,1,2,3,4,5', '蚊 wen mosquito mosquito.webp 10 0,1,2,3,4,5', '虾 xia prawn shrimp.webp 9 0,1,2,3,4,5']);
   assert.deepEqual(rows('bird'), ['鸡 ji chicken chicken.webp 7 2,3,4,5,6', '鸭 ya duck duck.webp 10 5,6,7,8,9', '鹅 e goose goose.webp 12 7,8,9,10,11', '鹰 ying eagle eagle.webp 18 13,14,15,16,17']);
   assert.deepEqual(rows('fish'), ['鲨 sha shark shark.webp 15 7,8,9,10,11,12,13,14', '鲸 jing whale whale.webp 16 0,1,2,3,4,5,6,7', '鲑 gui salmon salmon.webp 14 0,1,2,3,4,5,6,7', '鲜 xian fresh fresh.webp 14 0,1,2,3,4,5,6,7']);
   assert.deepEqual(rows('horse'), ['骑 qi ride ride.webp 11 0,1,2', '妈 ma mum mum.webp 6 3,4,5', '驴 lü donkey donkey.webp 7 0,1,2', '驰 chi gallop gallop.webp 6 0,1,2']);
@@ -204,5 +205,14 @@ test('wiring: loaded only when opened, kept when the site data arrives, released
   const app = read('dist/app.mjs');
   assert.match(app, /releaseRadicals\(\);releaseRadicals=\(\)=>\{\};/); assert.match(app, /if\(route\(\)\.page\.startsWith\('hanzi-radical'\)\)return;/);
   for (const f of fs.readdirSync(new URL('../dist/radicals/', import.meta.url))) { assert(read('scripts/verify-payload.mjs').includes(`'radicals/${f}'`), f);
-    if (f.endsWith('.mjs')) for (const [, s] of read(`dist/radicals/${f}`).matchAll(/(?:from |import\()'(\.[^']+)'/g)) assert.match(s, /\?v=radicals-h-1$/, `${f}: ${s}`); }
+    if (f.endsWith('.mjs')) for (const [, s] of read(`dist/radicals/${f}`).matchAll(/(?:from |import\()'(\.[^']+)'/g)) assert.match(s, /\?v=radicals-i-3$/, `${f}: ${s}`); }
+});
+test('The ten second forms of the owner are written stroke by stroke, with their own replay arrow; the others stay still', () => {
+  const played = [];
+  for (const [all, strokes] of [[CONTENT, STROKES], [PEOPLE, PEOPLE_STROKES], [ANIMALS, ANIMAL_STROKES], [EVERYDAY, EVERYDAY_STROKES], [SKY, SKY_STROKES], [FORMS, FORM_STROKES]]) for (const [slug, c] of Object.entries(all)) {
+    const html = explorerPage(RADICALS.find(r => r.slug === slug), c, strokes), form = c.variant?.play && strokes[c.variant.to];
+    assert.equal(html.includes('data-form-replay'), Boolean(form), slug); assert.equal(html.includes('data-form-strokes'), Boolean(form), slug);
+    if (form) { assert.equal(form.medians.length, form.outlines.length); assert.match(form.viewBox, /^-?\d+ -?\d+ \d+ \d+$/); played.push(c.variant.to + form.medians.length); }
+  }
+  assert.equal(played.join(' '), '亻2 忄3 扌3 犭3 牜4 讠2 饣3 钅5 刂2 ⻊7');
 });

@@ -9,7 +9,7 @@ const sourceFolder = 'Radicals_People_Body_Transparent_PNG_Sheets';
 const MOUTH = 'Watercolor singer and children stickers.png'; // the owner's second sheet, with larger pictures
 export const CONTENT = Object.freeze({
   person: Object.freeze({
-    hanzi: '人', pinyin: 'ren zi pang', name: '人字旁', english: 'Person', variant: Object.freeze({from: '人', to: '亻'}),
+    hanzi: '人', pinyin: 'ren zi pang', name: '人字旁', english: 'Person', variant: Object.freeze({from: '人', to: '亻', play: true}),
     sourceFolder, picture: picture('person', 0, 'person'),
     examples: Object.freeze([
       example('person', 1, '你', 'ni', 'you', 'you'), example('person', 2, '他', 'ta', 'he', 'he'),
@@ -36,7 +36,7 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 口 are often related to the mouth or speaking.'
   }),
   heart: Object.freeze({
-    hanzi: '心', pinyin: 'xin zi pang', name: '心字旁', english: 'Heart', variant: Object.freeze({from: '心', to: '忄'}),
+    hanzi: '心', pinyin: 'xin zi pang', name: '心字旁', english: 'Heart', variant: Object.freeze({from: '心', to: '忄', play: true}),
     sourceFolder, picture: picture('heart', 0, 'heart'),
     examples: Object.freeze([
       example('heart', 1, '快', 'kuai', 'fast', 'fast'), example('heart', 2, '怕', 'pa', 'afraid', 'afraid'),
@@ -45,7 +45,7 @@ export const CONTENT = Object.freeze({
     note: 'Characters with 心 or 忄 are often related to feelings or thoughts.'
   }),
   hand: Object.freeze({
-    hanzi: '手', pinyin: 'shou zi pang', name: '手字旁', english: 'Hand', variant: Object.freeze({from: '手', to: '扌'}),
+    hanzi: '手', pinyin: 'shou zi pang', name: '手字旁', english: 'Hand', variant: Object.freeze({from: '手', to: '扌', play: true}),
     sourceFolder, picture: picture('hand', 0, 'hand'),
     examples: Object.freeze([
       example('hand', 1, '打', 'da', 'hit', 'hit'), example('hand', 2, '拍', 'pai', 'clap', 'clap'),

@@ -3,7 +3,7 @@
 // The logic is the Listen Guard of the Vocabulary Library (tools/bingo-board/listen-guard.mjs), copied unchanged because
 // this site loads no code from another site. One break for all these pages, with its own storage key: only the time at
 // which the break ends is stored, so a refresh or another page cannot end it early.
-import {createListenGuard} from './listen-guard.mjs?v=radicals-h-1';
+import {createListenGuard} from './listen-guard.mjs?v=radicals-i-3';
 export const SIGHT_LISTEN_GUARD = Object.freeze({TAP_LIMIT: 5, WINDOW_MS: 2000, COOLDOWN_MS: 30000, STORAGE_KEY: 'tmr-sight-characters-listen-break-until'});
 
 export function createListeningBreak({now, storage} = {}) {
