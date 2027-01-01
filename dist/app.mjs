@@ -5,8 +5,8 @@ import {renderUnit,focusLesson} from './unit-viewer/unit-renderer.mjs';
 import {getStudentUnit} from './unit-viewer/student-data.mjs';
 import {LINKS,TOPICS,yearLabel,selectResources,selectByYears,topicYears,sortTopicResources} from './catalog.mjs';
 import {loadVocabulary,loadUnits,loadTeacherVoice} from './public-data.mjs';
-import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=hanzi-a-1';
-import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=typing-b-1';
+import {parseRoute,readFilters,resourceRoute,robotsFor,ALL_YEARS,readYears,vocabularyRoute,yearFilterLabel} from './routing.mjs?v=radicals-h-1';
+import {basicsPage as hanziBasicsPage,sightCharactersPage,practicePage as hanziPracticePage,comingSoonPage as hanziComingSoonPage,HANZI_COMING_SOON_PAGES,HANZI_TITLES} from './hanzi/hanzi-view.mjs?v=radicals-h-1';
 import {initialsFinalsPage,initialsChartPage,basicsPage,practicePage} from './pinyin/pinyin-view.mjs?v=pinyin-home-4';
 import {INITIALS_CHART_AVAILABLE} from './pinyin/availability.mjs?v=pinyin-1';
 
@@ -19,6 +19,13 @@ let releaseTyping=()=>{};
 function openTyping(params,isCurrent){
   import('./typing/typing-app.mjs?v=typing-c-12').then(({mountTyping})=>{if(isCurrent())releaseTyping=mountTyping(main,params);})
     .catch(()=>{if(isCurrent())main.innerHTML='<p role="alert">Typing Practice could not load. Please reload the page.</p>';});
+}
+// Radicals: the home page and one Explorer page per open radical, loaded only when opened. Leaving stops speech and strokes.
+const radicalSlug=page=>page==='hanzi-radicals'?null:page.startsWith('hanzi-radical-')?page.slice(14):undefined;
+let releaseRadicals=()=>{};
+function openRadicals(slug,isCurrent){
+  import('./radicals/radicals-app.mjs?v=radicals-h-1').then(({loadRadicals})=>loadRadicals(slug)).then(mount=>{if(isCurrent())releaseRadicals=mount(main);})
+    .catch(()=>{if(isCurrent())main.innerHTML='<p role="alert">This page could not load. Please reload the page.</p>';});
 }
 const allResources=()=>[...state.vocabulary,...state.units];
 const arrow='<span aria-hidden="true">→</span>';
@@ -266,7 +273,7 @@ function searchPage(params) {
 let studentViewRequest=0;
 let currentAudio=null;
 let currentUtterance=null;
-function stopAudio(){if(currentAudio){currentAudio.pause();currentAudio=null;}if('speechSynthesis'in window)window.speechSynthesis.cancel();currentUtterance=null;}
+function stopAudio(){if(currentAudio){currentAudio.pause();currentAudio=null;}if(currentUtterance&&'speechSynthesis'in window)window.speechSynthesis.cancel();currentUtterance=null;}
 function canSpeak(){return 'speechSynthesis'in window && 'SpeechSynthesisUtterance'in window;}
 const voicePromises=new Map();
 function teacherVoice(setId,itemId){const key=setId+'--'+itemId;if(!voicePromises.has(key))voicePromises.set(key,loadTeacherVoice(setId,itemId));return voicePromises.get(key);}
@@ -366,10 +373,12 @@ window.addEventListener('resize',()=>{if(yearFilterOpen)setYearFilterOpen(true,{
 function render({focus=false}={}){
   releaseReferenceView();releaseReferenceView=()=>{};
   releaseTyping();releaseTyping=()=>{};
+  releaseRadicals();releaseRadicals=()=>{};
   const {page,params}=route();
   const viewRequest=++studentViewRequest;
   main.classList.toggle('year-level-page',page==='home');
   const renderers={reference:()=>referenceView(params.get('id'),params.get('topic')),journey:()=>'<section id="journey-view"><p role="status">Loading Learning Journey…</p></section>',unit:()=>'<section class="student-unit-view" id="student-unit-view"><p role="status">Loading Unit…</p></section>',home:()=>home(params),vocabulary:()=>catalogPage('vocabulary',params),units:()=>catalogPage('units',params),activities:activitiesPage,'listening-games':listeningGamesPage,'vocabulary-games':vocabularyGamesPage,topics:()=>topics(params),pinyin:()=>learningPage('pinyin'),'pinyin-basics':()=>basicsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-practice':practicePage,'pinyin-initials-finals':()=>initialsFinalsPage({chartAvailable:INITIALS_CHART_AVAILABLE}),'pinyin-initials':()=>initialsChartPage({chartAvailable:INITIALS_CHART_AVAILABLE,showHanzi:params.get('hanzi')==='1'}),hanzi:()=>learningPage('hanzi'),'hanzi-basics':hanziBasicsPage,'hanzi-sight-characters':sightCharactersPage,'hanzi-practice':hanziPracticePage,'hanzi-typing':()=>'<p class="loading">Loading Typing Practice…</p>',...Object.fromEntries(HANZI_COMING_SOON_PAGES.map(name=>[name,()=>hanziComingSoonPage(name)])),about,search:()=>searchPage(params)};
+  if(radicalSlug(page)!==undefined)renderers[page]=()=>'<p class="loading">Loading Radicals…</p>';
   main.innerHTML=renderers[page]?renderers[page]():`<section class="banner green"><div><h1>Page not found</h1><p class="subtitle"><a class="inline-link" href="#/">Return Home</a></p></div></section>`;
   document.title=`${({'home':'Home',journey:'Learning Journey',vocabulary:'Vocabulary',units:'Units',unit:'Unit',activities:'Activities','listening-games':'Listening Masters','vocabulary-games':'Vocabulary Games',topics:'Topics',reference:'Learning Reference',pinyin:'Pinyin','pinyin-basics':'Basics','pinyin-practice':'Practice','pinyin-initials-finals':'Initials & Finals','pinyin-initials':'Initials',hanzi:'Hanzi',...HANZI_TITLES,about:'About',search:'Search'})[page]||'Page not found'} · The Mandarin Room`;
   setRouteRobots(robotsFor(page));
@@ -390,6 +399,7 @@ function render({focus=false}={}){
   if(page==='reference'){releaseReferenceView=wireReferenceView(main)||(()=>{});const item=publishedReferences().find(item=>item.id===params.get('id'));if(item)document.title=`${item.title} · The Mandarin Room`;}
   if(page==='pinyin-initials')wirePinyinModes();
   if(page==='hanzi-typing')openTyping(params,()=>viewRequest===studentViewRequest);
+  if(radicalSlug(page)!==undefined)openRadicals(radicalSlug(page),()=>viewRequest===studentViewRequest);
   wireCatalogCovers();
   const activeNav=document.querySelector('.site-header nav [aria-current=page]');
   if(activeNav){const nav=activeNav.parentElement,linkRect=activeNav.getBoundingClientRect(),navRect=nav.getBoundingClientRect();if(linkRect.left<navRect.left)nav.scrollLeft-=navRect.left-linkRect.left+8;else if(linkRect.right>navRect.right)nav.scrollLeft+=linkRect.right-navRect.right+8;}
@@ -452,6 +462,8 @@ async function refreshData(){
   if(route().page==='reference')return;
   // Typing Practice does not use them either: a re-render would throw away the student's exercise.
   if(route().page==='hanzi-typing')return;
+  // Nor does Radicals: a re-render would play the strokes again.
+  if(route().page.startsWith('hanzi-radical'))return;
   // Preserve an in-progress search while initial public data finishes loading.
   const active=document.activeElement;const activeId=active?.id;const value=(active instanceof HTMLInputElement||active instanceof HTMLSelectElement)?active.value:null;
   render();if(activeId&&value!==null){const input=document.getElementById(activeId);if(input){input.value=value;input.focus();input.dispatchEvent(new Event('input'));}}

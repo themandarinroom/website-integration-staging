@@ -1,9 +1,11 @@
 import {TOPICS,LEGACY_TOPIC_IDS} from './catalog.mjs';
+import {OPEN_RADICALS,RADICALS_PATH,radicalPage} from './radicals/radicals.mjs?v=radicals-h-1';
 
 // Hanzi sub-page paths → app page names (see dist/hanzi/hanzi-view.mjs HANZI_ROUTES).
 export const HANZI_PAGES=Object.freeze({
   '/hanzi/dictionary':'hanzi-dictionary',
   '/hanzi/basics':'hanzi-basics','/hanzi/basics/strokes':'hanzi-strokes','/hanzi/basics/radicals':'hanzi-radicals',
+  ...Object.fromEntries(OPEN_RADICALS.map(r=>[`${RADICALS_PATH}/${r.slug}`,radicalPage(r.slug)])),
   '/hanzi/sight-characters':'hanzi-sight-characters','/hanzi/sight-characters/origins':'hanzi-origins',
   '/hanzi/sight-characters/36-characters':'hanzi-36-characters',
   '/hanzi/practice':'hanzi-practice','/hanzi/practice/typing':'hanzi-typing','/hanzi/practice/sorting':'hanzi-sorting',
@@ -27,6 +29,8 @@ export function parseRoute(hash='') {
   // Any other /hanzi/… path keeps opening the Hanzi page, as before.
   const hanziPage=HANZI_PAGES[path.replace(/\/$/,'')];
   if(hanziPage)return {page:hanziPage,params,redirect:null};
+  // A radical that does not exist opens the Radicals home.
+  if(path.startsWith(`${RADICALS_PATH}/`))return {page:'hanzi-radicals',params,redirect:null};
   if(name==='units')return {page:'home',params:new URLSearchParams(),redirect:'#/'};
   // Links to a pre-November 2026 topic (e.g. ?topic=family) open its new topic and keep working after refresh.
   const legacyTopic=LEGACY_TOPIC_IDS[params.get('topic')];
